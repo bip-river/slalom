@@ -15,11 +15,12 @@ import { sound, INSTRUMENTS, SCORES, playsIn } from './core/sound.js';
 import { EMBLEMS, svg } from './core/soundart.js';
 import { fitsOf } from './scores/fits.js';
 import { openSettings } from './core/settings.js';
+import { switches } from './core/switches.js';
 import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 // The arcade release this copy of the game came from (tools/sync/source.json has the commit).
 export const FROM_ARCADE = '0.61.0';
 
@@ -47,6 +48,71 @@ function scrim(center, dismissable = true) {
   overlay.append(s);
   return s;
 }
+
+// ---------- one stack of pages (Jack, 2026-12-14: "better navigation in menus, including a back button") ----------
+// The ••• menu is the top of a short stack. What it opens (How to play, Strategy, Statistics,
+// Music, Courses) is a page with ‹ Menu at its top left, back to the menu, and ✕ at its top
+// right, back to the run. A swipe in from the left edge goes back one step, as on iPhone.
+let fromMenu = false;      // true while a menu item's tap runs: the page it opens gets ‹ Menu
+function openMenu() { if (current && current.game.menu) menuSheet(titleText(), current.game.menu()); }
+// Called once, at once, by whatever page a tap opens: how to get back to the menu, or null.
+function takeBack() { const b = fromMenu; fromMenu = false; return b ? openMenu : null; }
+const X_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+function navBar(title, { back, close, label = 'Menu' }) {
+  const b = back ? el('button', { class: 'page-back', type: 'button', text: '‹ ' + label }) : el('span', { class: 'page-back', 'aria-hidden': 'true' });
+  if (back) b.addEventListener('click', back);
+  const x = el('button', { class: 'page-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
+  x.addEventListener('click', close);
+  return el('div', { class: 'page-nav' }, b, el('h2', { class: 'page-title', text: title }), x);
+}
+// What a swipe from the left edge does now: the top layer's own back step, or closing it;
+// under no layer, the game's own (the trail map). Nothing while you ski.
+function backStep() {
+  const top = topOverlay();
+  if (top) return { node: top.firstElementChild && top.classList.contains('scrim') ? top.firstElementChild : top, go: top._back || (() => closeNode(top)) };
+  const m = current && document.querySelector('.sm-map');
+  return m && m._back ? { node: m, go: m._back } : null;
+}
+{
+  let x0 = null, y0 = 0, step = null, dx = 0;
+  const reset = () => { if (step) { step.node.style.transition = 'transform .18s ease-out'; step.node.style.transform = ''; } };
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    step = e.touches.length === 1 && t.clientX < 22 ? backStep() : null;
+    x0 = step ? t.clientX : null; y0 = t.clientY; dx = 0;
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', e => {
+    if (x0 == null) return;
+    const t = e.touches[0];
+    dx = t.clientX - x0;
+    if (Math.abs(t.clientY - y0) > Math.max(30, dx)) { reset(); x0 = null; return; }       // a scroll, not a swipe
+    if (dx > 8) { step.node.style.transition = 'none'; step.node.style.transform = `translateX(${Math.round(dx * 0.9)}px)`; }
+  }, { capture: true, passive: true });
+  const end = () => {
+    if (x0 == null) return;
+    x0 = null;
+    if (dx > 70) { const s = step; s.node.style.transition = 'transform .16s ease-out'; s.node.style.transform = 'translateX(100%)'; setTimeout(() => { s.node.style.transform = ''; s.go(); }, 150); }
+    else reset();
+  };
+  document.addEventListener('touchend', end, { capture: true, passive: true });
+  document.addEventListener('touchcancel', () => { reset(); x0 = null; }, { capture: true, passive: true });
+}
+
+// ---------- the top bar's name: the course you're on (Jack, 2026-12-14) ----------
+// The game names what you're skiing, with its run's mark; a tap on it opens the trail map.
+let titleNow = '';
+const titleEl = $('play-title');
+function setTitle(text, mark = '') {
+  titleNow = text;
+  titleEl.replaceChildren(el('button', { class: 'bar-name', type: 'button', 'aria-label': `${text}. Courses` },
+    mark ? el('span', { class: 'bar-mark', html: mark }) : null, el('span', { class: 'bar-text', text })));
+  document.title = `${text} · ${current ? current.def.name : 'Slalom'}`;
+}
+function titleText() { return titleNow || (current ? current.def.name : ''); }
+titleEl.addEventListener('click', e => {
+  if (!e.target.closest('.bar-name') || !current || !current.game.onTitle || topOverlay()) return;
+  current.game.onTitle();
+});
 
 // items: { label, hint, checked, onTap } closes the sheet when tapped.
 //        { ..., stay: true } leaves it open, for trying choices one after another;
@@ -118,13 +184,22 @@ function menuSheet(title, items) {
   s.classList.add('felt');
   const box = el('div', { class: 'sheet menu', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
   const close = () => { refreshMenu = null; closeNode(s); };
-  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }));
+  s._back = close;
+  // its name (the course you're on) and ✕ back to the run
+  const x = el('button', { class: 'page-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
+  x.addEventListener('click', close);
+  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), el('div', { class: 'menu-head' }, el('h2', { class: 'sheet-title', text: title }), x));
   const isOn = it => !!(typeof it.checked === 'function' ? it.checked() : it.checked);
   const text = v => (typeof v === 'function' ? v() : v) || '';
   const marks = [];
   const redraw = () => { for (const m of marks) m(); };
   refreshMenu = redraw;
-  const tap = it => () => { if (!it.stay) close(); if (it.onTap) it.onTap(); if (it.stay) redraw(); };
+  const tap = it => () => {
+    if (!it.stay) close();
+    fromMenu = !it.stay;
+    try { if (it.onTap) it.onTap(); } finally { fromMenu = false; }
+    if (it.stay) redraw();
+  };
   const card = (it, pic, label = it.label) => {
     const b = el('button', { class: 'menu-act', type: 'button', html: art(pic) });
     const small = el('small');
@@ -200,12 +275,17 @@ function menuSheet(title, items) {
     }
     wide.push(rowCard(it));
   }
-  // Sound: turn it down here. Everything else about sound is in Settings (the gear).
-  const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
-  marks.push(() => { vol.value = String(sound.volume); vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
-  vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); });
-  vol.addEventListener('change', () => { sound.unlock(); if (sound.volume) sound.play('deal'); });
-  wide.push(el('label', { class: 'menu-wide menu-vol', html: art('sound') }, el('span', { class: 'menu-name', text: 'Volume' }), vol));
+  // Sound: two small switches, Music and Sounds (Jack, 2026-12-14). How loud is the device's
+  // own volume buttons; everything else about sound is in Settings (the gear).
+  const sw = (label, pic, isOn, flip) => {
+    const b = el('button', { class: 'menu-sw own-sound', type: 'button', role: 'switch', html: art(pic) }, el('span', { class: 'menu-name', text: label }), el('span', { class: 'set-switch' }));
+    marks.push(() => b.setAttribute('aria-checked', String(isOn())));
+    b.addEventListener('click', () => { flip(); sound.unlock(); redraw(); });
+    return b;
+  };
+  wide.push(el('div', { class: 'menu-wide menu-sws' },
+    sw('Music', 'music', () => switches.music, () => { switches.setMusic(!switches.music); if (switches.music) sound.play('deal'); }),
+    sw('Sounds', 'sound', () => switches.sounds, () => { switches.setSounds(!switches.sounds); if (switches.sounds) sound.play('tap'); })));
   box.append(el('div', { class: 'menu-wides' }, wide));
   redraw();
   s.append(box);
@@ -216,6 +296,7 @@ function menuSheet(title, items) {
 // Music inside a game: a short shelf of pictures (Jack, 2026-12-10, "5a"): the Score suggested
 // for the game and up to four more that fit it. Settings (the gear) has the rest.
 function musicShelf(changed) {
+  const back = takeBack();
   const where = sound.game, tip = sound.suggested;
   const ids = [tip, ...fitsOf(where).keep].filter((id, i, a) => id && a.indexOf(id) === i && SCORES[id] && playsIn(id, where)).slice(0, 5);
   if (sound.score && !ids.includes(sound.score)) ids.splice(Math.min(ids.length, 4), 1, sound.score);   // what plays now is always on the shelf
@@ -223,6 +304,7 @@ function musicShelf(changed) {
   s.classList.add('felt');
   const box = el('div', { class: 'sheet menu shelf', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Music' });
   const close = () => { stop(); closeNode(s); };
+  s._back = back ? () => { close(); back(); } : close;
   const marks = [];
   const cards = ids.map(id => {
     const small = el('small');
@@ -239,7 +321,7 @@ function musicShelf(changed) {
   });
   const redraw = () => { for (const m of marks) m(); if (changed) changed(); };
   const stop = sound.watch(() => { if (!box.isConnected) { stop(); return; } redraw(); });
-  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), el('h2', { class: 'sheet-title', text: `Music for ${current ? current.def.name : 'this game'}` }),
+  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), navBar('Music', { back: back && s._back, close }),
     el('div', { class: 'menu-hand n' + cards.length, role: 'radiogroup', 'aria-label': 'Music' }, cards),
     el('p', { class: 'shelf-note', text: 'Every Score is in Settings, behind the gear.' }));
   redraw();
@@ -288,9 +370,17 @@ function pickList(buttons) {
 }
 
 function dialog(opts) {
+  const back = opts.back !== undefined ? opts.back : takeBack();
+  // A page to read (only a Close button): its Close moves to a ✕ at the top, by ‹ Menu when
+  // the menu opened it. A question keeps its buttons at the bottom.
+  const page = !opts.input && !opts.keypad && (!opts.actions || (opts.actions.length === 1 && opts.actions[0].label === 'Close' && !opts.actions[0].onTap));
   const s = scrim(true, opts.dismissable !== false);
-  const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
-  box.append(el('h2', { text: opts.title }));
+  const box = el('div', { class: 'dialog' + (page ? ' page' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
+  if (page) {
+    const shut = () => closeNode(s);
+    s._back = back ? () => { shut(); back(); } : shut;
+    box.append(navBar(opts.title, { back: back && s._back, close: shut }));
+  } else box.append(el('h2', { text: opts.title }));
   if (opts.node && opts.nodeFirst) box.append(opts.node);   // a game's own piece, ahead of the words
   // Text with line breaks is a list of short lines: each starts on its own, a blank line
   // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
@@ -384,7 +474,7 @@ function dialog(opts) {
     why = el('p', { class: 'c field-why', 'aria-live': 'polite' });
     box.append(field, why);
   }
-  const actions = opts.actions || [{ label: 'Close', primary: true }];
+  const actions = page ? [] : opts.actions || [{ label: 'Close', primary: true }];
   // Three or more buttons are stacked, the main one on top, so none of them wraps.
   const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') });
   let primary = null;
@@ -398,7 +488,7 @@ function dialog(opts) {
     if (a.primary) primary = b;
     row.append(b);
   }
-  box.append(row);
+  if (actions.length) box.append(row);
   s.append(box);
   if (field) {
     const judge = () => {
@@ -516,6 +606,7 @@ function lessonBar(o) {
 
 // One game's guide: its principles, then its lessons.
 async function openGuide(id) {
+  const back = takeBack();
   let guide = null;
   try { guide = await loadGuide(id); } catch (err) { console.error(err); }
   if (!guide) { toast('Couldn’t load this guide. Check your connection and try again.'); return; }
@@ -531,7 +622,7 @@ async function openGuide(id) {
         buttons: L.puzzles.map(P => ({ label: `${lessonCount(id) ? 'Lesson' : 'Puzzle'} ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
       })),
       fine: guide.fine,
-      actions: [{ label: 'Close', primary: true }],
+      back,
     });
     return;
   }
@@ -541,16 +632,17 @@ async function openGuide(id) {
     tips: guide.tips.map(t => ({ ...t, note: t.lesson != null ? `(Lesson ${t.lesson + 1})` : '' })),
     buttons: lessons.map((L, n) => ({ label: `Lesson ${n + 1}: ${L.title}`, onTap: () => { close(); startLesson(id, guide, n); } })),
     fine: guide.fine,
-    actions: [{ label: 'Close', primary: true }],
+    back,
   });
 }
 
 // How to play: in pictures where the game has them, otherwise the game's own words.
 async function openHowto(id, title, text, opts) {
+  const back = takeBack();
   let h = null;
   try { h = await loadHowto(id, opts); } catch (err) { console.error(err); }
-  if (!h) { dialog({ title, text, actions: [{ label: 'Close', primary: true }] }); return; }
-  dialog({ title: h.title || title, panels: h.panels, fine: h.fine, actions: [{ label: 'Close', primary: true }] });
+  if (!h) { dialog({ title, text, back }); return; }
+  dialog({ title: h.title || title, panels: h.panels, fine: h.fine, back });
 }
 
 function startLesson(id, guide, n) {
@@ -567,6 +659,8 @@ const shell = {
   guide: openGuide,
   howto: openHowto,
   home: () => closeOverlays(),     // one game: there is no game list to go back to
+  title: setTitle,                 // the top bar's name: (text, mark svg)
+  back: takeBack,                  // for a page the game opens itself (the trail map): back to the menu, or null
 };
 
 // ---------- settings ----------
@@ -732,7 +826,8 @@ async function openGame(def) {
   const token = ++loadToken;
   closeCurrent();
   play.hidden = false;
-  $('play-title').textContent = def.name;
+  titleNow = '';
+  titleEl.textContent = def.name;
   sound.setToy(!!def.toy);         // a music toy makes its own music: no Score under it
   sound.setGame(def.id);
   document.title = def.name;
@@ -765,7 +860,7 @@ window.arcade = window.slalom;     // the name the browser checks from the arcad
 $('btn-settings').addEventListener('click', () => settings());
 $('btn-menu').addEventListener('click', () => {
   if (!current || !current.game.menu) return;
-  menuSheet(current.def.name, current.game.menu());
+  openMenu();
 });
 
 // Audio may only start from inside a touch, click or key press.

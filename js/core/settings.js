@@ -1,4 +1,6 @@
-// Settings: one page for everything that is not a game. Sound (volume, music, lead,
+// Settings: one page for everything that is not a game. This copy is Slalom's own (it began as
+// the arcade's js/core/settings.js at 0.61.0; the sync no longer brings it over).
+// Sound (volume, music, lead,
 // ambience), saves, and help, as grouped rows in the iPhone manner; Music and About
 // are pages of their own, reached by a row and left by the link at the top.
 // (The layout Jack chose: direction B, list of Scores, icons with words under them.)
@@ -9,6 +11,7 @@ import { ICONS, EMBLEMS, svg } from './soundart.js';
 import { PLAY_SUGGESTED } from '../scores/suggested.js';
 import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
+import { switches } from './switches.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 // The single instruments the menu offers: a chosen few where sound.js names them.
@@ -30,7 +33,8 @@ const ART = {
 const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
 
 export function soundSummary() {
-  return `${sound.volume ? `Volume ${sound.volume}` : 'Off'}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
+  const name = sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name;
+  return switches.music && switches.sounds ? name : switches.music ? `${name}, sounds off` : switches.sounds ? 'Music off' : 'Sound off';
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
@@ -42,8 +46,12 @@ export function openSettings(ctx, page = 'home') {
   const back = el('button', { class: 'set-back', type: 'button' });
   const title = el('h2', { class: 'set-title' });
   const body = el('div', { class: 'set-body' });
-  box.append(el('div', { class: 'set-nav' }, back, title, el('span', { class: 'set-back', 'aria-hidden': 'true' })), body);
+  // ‹ back a page on the left, ✕ straight back to the run on the right (Jack, 2026-12-14)
+  const x = el('button', { class: 'set-x', type: 'button', 'aria-label': 'Close', html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' });
+  box.append(el('div', { class: 'set-nav' }, back, title, x), body);
   const close = () => { stop(); box.remove(); };
+  x.addEventListener('click', () => close());
+  box._back = () => back.click();      // a swipe in from the left edge
   const home = ctx.game ? ctx.game.name : 'Games';
 
   let marks = [];
@@ -89,20 +97,14 @@ export function openSettings(ctx, page = 'home') {
     return b;
   };
 
-  // The front page holds six things (Jack's sorting, 2026-12-10): Volume, Music, Play when
+  // The front page (Jack's sorting, 2026-12-10; Volume became two switches, Music and
+  // Sounds, 2026-12-14, since the device's buttons set how loud): Music, Sounds, Play when
   // silenced, Vibration, Backup, About. The lead instrument, "You and the band" and
   // the single instruments are tucked into Music; the tilt test and Restart sound into
   // About, under Fixing problems. The Pond slider, the list of every game sound and the
   // list of every guide are gone.
   const pages = {
     home() {
-      // Volume: one slider; all the way left is Off. Letting go plays a little of the music.
-      const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
-      vol.value = String(sound.volume);
-      const volSays = el('small');
-      marks.push(() => { volSays.textContent = sound.volume ? '' : 'Off'; vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
-      vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); redraw(); });
-      vol.addEventListener('change', hear(() => {}));
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
         const w = sound.waiting;
@@ -112,12 +114,15 @@ export function openSettings(ctx, page = 'home') {
       });
       return ['Settings', [
         ...group('Sound',
-          el('label', { class: 'set-row' }, pic('sound'), el('span', { class: 'set-what' }, 'Volume', volSays), vol),
-          row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
+          // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
+          toggle('Music', 'The band', () => switches.music, hear(() => switches.setMusic(!switches.music)), 'music'),
+          toggle('Sounds', 'Skis, gates and the notes you play', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
+          row(ctx.game ? `Music for ${ctx.game.name}` : 'Choose the music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),
         state,
+        note('How loud: the volume buttons on your iPhone or iPad.'),
         // A tick under the finger, offered only where the device can give one.
         ...(haptics.available ? group('Feel', (() => {
           const b = toggle('Vibration', 'A light tick when a piece lands or you pass a gate', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
@@ -170,7 +175,7 @@ export function openSettings(ctx, page = 'home') {
       range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
       const band = el('label', { class: 'set-row' }, el('span', { class: 'set-what' }, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
       const tuneLabel = el('h3', { class: 'set-label' }), tune = el('div', { class: 'set-group' }, lead, band);
-      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
+      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; band.hidden = !switches.music; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
 
       // In a game: its keepers first, the rest behind a "More" row, and the Scores that work
       // against the game (scores/fits.js) not offered at all. From the game list, every
@@ -230,17 +235,14 @@ export function openSettings(ctx, page = 'home') {
         // Fixes, not settings: for the rare time something isn't working.
         ...group('Fixing problems',
           row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false, art: 'sound' }),
-          row('Tilt test', 'If tilting does nothing', () => ctx.tiltTest(), { art: 'tilt' }),
           row('Details', 'To send along', () => ctx.details(), { art: 'fix' })),
+        // Only what this app uses (Jack, 2026-12-14: no voices, frog or Orrery here; Slalom is
+        // steered by touch, so no tilt test either).
         ...group('Credits',
           fact('Recorded instruments', 'Versilian Studios, public domain'),
-          fact('Recorded voices', 'VocalSet, CC BY 4.0'),
-          fact('Sung voice', 'Vocal: CHiAKi (DiffSinger)'),
-          fact('Pond frog', 'OpenGameArt, public domain'),
-          fact('Orrery’s real constellations', 'd3-celestial, BSD-3-Clause')),
-        note('Voices: singers of VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018), doi.org/10.5281/zenodo.1442513. Choir mixed by epic-choir. Notes were cut, shortened and blended. License: creativecommons.org/licenses/by/4.0.'),
-        note('Sung voice: CHiAKi (DiffSinger) by chiaki.ch. Terms: chiaki.ch/character/chiaki.'),
-        note('Constellation lines and star positions in Orrery: d3-celestial, copyright (c) 2015 Olaf Frohn, used under the BSD 3-Clause License (github.com/ofrohn/d3-celestial). Planet positions: JPL’s approximate Keplerian elements (E. M. Standish).'),
+          fact('Type', 'Jost, Libre Caslon Text')),
+        note('Instruments: VSCO 2 Community Edition and the Versilian Community Sample Library, released into the public domain (CC0). Notes were cut, shortened and blended.'),
+        note('Type: Jost by Owen Earl and Libre Caslon Text by Impallari Type, both under the SIL Open Font License.'),
       ]];
     },
   };

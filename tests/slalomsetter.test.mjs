@@ -8,8 +8,28 @@ import * as M from '../js/games/slalom.js';
 const withRead = fn => { const was = { ...M.SETTER }; M.setSetter(M.SETTER_READ); try { fn(); } finally { M.setSetter(was); } };
 const ski = (T, aim = M.follow) => { for (let i = 0; i < 60 * 300 && !T.ended; i++) { M.steer(T, aim(T)); M.step(T, 1 / 60); } return T; };
 
-test('setter: Jack\'s picks are the default (all my read)', () => {
-  assert.deepEqual(M.SETTER, M.SETTER_READ);
+test('setter: Jack\'s picks are the default (all my read; Diamond halfway and clean, 2026-12-14)', () => {
+  assert.deepEqual(M.SETTER, { ...M.SETTER_READ, diamond: 'half', dpos: 0.5, dclean: true });
+});
+
+// Jack (2026-12-14): Diamond was "darn near impossible"; it must stay harder than gold but be
+// within reach. Halfway from gold to the fastest line found, and a clean run.
+test('setter: Diamond sits halfway between gold and the fastest line, and asks for a clean run', () => {
+  const was = { ...M.SETTER };
+  M.setSetter({ diamond: 'half', dpos: 0.5, dclean: true });
+  try {
+    let sum = 0;
+    for (let n = 1; n <= M.lastCourse(); n++) {
+      const S = M.newCourse(n), gold = M.medalTime(S, 3), d = M.medalTime(S, 4), f = M.fastest(S);
+      assert.ok(d < gold - 0.3, `course ${n}: Diamond ${d} is not well under gold ${gold}`);
+      assert.ok(Math.abs(d - (gold + f) / 2) < 0.011, `course ${n}: Diamond ${d} is not halfway`);
+      sum += gold - d;
+      assert.equal(M.medal(S, d), 4);
+      assert.equal(M.medal({ ...S, falls: 1 }, d), 3, 'a fall rules Diamond out');
+      assert.equal(M.medal({ ...S, missed: 1 }, d), 3, 'a missed gate rules Diamond out');
+    }
+    assert.ok(sum / M.lastCourse() > 0.5 && sum / M.lastCourse() < 0.9, `on average ${(sum / M.lastCourse()).toFixed(2)} s under gold`);
+  } finally { M.setSetter(was); }
 });
 
 test('setter: the hint line runs every course clean', () => withRead(() => {
