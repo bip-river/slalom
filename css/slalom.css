@@ -280,8 +280,10 @@
 .dialog-actions.stick::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 18px; background: inherit; -webkit-mask: linear-gradient(transparent, #000); mask: linear-gradient(transparent, #000); pointer-events: none; }
 
 /* Pause (PAUSE.button): a round ‖ at the top right of the slope, only while you ski. */
-.sl-pause { position: absolute; top: 10px; right: 10px; z-index: 4; width: 44px; height: 44px; display: none; place-items: center; border-radius: 50%; border: 0; background: #ffffffc4; color: #16263a; box-shadow: 0 2px 8px #0b1d3330, 0 0 0 .5px #16263a22; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* (above the iPhone vibration layer, core/dragtick.js, z-index 50, that covers the slope while you ski) */
+.sl-pause { position: absolute; top: 10px; right: 10px; z-index: 60; width: 44px; height: 44px; display: none; place-items: center; border-radius: 50%; border: 0; background: #ffffffc4; color: #16263a; box-shadow: 0 2px 8px #0b1d3330, 0 0 0 .5px #16263a22; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .sl-going .sl-pause { display: grid; }
+.sl-pause svg { pointer-events: none; }
 .sl-pause:active { transform: scale(.94); }
 html.sl-night .sl-pause { background: #16263acc; color: #e9eef2; }
 
