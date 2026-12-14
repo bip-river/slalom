@@ -381,6 +381,13 @@ function dialog(opts) {
     s._back = back ? () => { shut(); back(); } : shut;
     box.append(navBar(opts.title, { back: back && s._back, close: shut }));
   } else box.append(el('h2', { text: opts.title }));
+  // opts.shut: a ✕ in the corner closes it, in place of a Close button at the bottom
+  if (opts.shut && !page) {
+    const x = el('button', { class: 'dialog-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
+    x.addEventListener('click', () => closeNode(s));
+    box.classList.add('has-x');
+    box.append(x);
+  }
   if (opts.node && opts.nodeFirst) box.append(opts.node);   // a game's own piece, ahead of the words
   // Text with line breaks is a list of short lines: each starts on its own, a blank line
   // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
@@ -476,7 +483,8 @@ function dialog(opts) {
   }
   const actions = page ? [] : opts.actions || [{ label: 'Close', primary: true }];
   // Three or more buttons are stacked, the main one on top, so none of them wraps.
-  const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') });
+  // opts.stick: the buttons stay in sight at the bottom of the card while the rest scrolls
+  const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') + (opts.stick ? ' stick' : '') });
   let primary = null;
   for (const a of actions) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });

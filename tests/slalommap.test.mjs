@@ -12,7 +12,7 @@ import { stats } from '../js/core/store.js';
 const win = (n, medal = 1, extra = {}) => stats.put(M.courseKey(n), { ...stats.get(M.courseKey(n)), played: 1, won: 1, bestTime: 61.2, medal, allGates: true, noFalls: true, ...extra });
 
 test('map: Jack\'s picks are the default (all my read, then runs under cloud); the old lists stay as MAP_V1', () => {
-  assert.deepEqual(M.MAP, { ...M.MAP_READ, locked: 'cloud' });
+  assert.deepEqual(M.MAP, { ...M.MAP_READ, locked: 'cloud', tidy: true });
   assert.equal(M.MAP.on, true);
   assert.equal(M.MAP.first, 'map');
   assert.equal(M.MAP_V1.on, false);

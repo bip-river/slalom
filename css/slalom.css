@@ -269,3 +269,28 @@
 .sl-ldisc.m3 { background: radial-gradient(circle at 35% 30%, #f6dd94, #c39a3e); }
 .sl-ldisc.m4 { background: radial-gradient(circle at 35% 30%, #ffffff, #7fcbe3); }
 @media (prefers-color-scheme: dark) { .sl-ladder { background: #ffffff12; } .sl-rung.you { background: #f7f9fb; color: #16263a; } }
+
+/* Finish card (FINISH.bar): a ✕ in the corner, Retry and Next side by side kept in sight at the
+   foot of the card while the rest scrolls. */
+.dialog.has-x { position: relative; }
+.dialog.has-x h2 { padding: 0 34px; }
+.dialog-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-soft); }
+.dialog-x:active { background: #16263a14; }
+.dialog-actions.stick { position: sticky; bottom: -18px; z-index: 2; margin: 14px -20px -18px; padding: 10px 20px 18px; background: inherit; }
+.dialog-actions.stick::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 18px; background: inherit; -webkit-mask: linear-gradient(transparent, #000); mask: linear-gradient(transparent, #000); pointer-events: none; }
+
+/* Pause (PAUSE.button): a round ‖ at the top right of the slope, only while you ski. */
+.sl-pause { position: absolute; top: 10px; right: 10px; z-index: 4; width: 44px; height: 44px; display: none; place-items: center; border-radius: 50%; border: 0; background: #ffffffc4; color: #16263a; box-shadow: 0 2px 8px #0b1d3330, 0 0 0 .5px #16263a22; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.sl-going .sl-pause { display: grid; }
+.sl-pause:active { transform: scale(.94); }
+html.sl-night .sl-pause { background: #16263acc; color: #e9eef2; }
+
+/* Map, tidy (MAP.tidy): a padlock on a shut run's name, Whole mountain as a round button, what
+   opens a shut run said once in the list, and the status line and buttons step away. */
+.sm-run .sm-padlock { width: 11px; height: 11px; margin-left: 2px; opacity: .8; }
+.sm-run .sm-padlock svg { width: 11px; height: 11px; }
+.sm-out.round { width: 46px; min-height: 46px; padding: 0; justify-content: center; }
+.sm-out.round span { display: none; }
+.sm-shut { display: flex; align-items: center; gap: 6px; margin: -2px 0 4px 2px; font-size: 13px; color: var(--ink-soft, #5b6874); }
+.sm-shut svg { flex: none; opacity: .75; }
+body.sl-mapped #status, body.sl-mapped #tools { display: none; }

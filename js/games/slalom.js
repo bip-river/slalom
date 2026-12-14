@@ -2265,7 +2265,11 @@ export const MAP_V1 = { on: false, first: 'list', locked: 'rope', marks: 'full',
 export const MAP_READ = { on: true, first: 'map', locked: 'rope', marks: 'full', tap: 'card', next: true, open: 'here', text: 13 };
 // Jack's picks (page, 2026-12-14): all my read; then (polish page, 2026-12-14) the panorama, with
 // runs not open yet under cloud instead of roped off
-export const MAP = { ...MAP_READ, locked: 'cloud' };
+// tidy (Jack's screenshots, 2026-12-14): no dark "Bronze on every … to open" pills over the
+// mountain (the clouds say shut; a tap on a shut sign says what opens it), a padlock on a shut
+// run's name, Whole mountain as a small round button, the list says it once per run in quiet
+// ink, and the status line and buttons under the map step away while it is open.
+export const MAP = { ...MAP_READ, locked: 'cloud', tidy: true };
 export const setCeremony = o => Object.assign(CEREMONY, o);
 // when (seconds after the card opens) the medal lands and the first goal chip rings, and the
 // time between chips: the drawing and the music both keep to these
@@ -2448,7 +2452,29 @@ export const GHOST_STEP = 0.1;
 export const GHOST_NEAR = 20;      // down-the-hill distance within which the ghost shows
 const GHOST_FADE = 8;              // and over which it fades in and out
 const GHOST_TAIL = 0.7;            // seconds of tail behind it
-const GAP_FOR = 1.4;               // seconds a gate's gap stays on screen
+// The finish card's buttons (Jack, 2026-12-14: "I don't like having to scroll down to see the
+// buttons"): bar = Retry and Next side by side, pinned to the card's foot, Close a ✕ at the top.
+// How to pause while skiing (Jack, 2026-12-14: "How should user pause while playing?"). Before,
+// only the ••• menu, the gear or leaving the app held the run. button: a ‖ at the top right of
+// the slope while you ski (and P, Space or Escape on a keyboard).
+export const PAUSE_V1 = { button: false };
+export const PAUSE = { button: true };
+export const FINISH_V1 = { bar: false };
+export const FINISH = { bar: true };
+// How often the gap to the pace ghost shows (Jack, 2026-12-14: "too frequent"). 'every' = after
+// each gate (V1); 'splits' = at about a quarter, half and three quarters of the way down, and
+// when you go from ahead to behind (or back), no closer than flip gates after the last one.
+export const GAPS_V1 = { when: 'every', flip: 0, hold: 1.4 };
+export const GAPS = { when: 'splits', flip: 3, hold: 2.2 };
+// Which gates show the gap: i is the gate's place (0 first) of n; last = the gate it last showed
+// at (-1 for none), was = the gap then (s, + behind). With 'splits', at the quarter marks.
+export function gapShows(i, n, v, last, was, G = GAPS) {
+  if (G.when !== 'splits') return true;
+  if (n < 4) return i === n - 1;
+  const marks = [0.25, 0.5, 0.75].map(f => Math.round(f * n) - 1);
+  if (marks.includes(i)) return true;
+  return G.flip > 0 && last >= 0 && was != null && i - last >= G.flip && Math.abs(v) >= 0.1 && Math.sign(v) !== Math.sign(was) && Math.abs(was) >= 0.1;
+}
 
 // Which ghost to ski beside. target: 'best' (as through 0.50.0: your best run, none until you
 // have one), 'next' (the pace of the next medal you haven't won there, bronze, then silver,
@@ -2546,11 +2572,19 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
+      onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); this.wrap.classList.add('sl-going'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
     goButton(this.banner.node);
 
+    // PAUSE: a button at the top right of the slope while you ski (it keeps its touches: the
+    // slope steers from any other)
+    if (PAUSE.button) {
+      const b = el('button', { class: 'sl-pause', type: 'button', 'aria-label': 'Pause', html: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg>' });
+      for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) b.addEventListener(t, e => e.stopPropagation(), { passive: true });
+      b.addEventListener('click', () => { if (!this.loop.held) this.loop.hold(); });
+      this.wrap.append(b);
+    }
     this.wrap.addEventListener('pointerdown', e => this.down(e));
     this.wrap.addEventListener('pointermove', e => this.move(e));
     const up = e => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
@@ -2642,6 +2676,7 @@ export default class Slalom {
     this.prev = { x: S.x, y: S.y };
     this.ghost = null;
     this.gap = null;               // the last gate's gap to the ghost, while it shows
+    this.gapLast = -1; this.gapWas = null;   // where it last showed (GAPS)
     this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
     this.gaps = [];                // each gate's gap to the hint line's own pace (the finish card's splits)
     this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
@@ -2715,7 +2750,7 @@ export default class Slalom {
     if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
     return box;
   }
-  held() { this.drag = null; this.keys = 0; haptics.dragging(false); this.showBanner(); this.save(); this.draw(0); }
+  held() { this.wrap.classList.remove('sl-going'); this.drag = null; this.keys = 0; haptics.dragging(false); this.showBanner(); this.save(); this.draw(0); }
 
   go() {
     const S = this.S;
@@ -2782,7 +2817,10 @@ export default class Slalom {
         // (a miss shows its own red chip, not a green "ahead" against the ghost: MISS.chip)
         if (this.ghostOn && this.ghost && (e.made || !MISS.chip)) {
           const t = ghostTimeAt(this.ghost, e.gate.y);
-          if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time, vs: this.ghostVs };
+          const v = t != null ? Math.round((S.time - t) * 10) / 10 : null, i = (e.gate.n || S.gates.indexOf(e.gate) + 1) - 1;
+          if (v != null && gapShows(i, S.gates.length, v, this.gapLast ?? -1, this.gapWas)) {
+            this.gap = { v, at: S.time, vs: this.ghostVs }; this.gapLast = i; this.gapWas = v;
+          }
         }
         if (this.gaps && this.lineGhost) { const t = ghostTimeAt(this.lineGhost, e.gate.y); this.gaps.push(t != null ? S.time - t : null); }
       }
@@ -2876,8 +2914,10 @@ export default class Slalom {
               ...(S.falls ? [['Falls', S.falls]] : []),
               ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
             ],
+            // (FINISH: Close is a ✕ in the corner, Retry and Next side by side, kept in sight)
+            ...(FINISH.bar ? { shut: true, stick: true } : {}),
             actions: [
-              { label: 'Close' },
+              ...(FINISH.bar ? [] : [{ label: 'Close' }]),
               { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
               ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
               ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
@@ -3007,7 +3047,7 @@ export default class Slalom {
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
-      gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
+      gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
@@ -3114,7 +3154,7 @@ export default class Slalom {
   showMap(back = null) {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
-      look: { locked: MAP.locked, marks: MAP.marks, open: MAP.open, text: MAP.text },
+      look: { locked: MAP.locked, marks: MAP.marks, open: MAP.open, text: MAP.text, tidy: !!MAP.tidy },
       view: store.get('opt:slalom:courses', MAP.first),
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
@@ -3128,6 +3168,7 @@ export default class Slalom {
     window.addEventListener('keydown', this.mapKey);
     this.wrap.append(map);
     this.mapEl = map;
+    if (MAP.tidy && typeof document !== 'undefined') document.body.classList.add('sl-mapped');
     this.banner.hide();
     this.shell.tool('hint', { disabled: true });
   }
@@ -3136,6 +3177,7 @@ export default class Slalom {
     if (!this.mapEl) return;
     this.mapEl.remove();
     this.mapEl = null;
+    if (typeof document !== 'undefined') document.body.classList.remove('sl-mapped');
     window.removeEventListener('keydown', this.mapKey);
     if (!this.dead) { this.refresh(); this.showBanner(); }
   }
@@ -3228,5 +3270,6 @@ export default class Slalom {
     } else if (k === 'n') this.askNew();
     else if (k === 'h') this.showHint();
     else if (k === ' ' && this.loop.held) { e.preventDefault(); this.go(); }
+    else if ((k === 'p' || k === ' ' || e.key === 'Escape') && PAUSE.button && !this.loop.held) { e.preventDefault(); this.loop.hold(); }
   }
 }

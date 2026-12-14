@@ -437,6 +437,7 @@ const signClass = (base, s) => base + (s.open ? '' : ' locked') + (s.here ? ' he
 
 // The map view: the art, a name chip for each run (shown on the whole mountain), then a sign per
 // course (a button the size of its plate, centred on its spot) with its flag.
+const LOCK_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 function mapView(signs, look, pick) {
   const page = el('div', 'sm-page far');
   page.style.aspectRatio = `${VW} / ${VH}`;
@@ -454,6 +455,7 @@ function mapView(signs, look, pick) {
     const chip = el('span', 'sm-run' + (openRuns[r] ? '' : ' locked'));
     const m = el('i'); m.innerHTML = markSvg(lk, 16, openRuns[r] ? null : '#8e99a5');
     chip.append(m, el('b', null, first.runName.replace(/ run$/, '')));
+    if (look.tidy && !openRuns[r]) { const k = el('i', 'sm-padlock'); k.innerHTML = LOCK_SVG; chip.append(k); }
     const mid = along(TRAILS[r], 0.5);                     // a tap on the name steps in to the middle of the run
     at(chip, RUN_AT[r][0][0], RUN_AT[r][0][1]); chip.dataset.r = r; chip.dataset.x = mid.x.toFixed(1); chip.dataset.y = mid.y.toFixed(1);
     page.append(chip);
@@ -461,7 +463,7 @@ function mapView(signs, look, pick) {
   // close in: the chip on each clouded run says how to open it (beside the run's middle sign,
   // placed like a flag)
   RUN_LOOK.forEach((_, r) => {
-    if (openRuns[r]) return;
+    if (openRuns[r] || look.tidy) return;
     const first = signs.find(s => s.run === r);
     if (!first) return;
     const a = spot(r, Math.floor(first.n / 2), first.n);
@@ -515,7 +517,7 @@ function listView(signs, look, pick, runNames) {
   const tag = s => {
     const t = el('span', 'sm-tag');
     t.append(el('b', null, s.name));
-    const sub = subOf(s, look.marks, true);
+    const sub = look.tidy && !s.open ? '' : subOf(s, look.marks, true);
     if (sub) t.append(el('small', null, sub));
     return t;
   };
@@ -532,8 +534,11 @@ function listView(signs, look, pick, runNames) {
     const h = el('h3', 'sm-sheeth');
     if (mark) { const m = el('span', 'sm-plate sm-small'); m.innerHTML = markSvg(mark, 20); h.append(m); }
     h.append(el('span', null, head));
-    if (line) h.append(el('small', null, line));
-    sec.append(h, ...rows);
+    if (line && !(look.tidy && locked)) h.append(el('small', null, line));
+    sec.append(h);
+    // tidy: what opens a shut run, once, under its name in quiet ink (not red: nothing is wrong)
+    if (line && look.tidy && locked) { const p = el('p', 'sm-shut'); p.innerHTML = LOCK_SVG; p.append(el('span', null, line.replace(/ to open$/, '') + ' opens it')); sec.append(p); }
+    sec.append(...rows);
     return sec;
   };
   const daily = signs.find(s => s.run === 'daily'), open = signs.find(s => s.run === 'open');
@@ -576,7 +581,8 @@ export function trailMap(signs, opts = {}) {
   root._back = opts.onBack || opts.onClose || null;      // a swipe in from the left edge (js/main.js)
   const scroll = el('div', 'sm-scroll');
   // step back out to the whole mountain; and, far off, what a tap does
-  const out = el('button', 'sm-out'); out.type = 'button'; out.hidden = true;
+  const out = el('button', 'sm-out' + (look.tidy ? ' round' : '')); out.type = 'button'; out.hidden = true;
+  if (look.tidy) out.setAttribute('aria-label', 'Whole mountain');
   out.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2.5,19.5 L9,7.5 L12.4,13 L15,9.5 L21.5,19.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.2,10.8 L9,7.5 L10.9,10.6 L9.4,11.8 L8.6,10.7 Z" fill="currentColor"/></svg><span>Whole mountain</span>';
   const tip = el('p', 'sm-tip', 'Tap the mountain to look closer'); tip.hidden = true;
   root.append(bar, scroll, out, tip);
