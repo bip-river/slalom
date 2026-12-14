@@ -53,6 +53,13 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
       g.strokeStyle = 'rgba(140,160,185,.12)'; g.lineWidth = 0.45 * u;
       g.beginPath(); g.moveTo(sx(x0), 0); g.lineTo(sx(x0), h); g.stroke();
     }
+    // a few small clumps the groomer left, each with its shadow down and to the right
+    for (let k = Math.floor(top / 5) - 1; k <= Math.floor(bottom / 5) + 1; k++) {
+      if (hash(k * 1.7 + 0.3) > 0.3) continue;
+      const x = sx(hash(k * 2.3) * 100), y = sy(k * 5 + hash(k * 3.1) * 5), r = (0.18 + 0.2 * hash(k * 4.7)) * u;
+      g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();   // (few: about ten a screen)
+    }
   } else if (G.surface === 'powder') {
     // wind ripples: low soft drifts, each a thin crescent: lit on its upwind face, a soft
     // shadow in its lee
