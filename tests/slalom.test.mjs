@@ -438,7 +438,8 @@ test('landings: each long jump records where and how it came down (in, short, lo
     for (const l of S.landings) { assert.ok(['in', 'short', 'long', 'wide'].includes(l.how)); assert.equal(l.z.got, l.how === 'in'); }
     // zones straight below their ramps: the hint line, straight off each ramp, lands in every one
     assert.ok(S.landings.every(l => l.how === 'in'), `course ${n}: hint line lands in every zone`);
-    for (const r of zoned) assert.ok(Math.abs(r.zone.x - r.x) < 0.01, `course ${n}: zone straight below its ramp`);
+    // (a turned ramp's zone lies off the way it points: ANGLED, 2026-12-14)
+    for (const r of zoned) assert.ok(Math.abs(r.zone.x - r.x - (r.tan || 0) * (r.zone.y - r.y)) < 0.2, `course ${n}: zone below its ramp, the way it points`);
   }
 });
 

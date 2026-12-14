@@ -1107,10 +1107,10 @@ export function drawScene(g, view, S, o) {
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) {
       const l = LANDED.flash && (S.landings || []).find(q => q.z === r.zone && q.how === 'in'), fl = l ? Math.max(0, 1 - (S.time - l.at) / 0.7) : 0;
-      g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone, fl); g.restore();
+      g.save(); g.translate(sx(r.zone.x), sy(r.zone.y)); if (r.zone.tan) g.rotate(-Math.atan(r.zone.tan)); (JUMPS.zone === 'lines' ? zoneLines : zone)(g, u, r.zone, fl); g.restore();
     }
     if (r.y < top - 2 || r.y > bottom + 9) continue;
-    g.save(); g.translate(sx(r.x), sy(r.y)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
+    g.save(); g.translate(sx(r.x), sy(r.y)); if (r.tan) g.rotate(-Math.atan(r.tan)); if (JUMPS.ramp === 'kicker') kicker(g, u, r); else P.ramp(g, u, r.half, r.used); g.restore();
   }
 
   if (LANDED.marks) for (const l of S.landings || []) if (l.how !== 'in' && l.y > top - 4 && l.y < bottom + 4) { g.save(); g.translate(sx(l.x), sy(l.y)); landGouge(g, u, l); g.restore(); }
@@ -1236,7 +1236,7 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(it.t.x), sy(it.t.y));
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
-      if (k === 'log') P.log(g, u, it.t.half, n); else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
+      if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); P.log(g, u, it.t.half, n); } else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
       else if (k === 'tower') P.tower(g, u * 1.3, S.time, hitRadius(it.t) / 1.3);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {

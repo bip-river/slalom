@@ -226,7 +226,7 @@ test('banked turns: Jack\'s picks; placed on the line they are ridden, faster, a
 test('forks and chutes: Jack\'s picks; with every way clear and the wide way outside, every way is clean and the narrow way is quickest', async () => {
   const { FORKS, FORKS_V1, CHUTE, CHUTE_V1, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
   assert.deepEqual(FORKS, { ...FORKS_V1, clear: 'all', order: 'out', split: 'grove', signs: true, narrow: 0.85, ice: true });
-  assert.deepEqual(CHUTE, { ...CHUTE_V1, look: 'woods', floor: true });
+  assert.deepEqual(CHUTE, { ...CHUTE_V1, look: 'woods', floor: true, exit: 8, from: 0.3, soft: 0.4, bow: 6 });
   const mine = [{ ...FORKS }, { ...CHUTE }];
   const ride = (c, way) => {
     const S = newCourse(c); let last = { x: 50, y: 0 }, k = 0, pick = null;
@@ -293,10 +293,11 @@ test('crests: Jack\'s picks; light skis, a hop and a rock away from the arrow ke
   const { CRESTS, CRESTS_V1, newCourse, step, steer, follow, COURSES } = await import('../js/games/slalom.js');
   const { hideOf } = await import('../js/games/slalomcrest.js');
   const mine = { ...CRESTS };
-  assert.deepEqual(mine, { ...CRESTS_V1, light: 0.6, hop: 0.25, hazard: true });
+  assert.deepEqual(mine, { ...CRESTS_V1, light: 0.6, hop: 0.45, hazard: true, air: 'speed', from: 0.6, rock: 'land' });
   try {
     for (let c = 1; c <= COURSES; c++) { const S = newCourse(c); for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); } assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }
-    const blind = way => { const S = newCourse(16); for (let i = 0; i < 60 * 300 && !S.ended; i++) { const g = S.gates[S.next], cr = g && S.crests.find(k => k.y > S.y - 2 && k.y < g.y && hideOf(k, S.y) > 0.5); steer(S, cr ? (way === 'arrow' ? cr.x + cr.side * 5 : S.x) : follow(S)); step(S, 1 / 60); } return S; };
+    // (2026-12-14: with real air over the top, following the arrow means heading its way: 10 units, not 5)
+    const blind = way => { const S = newCourse(16); for (let i = 0; i < 60 * 300 && !S.ended; i++) { const g = S.gates[S.next], cr = g && S.crests.find(k => k.y > S.y - 2 && k.y < g.y && hideOf(k, S.y) > 0.5); steer(S, cr ? (way === 'arrow' ? cr.x + cr.side * 10 : S.x) : follow(S)); step(S, 1 / 60); } return S; };
     const a = blind('arrow'), s = blind('straight');
     assert.equal(a.falls + a.missed, 0, 'following the arrow blind is clean');
     assert.ok(s.falls > 0, 'straight over the top meets a rock');
@@ -437,7 +438,7 @@ test('side areas and delay gates: Jack\'s picks (on, plain, Open hill and Today\
     assert.equal(lastCourse(), 25); assert.deepEqual(allRuns().slice(4), ['Backcountry', 'Spring']);
     assert.equal(runOf(25), 4); assert.deepEqual(coursesOf(4), [25]);
     const blue = { 'slalom-c7': 1, 'slalom-c8': 1, 'slalom-c9': 1, 'slalom-c10': 1, 'slalom-c11': 1, 'slalom-c12': 1 };
-    assert.ok(runOpen(4, n => ({ won: blue['slalom-c' + n] || 0 }), () => ({})), 'Backcountry opens once Blue is finished');
+    assert.ok(runOpen(4, n => ({ won: blue['slalom-c' + n] || 0, medal: blue['slalom-c' + n] || 0 }), () => ({})), 'Backcountry opens once Blue is won');
     assert.ok(!runOpen(4, () => ({}), () => ({})));
     for (const across of [1.6, 1.8, 2.0]) {
       DELAY.across = across;
@@ -687,7 +688,24 @@ test('start and finish cards (element 22): Jack\'s picks; goal chips, where the 
   assert.deepEqual({ ...CEREMONY }, { ...CEREMONY_READ, ladder: 'graded', diamond: 'velvet', dsound: 'crown', dpace: 'still' }, 'the medal moment: Jack\'s picks');
   const lands = [1, 2, 3, 4].map(m => atOf(m).medal), rings = [1, 2, 3, 4].map(m => atOf(m).chips);
   for (let m = 1; m < 4; m++) { assert.ok(lands[m] >= lands[m - 1], 'a better medal never lands sooner'); assert.ok(rings[m] > rings[m - 1], 'and holds the stage longer before the goals ring'); }
-  assert.deepEqual({ ...CARDS }, { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: false }, 'Jack\'s picks (splits taken off again, his ask)');
+  assert.deepEqual({ ...CARDS }, { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: false, ladder: true }, 'Jack\'s picks (splits taken off again, his ask; the medal ladder, 2026-12-14)');
+  // the ladder: Diamond on top, your run in its place, the next medal you don't hold ringed
+  M.SCORE.past = 0;
+  try {
+    const T = newCourse(5), g = medalTime(T, 3), sv = medalTime(T, 2);
+    T.ended = true; T.time = (g + sv) / 2; T.missed = 0; T.falls = 0; T.bonus = 0;
+    const L = M.ladderOf(T, { medal: 2 });
+    assert.deepEqual(L.rungs.map(q => q.m), [4, 3, 2, 1]);
+    assert.deepEqual(L.rungs.map(q => q.held), [false, false, true, true]);
+    assert.deepEqual(L.rungs.map(q => q.next), [false, true, false, false]);
+    assert.equal(L.you.at, 2, 'between gold and silver');
+    assert.match(L.rungs[1].need, /^\d+\.\d\d s faster$/);
+    T.time = medalTime(T, 4) - 0.2; T.falls = 1;
+    const D = M.ladderOf(T, { medal: 3 });
+    assert.equal(D.you.at, 0, 'faster than Diamond');
+    assert.equal(D.rungs[0].need, 'The same, clean: every gate, no falls');
+    assert.equal(D.you.note, '1 fall');
+  } finally { M.SCORE.past = null; }
   const S = newCourse(13);
   const c = goalChips(S, { allGates: true, medal: 2 });
   assert.deepEqual(c.slice(0, 3).map(q => q.done), [true, false, false]);
