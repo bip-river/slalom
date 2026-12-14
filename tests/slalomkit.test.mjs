@@ -27,3 +27,11 @@ test('the skier is painted (2026-12-14), and draws in every pose on a plain cont
   for (const info of [{ vx: 0, speed: 30 }, { vx: -18, speed: 30 }, { vx: 0, speed: 50, st: Object.assign(st(), { mix: 1 }) }, { vx: 0, speed: 40, lift: 0.6 },
     { down: 1, fall: { dx: 1 }, p: 0 }, { down: 1, fall: { dx: 1, hard: true }, p: 0, back: { x: -2, y: -9 } }]) drawSkier(g, 4, { time: 0, st: st(), ...info });
 });
+
+test('the player picks who skis: a woman (Jack\'s plum skier, a braid) or a man (teal, broad shoulders); no scarf', async () => {
+  const { WHO, setWho, SKIER, GRACE } = await import('../js/games/slalomskier.js');
+  assert.equal(GRACE.flow, 'hair');
+  setWho('man'); assert.equal(SKIER.who, 'man'); assert.equal(SKIER.jacket, WHO.man.jacket); assert.ok(SKIER.shoulders > WHO.woman.shoulders);
+  setWho('nobody'); assert.equal(SKIER.who, 'woman', 'anything else is the woman, the skier Jack picked');
+  assert.equal(SKIER.jacket, '#5e3557');
+});

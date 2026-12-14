@@ -23,6 +23,7 @@ import { haptics } from '../core/haptics.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
+import { setWho, SKIER as LOOK } from './slalomskier.js';
 import { drawnSize } from './slalompaper.js';
 import * as CARD from './slalomcards.js';
 import { runMark, trailMap } from './slalommap.js';
@@ -2526,6 +2527,7 @@ export default class Slalom {
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
     this.ghostOn = store.get('opt:slalom:ghost', true) !== false;
+    setWho(store.get('opt:slalom:skier', 'woman'));   // who skies: the player's pick in the menu
     this.trail = [];
     this.lineTo = 0;               // the hint line shows until this gate has been passed
     this.keys = 0;                 // arrow keys held: -1, 0 or 1
@@ -3180,6 +3182,7 @@ export default class Slalom {
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
+      { label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) },
       { label: 'Pace ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },

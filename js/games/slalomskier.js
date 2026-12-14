@@ -17,9 +17,18 @@ export const SKIER_V1 = { style: 'today', jacket: '#a52a21', helmet: '#c9a55b', 
 // Jack's picks (2026-12-12): the carver that tucks, plum jacket (the red and navy are the
 // gates' own), brass helmet, skis all the way along the heading, shoulders half back toward
 // the fall line, a little lean, pole plants on, today's size.
-export const SKIER_PICK = { style: 'auto', jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, plant: true, lean: 0.35 };
+export const SKIER_PICK = { style: 'auto', jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, plant: true, lean: 0.35, who: 'woman', shoulders: 2.15, hips: 1.4 };
 export const SKIER = { ...SKIER_PICK };
 export const setSkier = o => Object.assign(SKIER, o);
+// Who skis (Jack, 2026-12-14: "give user option in the menu to choose either male or female
+// skier"). Seen from above, what tells them apart is the build (her shoulders narrower and hips a
+// little wider, his shoulders broad), a braid swinging out from under her helmet, and their own
+// colours: hers plum with a gold helmet (the skier Jack picked), his deep teal with a silver one.
+export const WHO = {
+  woman: { who: 'woman', jacket: '#5e3557', helmet: '#c9a55b', shoulders: 1.95, hips: 1.5 },
+  man: { who: 'man', jacket: '#1f6a66', helmet: '#c3c8cf', shoulders: 2.35, hips: 1.35 },
+};
+export const setWho = w => Object.assign(SKIER, WHO[w] || WHO.woman);
 // How the skier is painted (2026-12-14, the last of the things on the snow, Jack: "redo all"):
 // 'paint' gives the skis a top sheet, lit edge and turned-up tips, the poles grips and baskets,
 // the jacket and helmet light from the upper left, dark gloves, a stripe across the back and
@@ -54,11 +63,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const GRACE_V1 = { lean: 'snap', swift: 0.12, poles: 'pop', tuck: 'fade', rise: 0, flow: 'none', len: 1, color: '#d9822b', react: 'turns' };
 // my read on the options page, and Jack's picks (2026-12-13: all of it)
 export const GRACE_READ = { lean: 'glide', swift: 0.12, poles: 'swing', tuck: 'fold', rise: 0.5, flow: 'scarf', len: 1, color: '#d9822b', react: 'all' };
-export const GRACE = { ...GRACE_READ };
+export const GRACE_PICK = { ...GRACE_READ, flow: 'hair' };   // the scarf off (Jack, 2026-12-14): her braid, nothing for him
+export const GRACE = { ...GRACE_PICK };
 export const setGrace = o => Object.assign(GRACE, o);
 const graceful = () => GRACE.lean !== 'snap' || GRACE.poles !== 'pop' || GRACE.tuck !== 'fade' || GRACE.rise > 0;
 // what flows: segments, length in skier units, width at the root and the tip
-const FLOWS = { scarf: { n: 6, len: 4.6, w0: 0.7, w1: 0.5 }, tassel: { n: 4, len: 2.6, w0: 0.5, w1: 0.3 }, ponytail: { n: 5, len: 3.4, w0: 0.75, w1: 0.12 } };
+const FLOWS = { scarf: { n: 6, len: 4.6, w0: 0.7, w1: 0.5 }, tassel: { n: 4, len: 2.6, w0: 0.5, w1: 0.3 }, ponytail: { n: 5, len: 3.4, w0: 0.75, w1: 0.12 }, braid: { n: 4, len: 2.3, w0: 0.78, w1: 0.32 } };
+// What flows behind the skier: GRACE.flow, where 'hair' (Jack, 2026-12-14: no scarf) is her
+// braid and nothing for him.
+const flowOf = () => (GRACE.flow === 'hair' ? (SKIER.who === 'man' ? 'none' : 'braid') : GRACE.flow);
 const HAIR = '#5a3b24';
 
 const shade = (hex, k) => {
@@ -127,7 +140,7 @@ function poleStep(S, st, dt) {
 // holds it, is pulled straight out behind by the wind of the skier's own speed, and kept its
 // length from the one before. Slow, it droops (seen from above, shorter); fast, it streams.
 function flowStep(S, st, dt) {
-  const F = FLOWS[GRACE.flow];
+  const F = FLOWS[flowOf()];
   const hx = typeof S.x === 'number' ? S.x : (st.px ?? 0) + S.vx * dt, hy = typeof S.y === 'number' ? S.y : (st.py ?? 0) + S.speed * dt;
   const jump = st.px == null || Math.hypot(hx - st.px, hy - st.py) > 25;
   const vx = jump ? 0 : (hx - st.px) / dt, vy = jump ? 0 : (hy - st.py) / dt;
@@ -303,7 +316,8 @@ export function drawSkier(g, u, info) {
   // The flowing piece, from the points kept by skierStep (hill units round the skier), with a
   // flutter along it that quickens and grows with speed, and a whip on landing or a slush grab.
   function flow() {
-    const F = FLOWS[GRACE.flow], p = s.rope;
+    const fk = flowOf(), F = FLOWS[fk], p = s.rope;
+    if (fk === 'braid' && info.down) return;   // down in the snow, her braid is under her
     if (!F || !p || s.px == null) return;
     const sz = 1.4 * k.size, v = Math.hypot(s.wx, s.wy), fast = clamp(v / 60, 0, 1);
     const air = GRACE.react === 'all' && lift > 0 ? 1 : 0;
@@ -313,7 +327,7 @@ export function drawSkier(g, u, info) {
     // flutter across the line it streams along
     const out = pts.map(([x, y, q], i) => {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
-      const f = amp * q * q * Math.sin(info.time * w - i * 1.25) * (GRACE.flow === 'ponytail' ? 0.5 : 1);
+      const f = amp * q * q * Math.sin(info.time * w - i * 1.25) * (fk === 'ponytail' ? 0.5 : fk === 'braid' ? 0.35 : 1);
       return [x - dy / d * f, y + dx / d * f, q];
     });
     const width = q => (F.w0 + (F.w1 - F.w0) * q) / 2;
@@ -328,14 +342,25 @@ export function drawSkier(g, u, info) {
       for (let i = 1; i < all.length; i++) g.lineTo(all[i][0] * u, all[i][1] * u);
       g.closePath();
     };
-    const color = GRACE.flow === 'ponytail' ? HAIR : GRACE.color;
+    const color = fk === 'ponytail' || fk === 'braid' ? HAIR : GRACE.color;
     P.layer(g, u, ribbon, 'accent', color, 0.35 + 0.4 * lift);
-    if (GRACE.flow === 'scarf') {
+    if (fk === 'braid') {
+      // the braid's plaits: short light ticks across it, and a band at its end
+      g.strokeStyle = 'rgba(255,230,200,.35)'; g.lineWidth = 0.09 * u; g.lineCap = 'round';
+      g.beginPath();
+      for (let i = 1; i < out.length; i++) {
+        const [x0, y0] = out[i - 1], [x1, y1] = out[i], dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, h = width(out[i][2]) * 0.8;
+        for (const f of [0.3, 0.75]) { const x = x0 + dx * f, y = y0 + dy * f; g.moveTo((x - dy / d * h) * u, (y + dx / d * h) * u); g.lineTo((x + dy / d * h + dx / d * 0.15) * u, (y - dx / d * h + dy / d * 0.15) * u); }
+      }
+      g.stroke();
+      const e = out[out.length - 1];
+      blob(e[0], e[1], 0.22, 0.22, k.jacket, 'accent', 0.1);
+    } else if (fk === 'scarf') {
       // the tail's end, frayed a little, and the wrap round the neck
       const e = out[out.length - 1];
       blob(e[0], e[1], 0.32, 0.32, shade(color, 0.8), 'accent', 0.2);
       blob(out[0][0], out[0][1], 0.7, 0.45, color, 'accent', 0.2);
-    } else if (GRACE.flow === 'tassel') {
+    } else if (fk === 'tassel') {
       const e = out[out.length - 1];
       blob(e[0], e[1], 0.62, 0.62, '#f3f1ea', 'accent', 0.35);
     }
@@ -424,7 +449,7 @@ export function drawSkier(g, u, info) {
     // poles: hands from the carving reach to tucked under the arms
     const tips = GRACE.poles === 'swing' && s.tips ? s.tips : null;
     for (const sd of [-1, 1]) {
-      const hx = sd * lerp(1.9, 1.0), hy = lerp(1.3, 1.9);
+      const hx = sd * lerp((k.shoulders || 2.15) - 0.25, 1.0), hy = lerp(1.3, 1.9);
       let tx, ty, touch = false;
       if (tips) { tx = tips[sd > 0 ? 1 : 0][0]; ty = tips[sd > 0 ? 1 : 0][1]; touch = plant && plant.side === sd; }
       else if (plant && plant.side === sd) { tx = sd * 2.5; ty = 3.9; touch = true; }
@@ -437,17 +462,18 @@ export function drawSkier(g, u, info) {
     // change, low and forward over the skis where the turn pulls hardest
     const fl = s.flex || 0, up = 1 + GRACE.rise * 0.16 * (0.5 - fl) * (1 - m), fwd = GRACE.rise * 0.9 * fl * (1 - m);
     g.scale(up, up);
-    blob(0, lerp(-0.2, 0.1), lerp(1.4, 1.5), lerp(1.1, 2.1), shade(k.jacket, lerp(0.7, 1)), 'base', 0.4);   // hips (into the tucked back)
-    blob(0, lerp(0.4, 0.1) + fwd * 0.5, lerp(2.15, 1.5), lerp(1.25, 2.1), k.jacket, 'base', 0.6);            // shoulders
+    blob(0, lerp(-0.2, 0.1), lerp(k.hips || 1.4, 1.5), lerp(1.1, 2.1), shade(k.jacket, lerp(0.7, 1)), 'base', 0.4);   // hips (into the tucked back)
+    blob(0, lerp(0.4, 0.1) + fwd * 0.5, lerp(k.shoulders || 2.15, 1.5), lerp(1.25, 2.1), k.jacket, 'base', 0.6);            // shoulders
     if (m > 0.02) { g.save(); g.globalAlpha *= m; for (const x of [-0.75, 0.55]) P.layer(g, u, () => g.rect(x * u, -1.5 * u, 0.2 * u, 2.9 * u), 'accent', '#f3f1ea', 0.1); g.restore(); }
     if (painted && m < 0.98) {
       // a light stripe across the back of the shoulders, as on a race jacket
       g.save(); g.globalAlpha *= 1 - m; g.strokeStyle = 'rgba(243,241,234,.85)'; g.lineWidth = 0.24 * u; g.lineCap = 'round';
-      g.beginPath(); g.ellipse(0, (0.4 + fwd * 0.5) * u, 1.75 * u, 0.95 * u, 0, Math.PI + 0.45, 2 * Math.PI - 0.45); g.stroke(); g.restore();
+      g.beginPath(); g.ellipse(0, (0.4 + fwd * 0.5) * u, ((k.shoulders || 2.15) - 0.4) * u, 0.95 * u, 0, Math.PI + 0.45, 2 * Math.PI - 0.45); g.stroke(); g.restore();
     }
+    const arm = (k.shoulders || 2.15) - 0.25;
     for (const sd of [-1, 1]) {
-      if (painted) glove(sd * lerp(1.9, 1.0), lerp(1.3, 2.0) + fwd * 0.6, k.jacket);
-      else blob(sd * lerp(1.9, 1.0), lerp(1.3, 2.0) + fwd * 0.6, lerp(0.45, 0.42), lerp(0.45, 0.42), shade(k.jacket, lerp(0.55, 0.6)));
+      if (painted) glove(sd * lerp(arm, 1.0), lerp(1.3, 2.0) + fwd * 0.6, k.jacket);
+      else blob(sd * lerp(arm, 1.0), lerp(1.3, 2.0) + fwd * 0.6, lerp(0.45, 0.42), lerp(0.45, 0.42), shade(k.jacket, lerp(0.55, 0.6)));
     }
     const hy = lerp(0.7, 2.2) + fwd;
     // what flows goes under the helmet: it starts at the back of the neck

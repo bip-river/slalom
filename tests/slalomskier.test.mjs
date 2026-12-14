@@ -719,9 +719,10 @@ test('start and finish cards (element 22): Jack\'s picks; goal chips, where the 
 
 // Element: a graceful skier (2026-12-13). GRACE_V1 is the skier as through 0.55.0.
 test('grace: Jack picked my read; it glides, swings, folds and flows', async () => {
-  const { GRACE, GRACE_V1, GRACE_READ, setGrace } = await import('../js/games/slalomskier.js');
-  assert.deepEqual(GRACE, GRACE_READ);
-  assert.deepEqual({ flow: GRACE.flow, color: GRACE.color, lean: GRACE.lean, poles: GRACE.poles, tuck: GRACE.tuck, rise: GRACE.rise, react: GRACE.react }, { flow: 'scarf', color: '#d9822b', lean: 'glide', poles: 'swing', tuck: 'fold', rise: 0.5, react: 'all' });
+  const { GRACE, GRACE_V1, GRACE_READ, GRACE_PICK, setGrace } = await import('../js/games/slalomskier.js');
+  assert.deepEqual(GRACE, { ...GRACE_READ, flow: 'hair' });   // the scarf off (Jack, 2026-12-14)
+  assert.deepEqual(GRACE_PICK, GRACE);
+  assert.deepEqual({ flow: GRACE.flow, color: GRACE.color, lean: GRACE.lean, poles: GRACE.poles, tuck: GRACE.tuck, rise: GRACE.rise, react: GRACE.react }, { flow: 'hair', color: '#d9822b', lean: 'glide', poles: 'swing', tuck: 'fold', rise: 0.5, react: 'all' });
   assert.equal(GRACE_V1.flow, 'none');
   try {
     // a carving run: the body's lean never jumps from frame to frame, and crosses the middle
@@ -747,9 +748,9 @@ test('grace: Jack picked my read; it glides, swings, folds and flows', async () 
     assert.ok(reach() < fast * 0.7, 'droops when slow');
     // every way draws, up or down, folding or fading
     const calls = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
-    for (const flow of ['none', 'scarf', 'tassel', 'ponytail']) for (const tuck of ['fade', 'fold']) for (const down of [false, true]) for (const mix of [0, 0.5, 1]) {
+    for (const flow of ['none', 'scarf', 'tassel', 'ponytail', 'braid', 'hair']) for (const tuck of ['fade', 'fold']) for (const down of [false, true]) for (const mix of [0, 0.5, 1]) {
       setGrace({ ...GRACE_READ, flow, tuck }); st.mix = mix;
       drawSkier(calls, 5, { vx: 12, speed: 30, down, lift: 0.3, time: S.time, st, fall: down ? { hard: true, dx: 1 } : null, p: 0.3, back: { x: 0, y: -4 } });
     }
-  } finally { setGrace(GRACE_READ); }
+  } finally { setGrace(GRACE_PICK); }
 });
