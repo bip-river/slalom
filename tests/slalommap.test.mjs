@@ -6,7 +6,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: k => { mem.delete(k); } };
 import assert from 'node:assert/strict';
 const M = await import('../js/games/slalom.js');
-import { spot, VW, VH, LODGE, BOWL } from '../js/games/slalommap.js';
+import { spot, TRAILS, VW, VH, LODGE, BOWL } from '../js/games/slalommap.js';
 import { stats } from '../js/core/store.js';
 
 const win = (n, medal = 1, extra = {}) => stats.put(M.courseKey(n), { ...stats.get(M.courseKey(n)), played: 1, won: 1, bestTime: 61.2, medal, allGates: true, noFalls: true, ...extra });
@@ -27,18 +27,30 @@ test('map: every course has a sign, on its own run, with Today\'s and the Open h
   for (const s of signs) if (typeof s.run === 'number') assert.equal(s.name, M.courseName(s.id));
 });
 
-test('map: signs sit on the mountain, apart enough to tap', () => {
+test('map: signs sit on the mountain, apart enough to tap close in', () => {
   const signs = M.mapSigns();
   const ps = signs.map(s => (s.run === 'daily' ? LODGE : s.run === 'open' ? BOWL : spot(s.run, s.k, s.n)));
-  for (const p of ps) assert.ok(p.x > 20 && p.x < VW - 20 && p.y > 60 && p.y < VH - 40, JSON.stringify(p));
-  // 44 px on a 390 px phone is about 45 map units down the hill
+  for (const p of ps) assert.ok(p.x > 20 && p.x < VW - 20 && p.y > 60 && p.y < VH - 20, JSON.stringify(p));
+  // close in, a 390 px phone shows the map 780 px wide: 44 px is about 23 map units
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
     const d = Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y);
-    assert.ok(d >= 45, `${signs[i].name} and ${signs[j].name} are ${d.toFixed(1)} apart`);
+    assert.ok(d >= 23, `${signs[i].name} and ${signs[j].name} are ${d.toFixed(1)} apart`);
   }
-  // Green lowest, Double black highest
-  const meanY = r => { const q = signs.filter(s => s.run === r).map(s => spot(r, s.k, s.n).y); return q.reduce((a, b) => a + b, 0) / q.length; };
-  assert.ok(meanY(0) > meanY(1) && meanY(1) > meanY(2) && meanY(2) > meanY(3));
+});
+
+// Jack (2026-12-14): "the runs appear to go straight up an unrealistically steep mountain. Green
+// should be on gentle slopes." Each run's pitch (drop over the ground it covers) follows its
+// difficulty, and the runs stack up the mountain: Green at the foot, Double black off the summit.
+test('map: the terrain tells the difficulty', () => {
+  const pitch = r => { const t = TRAILS[r]; let len = 0; for (let i = 1; i < t.length; i++) len += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); return (t[t.length - 1][1] - t[0][1]) / len; };
+  assert.ok(pitch(0) < 0.45, `Green wanders across the hill (${pitch(0).toFixed(2)})`);
+  assert.ok(pitch(0) < pitch(1) && pitch(1) < pitch(3), [0, 1, 2, 3].map(r => pitch(r).toFixed(2)).join(' '));
+  assert.ok(pitch(0) < pitch(2) && pitch(2) < pitch(3) + 0.05);
+  const top = r => TRAILS[r][0][1], foot = r => TRAILS[r][TRAILS[r].length - 1][1];
+  assert.ok(top(3) < top(1) && top(3) < top(2) && top(1) < top(0) && top(2) < top(0), 'Double black starts highest, Green lowest');
+  assert.ok(foot(0) > foot(1) && foot(0) > foot(2) && foot(0) > foot(3), 'Green runs out to the lodge');
+  assert.ok(Math.abs(foot(0) - LODGE.y) < 60);
+  for (const t of TRAILS) for (let i = 1; i < t.length; i++) assert.ok(t[i][1] > t[i - 1][1], 'a run only goes downhill');
 });
 
 test('map: a sign shows its medal, best and goals once finished; a closed run says why', () => {
@@ -67,21 +79,22 @@ test('map: next course follows the run, stops at the summit, waits for a closed 
   assert.equal(M.nextCourse(bc[bc.length - 1]), null);
 });
 
-// Jack (2026-12-14): labels collided, then the map looked rushed. Every flag must sit beside its
-// plate without touching another plate, flag or the chip on a clouded run, on phones from 320 to
-// 520 px wide, at 13 and 14 px names (shrunk a little under 375 px, as css/slalom.css does).
+// Jack (2026-12-14): labels collided, then the map looked rushed. Close in (the map twice the
+// phone's width), every flag must sit beside its plate without touching another plate, flag or
+// the chip on a clouded run, on phones from 320 to 520 px wide, at 13 and 14 px names.
 // Widths are estimated a little wide (Jost semibold, 0.58 em a letter).
-test('map: no flag touches another sign or flag, on any phone width', async () => {
-  const { place, flagSize, VW: W0, VH: H0, spot: at, LODGE: lo, SUMMIT: su } = await import('../js/games/slalommap.js');
+test('map: close in, no flag touches another sign or flag, on any phone width', async () => {
+  const { place, flagSize, ZOOM, VW: W0, VH: H0, spot: at, LODGE: lo, SUMMIT: su } = await import('../js/games/slalommap.js');
+  assert.equal(ZOOM, 2);
   const check = signs => {
-    for (const fs0 of [13, 14]) for (const W of [320, 360, 375, 390, 430, 520]) {
-      const H = W * H0 / W0, fs = Math.min(fs0, 8 + W * 0.013);
+    for (const fs of [13, 14]) for (const w of [320, 360, 375, 390, 430, 520]) {
+      const W = w * ZOOM, H = W * H0 / W0;
       const items = signs.map(s => {
         const p = s.run === 'daily' ? lo : s.run === 'open' ? su : at(s.run, s.k, s.n);
         return { x: p.x / W0 * W, y: p.y / H0 * H, ...(s.open ? flagSize(s.name, fs) : { w: 0, h: 0 }) };
       });
       const { overlaps, hits } = place(items, W, H);
-      assert.equal(overlaps, 0, `${overlaps} flags collide at ${W} px, names ${fs0} px: ${hits.map(i => signs[i].name).join(', ')}`);
+      assert.equal(overlaps, 0, `${overlaps} flags collide on a ${w} px phone, names ${fs} px: ${hits.map(i => signs[i].name).join(', ')}`);
     }
   };
   for (let n = 1; n <= M.lastCourse(); n++) win(n, 1 + n % 4, { bestTime: 94.5 });
@@ -89,10 +102,33 @@ test('map: no flag touches another sign or flag, on any phone width', async () =
   check(M.mapSigns().map(s => ({ ...s, open: typeof s.run !== 'number' || s.run < 1 })));
 });
 
+// The whole mountain: each run's name sits clear of every plate and of the other names, inside
+// the page, from a small phone's fitted map (about 270 px) to the widest (520 px).
+test('map: on the whole mountain, no run name covers a sign or another name', async () => {
+  const { placeRuns, runChipSize, VW: W0, VH: H0, spot: at, LODGE: lo, SUMMIT: su } = await import('../js/games/slalommap.js');
+  const signs = M.mapSigns(), names = M.allRuns().map(r => String(r.name || r).replace(/ run$/, ''));
+  const plates = signs.map(s => { const p = s.run === 'daily' ? lo : s.run === 'open' ? su : at(s.run, s.k, s.n); return { x: p.x, y: p.y, r: 7 }; });
+  for (const W of [270, 300, 320, 355, 390, 430, 520]) {
+    const k = W / W0, H = W * H0 / W0, spots = placeRuns(names, W, plates, 40), boxes = [];
+    names.forEach((name, r) => {
+      const { w, h } = runChipSize(name), q = spots[r];
+      assert.ok(q, name);
+      const b = [q.x * k - w / 2, q.y * k - h / 2, q.x * k + w / 2, q.y * k + h / 2];
+      assert.ok(b[0] >= 0 && b[2] <= W && b[1] >= 40 && b[3] <= H, `${name} is inside a ${W} px map`);
+      for (const p of plates) assert.ok(!(b[0] < p.x * k + p.r && b[2] > p.x * k - p.r && b[1] < p.y * k + p.r && b[3] > p.y * k - p.r), `${name} covers a sign at ${W} px`);
+      for (const c of boxes) assert.ok(!(b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]), `${name} covers another name at ${W} px`);
+      boxes.push(b);
+    });
+  }
+});
+
 test('map: the art draws every open run, and none under cloud', async () => {
   const { artSvg } = await import('../js/games/slalommap.js');
   const all = artSvg(), fresh = artSvg([true, false, false, false, false, false]);
   for (const c of ['#2f8a4a', '#2459a8', '#a5542c', '#3d9a9c']) assert.ok(all.includes(`stroke="${c}"`), c);
   assert.ok(fresh.includes('stroke="#2f8a4a"') && !fresh.includes('stroke="#2459a8"') && !fresh.includes('stroke="#3d9a9c"'));
-  assert.ok(fresh.includes('filter="url(#smPuff)"') && !all.includes('filter="url(#smPuff)"'));
+  // a clouded run lies under strips of mist; an open mountain has none
+  assert.ok(fresh.includes('class="sm-mist"') && !all.includes('class="sm-mist"'));
+  // the lifts, the village and a landmark for the courses are part of the picture
+  for (const part of ['sm-lift', 'sm-village', 'sm-marks']) assert.ok(all.includes(`class="${part}"`), part);
 });

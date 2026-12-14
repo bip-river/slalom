@@ -1,30 +1,83 @@
-// Slalom's trail map: the whole mountain as one panorama you scroll, drawn as layered cut paper
-// in race-morning light (Jack's picks, 2026-12-14: panorama, cut paper, race morning, enamel
-// trail signs, locked runs under cloud, the map glides to where you are).
+// Slalom's trail map: the whole mountain as one painted picture in cut paper and race-morning
+// light, seen at two distances (Jack, 2026-12-14: the runs must not climb a spire, Green belongs
+// on gentle slopes, more polish and detail; then his pick: two levels, the whole mountain and in).
 //
-// The runs fan down the mountain the way a real ski area's do. From the summit (the Open hill)
-// Double black runs down the middle; below it Black goes left and Blue right; Backcountry
-// wanders down the left shoulder; Green leaves Blue near the bottom; Spring is the meadow by
-// the lodge (Today's course). Each course is an enamel sign on its trail: the run's mark on a
-// white plate, a ring in its medal's metal, tiny pips for goals met, and its name on a white
-// flag placed so no flag touches another sign or flag. A run that isn't open yet sits under
-// cloud, its signs faint, with a chip saying how to open it.
+// The land tells each run's difficulty, the way a real trail map does. Double black drops down
+// chutes between rock under the summit. Black falls down the steep face of the west peak and
+// Blue rolls down the east shoulder; both end at mid-mountain. Green sweeps from side to side
+// across the wide, gentle apron down to the lodge. Backcountry wanders outside the ropes on the
+// far west side; Spring is the meadow by the lodge. Below the treeline the runs are white ribbons
+// cut through forest; chairlifts climb beside them; and each course has its own place on the
+// mountain (Frozen Lake's lake, Twin Pines' two tall pines, Big Air's kicker, Lift Line under
+// the base chair...).
 //
-// List shows the same signs run by run, on paper sheets. The map knows nothing of the rules:
-// the game hands it a list of signs.
+// Two distances only. The map opens on the whole mountain, fitted to the screen, with each run's
+// name and a small mark for each course, then glides in to where you are. Close in (twice the size) every course is an enamel
+// sign with its name on a flag, and you drag to move about. A button, a pinch or a double tap
+// steps back out; a tap on the whole mountain steps in there. A run that isn't open yet lies
+// under paper cloud with a chip saying how to open it.
+//
+// List shows the same signs run by run. The map knows nothing of the rules: the game hands it a
+// list of signs.
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
-export const VW = 400, VH = 1520;
-// Each run's trail from its foot (its first course) up to its top, in map units. Signs sit at
-// even heights along it. These were tuned so every flag fits at 13 and 14 px names on phones
-// 320 to 520 px wide (tests/slalommap.test.mjs).
-const X = [[326, 352, 318, 350, 322, 348], [286, 258, 294, 262, 292, 266], [136, 104, 146, 108, 140, 112], [214, 196, 222, 194, 218, 204], [52, 34, 62, 36, 56], [62, 104, 70, 98]];
-const SPAN = [[1386, 1150], [1114, 686], [1034, 671], [620, 226], [642, 302], [1375, 1152]];
-export const TRAILS = X.map((xs, i) => xs.map((x, j) => [x, SPAN[i][0] - (SPAN[i][0] - SPAN[i][1]) * j / (xs.length - 1)]));
-export const LODGE = { x: 200, y: 1472 }, SUMMIT = { x: 206, y: 172 }, BOWL = SUMMIT;
-const PEAK = [206, 108], HUT = [200, 1440];
-// where each run's top meets the mountain above it, and where its foot goes
-const TOP = [[286, 1114], [214, 620], [214, 620], [206, 150], [140, 246], [136, 1034]];
+export const VW = 400, VH = 620, ZOOM = 2;
+const ART_EDGE = 80;                // how far the art runs on past the page's edges
+// Each run's trail from its top to its foot, in map units.
+export const TRAILS = [
+  /* Green  */ [[262, 352], [222, 372], [170, 384], [140, 404], [168, 426], [240, 440], [314, 452], [344, 474], [318, 496], [250, 508], [206, 524], [202, 552]],
+  /* Blue   */ [[318, 136], [314, 154], [338, 180], [304, 206], [334, 234], [298, 262], [326, 292], [290, 320], [262, 352]],
+  /* Black  */ [[116, 158], [124, 174], [102, 198], [132, 222], [106, 248], [140, 274], [114, 302], [146, 328], [168, 356]],
+  /* Double */ [[214, 92], [206, 112], [188, 130], [210, 152], [186, 176], [208, 200], [190, 224], [204, 246], [214, 262]],
+  /* Back   */ [[66, 194], [40, 228], [64, 258], [28, 290], [58, 324], [26, 356], [56, 390], [38, 420], [66, 448]],
+  /* Spring */ [[66, 448], [116, 472], [66, 498], [118, 526], [186, 556]],
+];
+// the stretch of each trail its signs sit on (fractions of its length, top to foot)
+const SPANS = [[0.07, 0.93], [0.1, 0.92], [0.1, 0.92], [0.1, 0.92], [0.08, 0.86], [0.12, 0.8]];
+export const LODGE = { x: 200, y: 590 }, SUMMIT = { x: 258, y: 168 }, BOWL = SUMMIT;
+export function along(t, f) {
+  const len = [0];
+  for (let i = 1; i < t.length; i++) len.push(len[i - 1] + Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]));
+  const want = f * len[len.length - 1];
+  let i = 1; while (i < t.length - 1 && len[i] < want) i++;
+  const g = (want - len[i - 1]) / (len[i] - len[i - 1] || 1);
+  return { x: t[i - 1][0] + (t[i][0] - t[i - 1][0]) * g, y: t[i - 1][1] + (t[i][1] - t[i - 1][1]) * g };
+}
+// Where sign k of run r's n signs sits, the first lowest.
+export function spot(r, k, n) { const [a, b] = SPANS[r]; return along(TRAILS[r], n < 2 ? (a + b) / 2 : b - (b - a) * k / (n - 1)); }
+const posOf = s => (s.run === 'daily' ? LODGE : s.run === 'open' ? SUMMIT : spot(s.run, s.k, s.n));
+// where each run's name sits on the whole mountain, and the point a tap on it steps in to
+// Where a run's name sits on the whole mountain: the first of these spots, or the nearest place to
+// one, that is clear of every plate and of the other names (placeRuns).
+const RUN_AT = [[[250, 480], [270, 536]], [[358, 250], [352, 300]], [[182, 306], [186, 252]], [[130, 104], [300, 98]], [[62, 172], [62, 146], [70, 428]], [[92, 562], [150, 580]]];
+const RUN_STEPS = [0, -8, 8, -16, 16, -24, 24, -32, 32].flatMap(dy => [0, -12, 12, -24, 24, -36, 36].map(dx => [dx, dy])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+export const runChipSize = name => ({ w: 30 + 7.8 * name.length, h: 20 });
+// names: a name per run (or none); W: the whole mountain's width in px; plates: [{ x, y (map units), r (px) }];
+// top: px kept clear under the page's top edge. Gives each named run its chip's centre, in map units.
+export function placeRuns(names, W, plates, top = 0) {
+  const k = W / VW, H = W * VH / VW, out = [], boxes = [];
+  const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const discs = plates.map(p => [p.x * k - p.r - 1, p.y * k - p.r - 1, p.x * k + p.r + 1, p.y * k + p.r + 1]);
+  for (const r of [4, 3, 2, 1, 0, 5]) {
+    if (!names[r]) continue;
+    const { w, h } = runChipSize(names[r]);
+    let got = null, first = null;
+    for (const [ax, ay] of RUN_AT[r]) {
+      for (const [dx, dy] of RUN_STEPS) {
+        const cx = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, (ax + dx) * k)), cy = Math.max(top + h / 2, Math.min(H - 4 - h / 2, (ay + dy) * k));
+        const box = [cx - w / 2 - 2, cy - h / 2 - 2, cx + w / 2 + 2, cy + h / 2 + 2];
+        if (!first) first = box;
+        if (discs.some(d => hit(box, d)) || boxes.some(b => hit(box, b))) continue;
+        got = box; break;
+      }
+      if (got) break;
+    }
+    got = got || first;
+    boxes.push(got);
+    out[r] = { x: (got[0] + got[2]) / 2 / k, y: (got[1] + got[3]) / 2 / k };
+  }
+  return out;
+}
 
 export const RUN_LOOK = [
   { color: '#2f8a4a', mark: 'circle' },
@@ -35,21 +88,6 @@ export const RUN_LOOK = [
   { color: '#3d9a9c', mark: 'wave' },
 ];
 const MEDAL_COL = ['', '#c9874f', '#aeb8c1', '#e6b94a', '#7fcbe3'];
-
-// the point on trail t at height y (trails run up the page, foot first)
-export function atY(t, y) {
-  for (let i = 1; i < t.length; i++) {
-    const a = t[i - 1], b = t[i];
-    if (y <= a[1] && y >= b[1]) { const g = (a[1] - y) / (a[1] - b[1] || 1); return { x: a[0] + (b[0] - a[0]) * g, y }; }
-  }
-  return { x: t[t.length - 1][0], y };
-}
-// Where sign k of run r's n signs sits, the first lowest.
-export function spot(r, k, n) {
-  const t = TRAILS[r], y0 = t[0][1], y1 = t[t.length - 1][1], f = n < 2 ? 0.5 : 0.04 + 0.92 * k / (n - 1);
-  return atY(t, y0 - f * (y0 - y1));
-}
-const posOf = s => (s.run === 'daily' ? LODGE : s.run === 'open' ? SUMMIT : spot(s.run, s.k, s.n));
 
 // ---- flags: each name goes beside its plate where it touches nothing ----
 export const PLATE = 12;          // a plate's radius in px; its goal pips hang 6 px under it
@@ -68,7 +106,7 @@ export function place(items, W, H, fixed = []) {
     const boxes = [...fixed], at = [], fails = [];
     const hit = (b, self) => {
       let n = 0;
-      items.forEach((q, j) => { if (j !== self && b.x0 < q.x + PLATE + 2 && b.x1 > q.x - PLATE - 2 && b.y0 < q.y + PLATE + 7 && b.y1 > q.y - PLATE - 2) n++; });
+      items.forEach((q, j) => { if (j !== self && !q.chip && b.x0 < q.x + PLATE + 2 && b.x1 > q.x - PLATE - 2 && b.y0 < q.y + PLATE + 7 && b.y1 > q.y - PLATE - 2) n++; });
       for (const q of boxes) if (b.x0 < q.x1 + 2 && b.x1 > q.x0 - 2 && b.y0 < q.y1 + 2 && b.y1 > q.y0 - 2) n++;
       return n;
     };
@@ -94,8 +132,8 @@ export function place(items, W, H, fixed = []) {
 // ---- the art: one SVG, back to front ----
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const f1 = v => (Math.round(v * 10) / 10).toString();
+const P = pts => pts.map((p, i) => (i ? 'L' : 'M') + f1(p[0]) + ',' + f1(p[1])).join('');
 function smooth(ps) {
-  if (ps.length < 2) return '';
   let d = `M${f1(ps[0][0])},${f1(ps[0][1])}`;
   for (let i = 0; i < ps.length - 1; i++) {
     const p0 = ps[i - 1] || ps[i], p1 = ps[i], p2 = ps[i + 1], p3 = ps[i + 2] || p2;
@@ -103,113 +141,258 @@ function smooth(ps) {
   }
   return d;
 }
-// a run's whole line: from where it leaves the mountain above, through its signs, to where it
-// ends (the lodge, or the run it joins)
-const END = [HUT, HUT, HUT, null, [118, 724], HUT];
-const lineOf = r => [TOP[r], ...[...TRAILS[r]].reverse(), END[r]].filter(Boolean);
+// a smooth trail sampled to points (for keeping trees and rock off it)
+function sample(ps, step = 4) {
+  const out = [];
+  for (let i = 0; i < ps.length - 1; i++) {
+    const p0 = ps[i - 1] || ps[i], p1 = ps[i], p2 = ps[i + 1], p3 = ps[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let j = 0; j < n; j++) { const t = j / n, u = 1 - t; out.push([u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0], u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1]]); }
+  }
+  out.push(ps[ps.length - 1]);
+  return out;
+}
+const C = {
+  sky0: '#86bde8', sky1: '#dcecf9', far: '#c9d9ea', farLit: '#dde8f3',
+  snow: '#ffffff', snow2: '#f1f6fb', shade: '#c3d4e8', deep: '#9db5d1',
+  rock: '#5b6b80', rockLit: '#8a98ab', rockDeep: '#44546a',
+  fDark: '#2a5c48', fMid: '#40805f', fLit: '#5c9a78',
+  meadow: '#d9e6c0', ice: '#d4eaf7', iceEdge: '#9cc5df', water: '#8fc3e0',
+  wood: '#8a5a3a', woodDark: '#5e3a22', roof: '#f7f9fb', lamp: '#ffd98a', red: '#c8322a', navy: '#16263a',
+};
+// ---- the lie of the land ----
+const PEAK = [214, 84], WEST = [112, 146], EAST = [322, 124];
+const RIDGE = [[-80, 330], [-40, 296], [-10, 272], [10, 252], [28, 236], [44, 214], [58, 200], [70, 188], [84, 176], [98, 160], WEST, [124, 158], [134, 166], [146, 164], [156, 172], [170, 152], [184, 134], [194, 118], [202, 104], PEAK, [224, 98], [232, 108], [242, 116], [250, 126], [262, 132], [276, 140], [290, 136], [302, 130], [312, 130], EAST, [334, 136], [346, 150], [358, 164], [372, 182], [390, 200], [410, 224], [440, 262], [480, 300]];
+// spurs: ridges running down from the peaks; the sun is on the right, so each casts shade to its left
+const SPURS = [
+  { pts: [PEAK, [200, 122], [186, 150], [172, 186], [162, 226], [158, 270], [160, 312]], w: 34 },
+  { pts: [PEAK, [230, 118], [246, 146], [258, 186], [268, 226], [274, 268], [272, 308]], w: 22 },
+  { pts: [WEST, [96, 176], [84, 210], [78, 250], [76, 292], [80, 334]], w: 40 },
+  { pts: [WEST, [132, 170], [150, 196], [158, 232]], w: 14 },
+  { pts: [EAST, [300, 150], [286, 182], [278, 222]], w: 30 },
+  { pts: [EAST, [344, 160], [358, 200], [366, 246], [368, 296]], w: 26 },
+];
+const MID_W = [168, 356], MID_E = [262, 352], FORK = [214, 262], HUT = [200, 566];
+const LIFTS = [
+  { a: [212, 556], b: [258, 356] },            // the base chair, over Lift Line
+  { a: [176, 352], b: [122, 164] },            // the west chair, up the Black face
+  { a: [270, 348], b: [324, 138] },            // the east chair, up Blue
+  { a: [244, 262], b: [220, 94], tram: true }, // the summit tram
+];
+const LINES = TRAILS.map((t, r) => sample(r === 3 ? [...t] : t));
+const LINKS = [sample([FORK, [186, 268], [150, 276], [140, 274]]), sample([FORK, [246, 264], [282, 262], [298, 262]]), sample([MID_W, [190, 372], [222, 372]])];
 const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
-const LINES = RUN_LOOK.map((_, r) => lineOf(r));
-const nearTrail = (p, d) => LINES.some(t => t.some((q, i) => i && segD(p, t[i - 1], q) < d));
+const distTo = (p, line) => { let m = 1e9; for (let i = 1; i < line.length; i++) m = Math.min(m, segD(p, line[i - 1], line[i])); return m; };
+const nearTrail = (p, d) => [...LINES, ...LINKS].some(l => distTo(p, l) < d);
+const nearLift = (p, d) => LIFTS.some(l => segD(p, l.a, l.b) < d);
+// value noise, for glades in the forest
+function noise(seed) {
+  const r = rng(seed), g = []; for (let i = 0; i < 400; i++) g.push(r());
+  const at = (x, y) => g[((x % 20) + 20) % 20 + (((y % 20) + 20) % 20) * 20];
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (at(xi, yi) * (1 - sx) + at(xi + 1, yi) * sx) * (1 - sy) + (at(xi, yi + 1) * (1 - sx) + at(xi + 1, yi + 1) * sx) * sy; };
+}
+const ridgeY = x => { for (let i = 1; i < RIDGE.length; i++) if (x <= RIDGE[i][0]) { const a = RIDGE[i - 1], b = RIDGE[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); } return 230; };
+const treeline = x => 292 + 14 * Math.sin(x / 37 + 1) + 10 * Math.sin(x / 13) + Math.max(0, 60 - x) * 0.5 + Math.max(0, x - 340) * 0.5 - (x < 90 ? 34 : 0) * Math.min(1, (90 - x) / 40);
 
-// Race morning: clear blue sky, low sun from the right, blue shade on the left faces.
-const C = { sky0: '#8fc2ea', sky1: '#e6f2fb', snow: '#ffffff', snow2: '#f3f7fb', shade: '#cfdcea', deep: '#9fb6cf', rock: '#6f7f90', forest: '#24563f', forest2: '#3b7356', meadow: '#dbe8c8', valley: '#e9f0e4' };
-
-function pine(x, y, s) {
-  const h = 10 * s, w = 4.4 * s;
-  return `<g transform="translate(${f1(x)},${f1(y)})"><path d="M1.2,${f1(1.2 - h)} L${f1(w + 1.2)},1.2 L${f1(1.2 - w)},1.2Z" fill="#0b1d33" opacity=".13"/><path d="M0,${f1(-h)} L${f1(w)},0 L${f1(-w)},0Z" fill="${C.forest}"/><path d="M0,${f1(-h)} L${f1(w)},0 L0,0Z" fill="${C.forest2}" opacity=".6"/><path d="M0,${f1(-h)} L${f1(w * .32)},${f1(-h * .68)} L${f1(-w * .32)},${f1(-h * .68)}Z" fill="#fff" opacity=".8"/></g>`;
+// a paper cloud: flat-bottomed, three or four bumps on top
+function cloud(x, y, w, seed, fill = '#fff', op = 1) {
+  const r = rng(seed), n = 3 + Math.floor(r() * 2), h = w * 0.26;
+  let d = `M${f1(x - w / 2)},${f1(y)}`;
+  for (let i = 0; i < n; i++) { const x0 = x - w / 2 + (w * i) / n, x1 = x - w / 2 + (w * (i + 1)) / n, hh = h * (0.55 + r() * 0.6) * (i === 0 || i === n - 1 ? 0.7 : 1); d += ` C${f1(x0)},${f1(y - hh * 1.3)} ${f1(x1)},${f1(y - hh * 1.3)} ${f1(x1)},${f1(y)}`; }
+  return `<path d="${d} Q${f1(x)},${f1(y + h * 0.28)} ${f1(x - w / 2)},${f1(y)}Z" fill="${fill}" opacity="${op}"/>`;
+}
+// a strip of cloud: long and low, a few soft bumps along its top, tapering to a point at each end
+function mist(x, y, w, h, seed) {
+  const r = rng(seed), n = 4 + Math.floor(r() * 3), x0 = x - w / 2;
+  let d = `M${f1(x0)},${f1(y)}`;
+  for (let i = 0; i < n; i++) { const a = x0 + (w * i) / n, b = x0 + (w * (i + 1)) / n, env = Math.sin(Math.PI * (i + .5) / n), hh = h * (0.5 + r() * 0.5) * (0.35 + 0.65 * env); d += ` Q${f1((a + b) / 2)},${f1(y - hh * 2)} ${f1(b)},${f1(y - (i === n - 1 ? 0 : hh * 0.25))}`; }
+  return `<path d="${d} Q${f1(x + w * .2)},${f1(y + h * .55)} ${f1(x)},${f1(y + h * .45)} Q${f1(x - w * .25)},${f1(y + h * .5)} ${f1(x0)},${f1(y)}Z" fill="#fff"/>`;
+}
+// rock: a jagged band with a lit right side and a snow cap
+function rock(cx, cy, w, h, seed) {
+  const r = rng(seed), top = [], n = 4 + Math.floor(w / 9);
+  for (let i = 0; i <= n; i++) top.push([cx - w / 2 + (w * i) / n, cy - h * (0.35 + r() * 0.65) * Math.sin(Math.PI * (0.12 + 0.76 * i / n))]);
+  const base = [[cx + w / 2 + 1, cy + h * 0.2 * r()], [cx + w * 0.2, cy + h * (0.25 + r() * 0.2)], [cx - w * 0.15, cy + h * (0.15 + r() * 0.25)], [cx - w / 2 - 1, cy + h * 0.1]];
+  const all = [...top, ...base], mid = Math.floor(top.length * 0.55);
+  const lit = [...top.slice(mid), base[0], base[1]];
+  const cap = top.map(p => [p[0], p[1]]).concat(top.slice().reverse().map((p, i) => [p[0], p[1] + h * (0.16 + 0.12 * ((i * 7) % 3) / 2)]));
+  return `<g filter="url(#smPaperS)"><path d="${P(all)}Z" fill="${C.rock}"/><path d="${P(lit)}Z" fill="${C.rockLit}"/><path d="${P(cap)}Z" fill="#fff" opacity=".92"/></g>`;
+}
+const pineD = (x, y, s) => `M${f1(x)},${f1(y - 2.5 * s)}L${f1(x + s)},${f1(y)}L${f1(x - s)},${f1(y)}Z`;
+const pineLit = (x, y, s) => `M${f1(x)},${f1(y - 2.5 * s)}L${f1(x + s)},${f1(y)}L${f1(x)},${f1(y)}Z`;
+const pineCap = (x, y, s) => `M${f1(x)},${f1(y - 2.5 * s)}L${f1(x + s * .36)},${f1(y - 1.6 * s)}L${f1(x - s * .36)},${f1(y - 1.6 * s)}Z`;
+function bigPine(x, y, s) { return `<path d="${pineD(x + .6, y + .5, s)}" fill="${C.navy}" opacity=".18"/><path d="${pineD(x, y, s)}" fill="${C.fDark}"/><path d="${pineLit(x, y, s)}" fill="${C.fMid}"/><path d="${pineCap(x, y, s)}" fill="#fff" opacity=".9"/>`; }
+function house(x, y, w, opts = {}) {
+  const h = w * 0.42, rh = w * 0.38;
+  return `<g transform="translate(${f1(x)},${f1(y)})" filter="url(#smPaperS)"><rect x="${f1(-w / 2)}" y="${f1(-h)}" width="${f1(w)}" height="${f1(h)}" fill="${C.wood}"/><rect x="${f1(-w / 2)}" y="${f1(-h * .3)}" width="${f1(w)}" height="${f1(h * .3)}" fill="${C.woodDark}" opacity=".5"/><path d="M${f1(-w / 2 - 2)},${f1(-h)}L0,${f1(-h - rh)}L${f1(w / 2 + 2)},${f1(-h)}Z" fill="${C.roof}" stroke="${C.wood}" stroke-width=".7" stroke-linejoin="round"/>${[-0.3, 0.3].concat(opts.wide ? [0] : []).map(k => `<rect x="${f1(w * k - w * .07)}" y="${f1(-h * .78)}" width="${f1(w * .14)}" height="${f1(h * .36)}" fill="${C.lamp}"/>`).join('')}${opts.chimney ? `<rect x="${f1(w * .22)}" y="${f1(-h - rh * .8)}" width="${f1(w * .09)}" height="${f1(rh * .5)}" fill="${C.woodDark}"/>` : ''}</g>`;
 }
 
 export function artSvg(open = [true, true, true, true, true, true]) {
-  const W = VW, H = VH, r = rng(11), s = [];
-  const sh = 'filter="url(#smPaper)"';
+  const W = VW, H = VH, M = ART_EDGE, s = [], r = rng(7);
+  const sp = (rr, k, n = 6) => { const q = spot(rr, k, n); return [q.x, q.y]; };
   s.push(`<defs>
-<linearGradient id="smSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky0}"/><stop offset=".2" stop-color="${C.sky1}"/></linearGradient>
-<linearGradient id="smFace" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.snow}"/><stop offset=".55" stop-color="${C.shade}"/><stop offset="1" stop-color="${C.snow2}"/></linearGradient>
-<linearGradient id="smVal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.snow}"/><stop offset="1" stop-color="${C.valley}"/></linearGradient>
-<radialGradient id="smSun" cx=".86" cy=".03" r=".5"><stop offset="0" stop-color="#fff6d8" stop-opacity=".9"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
-<filter id="smPaper" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#0b1d33" flood-opacity=".2"/></filter>
-<filter id="smBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
-<filter id="smPuff" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
-<filter id="smPuffS" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
-<pattern id="smGrain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="2" r=".4" fill="#0b1d33" opacity=".05"/><circle cx="4.5" cy="5.5" r=".35" fill="#0b1d33" opacity=".04"/><circle cx="5.5" cy="1.5" r=".3" fill="#fff" opacity=".5"/></pattern>
+<linearGradient id="smSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky0}"/><stop offset=".42" stop-color="${C.sky1}"/></linearGradient>
+<radialGradient id="smSun" cx=".9" cy=".05" r=".55"><stop offset="0" stop-color="#fff3cf" stop-opacity=".95"/><stop offset=".25" stop-color="#fff3cf" stop-opacity=".45"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></radialGradient>
+<linearGradient id="smBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.snow}"/><stop offset="1" stop-color="${C.snow2}"/></linearGradient>
+<linearGradient id="smShade" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="330"><stop offset="0" stop-color="${C.deep}" stop-opacity=".9"/><stop offset=".5" stop-color="${C.shade}" stop-opacity=".75"/><stop offset="1" stop-color="${C.shade}" stop-opacity="0"/></linearGradient>
+<linearGradient id="smBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e9f0e6"/></linearGradient>
+<filter id="smPaper" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.5" flood-color="#0b1d33" flood-opacity=".22"/></filter>
+<filter id="smPaperS" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx=".3" dy=".7" stdDeviation=".6" flood-color="#0b1d33" flood-opacity=".3"/></filter>
+<pattern id="smGrain" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1.5" r=".3" fill="#0b1d33" opacity=".05"/><circle cx="3.5" cy="4" r=".25" fill="#0b1d33" opacity=".04"/><circle cx="4" cy="1" r=".22" fill="#fff" opacity=".5"/></pattern>
 </defs>`);
-  // sky, the low sun's glow, a few soft clouds
-  s.push(`<rect width="${W}" height="${H}" fill="url(#smSky)"/><rect width="${W}" height="420" fill="url(#smSun)"/>`);
-  s.push(`<g opacity=".85">${[[70, 54, 56], [262, 34, 44], [356, 74, 38]].map(([x, y, rx]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="8" fill="#fff" filter="url(#smBlur)"/>`).join('')}</g>`);
-  // the far range, pale and blue
-  s.push(`<path d="${smooth([[-10, 300], [44, 214], [104, 246], [156, 186], [214, 168], [270, 150], [318, 118], [362, 170], [410, 146]])} L410,${H} L-10,${H}Z" fill="#d5e2ef" ${sh}/>`);
-  // the mountain
-  const sil = [[-10, 470], [30, 402], [70, 300], [104, 330], [140, 244], [176, 176], [PEAK[0], PEAK[1]], [238, 164], [266, 206], [300, 244], [336, 196], [372, 262], [410, 330]];
-  s.push(`<path d="${smooth(sil)} L410,${H} L-10,${H}Z" fill="url(#smFace)" ${sh}/>`);
-  // shade down the left of each peak (the sun is on the right)
-  for (const [px, py, len] of [[70, 300, 300], [PEAK[0], PEAK[1], 420], [336, 196, 280]]) {
-    s.push(`<path d="M${px},${py} C${px - 8},${py + len * .25} ${px - 26},${py + len * .55} ${px - 18},${py + len} L${px - 84},${py + len} C${px - 66},${py + len * .5} ${px - 48},${py + len * .2} ${px - 34},${py + 34}Z" fill="${C.deep}" opacity=".3"/>`);
-    s.push(`<path d="M${px},${py} C${px - 4},${py + 30} ${px - 10},${py + 60} ${px - 8},${py + 96}" stroke="#fff" stroke-width="1.4" fill="none" opacity=".7"/>`);
+  // sky, sun, two paper clouds
+  s.push(`<rect x="${-M}" y="-300" width="${W + 2 * M}" height="${H + 300}" fill="${C.sky0}"/><rect x="${-M}" width="${W + 2 * M}" height="${H}" fill="url(#smSky)"/><rect width="${W}" height="300" fill="url(#smSun)"/><circle cx="352" cy="34" r="9" fill="#fffbe8" opacity=".95"/>`);
+  s.push(`<g filter="url(#smPaperS)">${cloud(70, 52, 54, 3)}${cloud(300, 74, 36, 9, '#fff', .95)}${cloud(150, 30, 28, 5, '#fff', .9)}</g>`);
+  // far ranges
+  const far1 = [[-80, 210], [-50, 160], [-24, 176], [16, 150], [34, 162], [58, 118], [80, 140], [104, 104], [128, 132], [160, 96], [186, 124], [250, 110], [276, 84], [296, 108], [330, 78], [352, 104], [376, 88], [410, 126], [436, 100], [462, 134], [480, 120], [480, 320], [-80, 320]];
+  s.push(`<path d="${P(far1)}Z" fill="${C.far}" filter="url(#smPaper)"/>`);
+  for (const [px, py, w] of [[58, 118, 16], [104, 104, 18], [160, 96, 16], [276, 84, 18], [330, 78, 20], [376, 88, 14]]) s.push(`<path d="M${px},${py}L${px + w},${py + w * 1.5}L${px + 2},${py + w * 1.9}Z" fill="${C.farLit}"/>`);
+  // the mountain's body
+  s.push(`<path d="${P(RIDGE)}L480,${H}L-80,${H}Z" fill="url(#smBody)" filter="url(#smPaper)"/>`);
+  // shade to the left of each spur, a bright edge to its right
+  for (const { pts, w } of SPURS) {
+    const n = pts.length, left = pts.map((p, i) => [p[0] - w * (0.25 + 0.75 * i / (n - 1)), p[1] + 6 + i * 3]).reverse();
+    s.push(`<path d="${P(pts)}${P(left).replace('M', 'L')}Z" fill="url(#smShade)"/>`);
+    s.push(`<path d="${P(pts)}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linejoin="round" opacity=".9"/>`);
   }
-  // rock ribs fanning down from each crest, tapering, clear of the trails
-  for (const [px, py, n, len0] of [[70, 300, 3, 60], [PEAK[0], PEAK[1], 6, 110], [336, 196, 4, 80], [140, 244, 2, 44]]) {
-    for (let k = 0; k < n; k++) {
-      const a = (-0.62 + 1.24 * (k + .5) / n) + (r() - .5) * .12, start = 8 + r() * 10, len = len0 * (.55 + r() * .45);
-      const x0 = px + Math.sin(a) * start, y0 = py + Math.cos(a) * start, x1 = px + Math.sin(a) * (start + len), y1 = py + Math.cos(a) * (start + len);
-      if (nearTrail([(x0 + x1) / 2, (y0 + y1) / 2], 14) || nearTrail([x1, y1], 12) || nearTrail([x0, y0], 10)) continue;
-      const w = 1.6 + r() * 1.2, nx = Math.cos(a) * w, ny = -Math.sin(a) * w, mx = (x0 + x1) / 2 + (r() - .5) * 6, my = (y0 + y1) / 2;
-      s.push(`<path d="M${f1(x0 - nx * .4)},${f1(y0 - ny * .4)} Q${f1(mx - nx)},${f1(my - ny)} ${f1(x1)},${f1(y1)} Q${f1(mx + nx)},${f1(my + ny)} ${f1(x0 + nx * .4)},${f1(y0 + ny * .4)}Z" fill="${C.rock}" opacity=".3"/>`);
+  // the west faces under the skyline, in shade
+  for (const [a, b, c] of [[[28, 236], [84, 176], [70, 250]], [[156, 172], [194, 118], [176, 190]], [[262, 132], [276, 140], [266, 178]]]) s.push(`<path d="${P([a, b, c])}Z" fill="${C.shade}" opacity=".45"/>`);
+  // rock: cliffs under the summit either side of the chutes, the west peak's crown, the wall in the backcountry
+  const rocks = [[196, 108, 12, 12, 1], [229, 112, 12, 11, 2], [176, 148, 16, 12, 3], [246, 142, 16, 11, 4], [224, 172, 12, 8, 5], [166, 196, 14, 9, 6], [262, 196, 13, 9, 7],
+    [100, 164, 14, 10, 8], [128, 170, 10, 8, 9], [84, 204, 13, 9, 10], [306, 142, 12, 8, 11], [336, 146, 12, 9, 12], [352, 186, 14, 9, 13], [284, 172, 10, 7, 14], [150, 212, 10, 7, 15]];
+  for (const [x, y, w, h, sd] of rocks) if (!nearTrail([x, y], 7)) s.push(rock(x, y, w, h, sd));
+  // the benches: the mid mountain, the lower apron, the valley floor, each a sheet of paper
+  s.push(`<path d="M-80,340 L-10,330 L40,318 L96,330 L150,340 L206,334 L262,340 L318,326 L372,318 L410,326 L480,318 L480,${H} L-80,${H}Z" fill="#fff" filter="url(#smPaper)"/>`);
+  s.push(`<path d="M-80,462 L-10,470 L60,452 L130,462 L210,470 L290,466 L350,474 L410,462 L480,470 L480,${H} L-80,${H}Z" fill="#fbfdff" filter="url(#smPaper)"/>`);
+  s.push(`<path d="M-80,544 L-10,548 L80,540 L170,546 L250,544 L330,540 L410,548 L480,542 L480,${H} L-80,${H}Z" fill="url(#smBase)" filter="url(#smPaper)"/><rect x="${-M}" y="${H - 1}" width="${W + 2 * M}" height="300" fill="#e9f0e6"/>
+<path d="${smooth([[-80, 604], [-20, 600], [50, 607], [120, 602], [176, 608], [236, 603], [300, 608], [360, 602], [420, 607], [480, 602]])}" fill="none" stroke="${C.ice}" stroke-width="5" stroke-linecap="round"/><path d="${smooth([[-80, 604], [-20, 600], [50, 607], [120, 602], [176, 608], [236, 603], [300, 608], [360, 602], [420, 607], [480, 602]])}" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="7 9" opacity=".8"/>`);
+  // the Spring meadow: grass showing through the snow, and the pond
+  const pond = sp(5, 2, 3), lake = sp(1, 2);
+  s.push(`<path d="M34,478 Q60,456 100,462 Q140,470 146,498 Q150,528 116,540 Q70,550 42,530 Q20,506 34,478Z" fill="#f4f7ea"/>`);
+  for (let i = 0; i < 14; i++) {
+    const x = 44 + r() * 92, y = 470 + r() * 62;
+    if (nearTrail([x, y], 5) || ((x - 88) / 56) ** 2 + ((y - 502) / 38) ** 2 > 1) continue;
+    const a = 4 + r() * 7, b = 1.4 + r() * 2;
+    s.push(`<path d="M${f1(x - a)},${f1(y)} q${f1(a * .5)},${f1(-b * 1.6)} ${f1(a)},${f1(-b * .4)} q${f1(a * .7)},${f1(b * .2)} ${f1(a)},${f1(b * .5)} q${f1(-a * .8)},${f1(b * 1.4)} ${f1(-a * 2)},${f1(-.1)}Z" fill="${C.meadow}"/>`);
+  }
+  const POND = [pond[0] + 20, pond[1] + 12], LAKE = [lake[0] - 46, lake[1] + 20];
+  s.push(`<ellipse cx="${f1(POND[0])}" cy="${f1(POND[1])}" rx="11" ry="4.2" fill="${C.water}" stroke="#6fa9c9" stroke-width=".5"/><path d="M${f1(POND[0] - 6)},${f1(POND[1] - .5)} h5 M${f1(POND[0] + 1)},${f1(POND[1] + 1.4)} h6" stroke="#fff" stroke-width=".6" opacity=".8"/>`);
+  s.push(`<path d="M${f1(LAKE[0] - 15)},${f1(LAKE[1])} q4,-6 15,-5.5 q12,.5 14,5 q-2,6 -14,6.5 q-12,0 -15,-6Z" fill="${C.ice}" stroke="${C.iceEdge}" stroke-width=".6"/><path d="M${f1(LAKE[0] - 9)},${f1(LAKE[1] - 1)} l7,-1.4 M${f1(LAKE[0] - 2)},${f1(LAKE[1] + 2.4)} l9,-1.6 M${f1(LAKE[0] + 3)},${f1(LAKE[1] - 2)} l5,-.8" stroke="#fff" stroke-width=".7" opacity=".95"/>`);
+  // the creek in the backcountry
+  const creek = sp(4, 1, 5);
+  s.push(`<path d="${smooth([[creek[0] - 26, creek[1] - 30], [creek[0] - 12, creek[1] - 12], [creek[0] + 4, creek[1] + 5], [creek[0] + 10, creek[1] + 26], [creek[0] + 30, creek[1] + 44], [creek[0] + 36, creek[1] + 70]])}" fill="none" stroke="${C.water}" stroke-width="1.5" stroke-linecap="round"/>`);
+  // forest: rows of pines below the treeline, with the runs, lifts, meadow and village cut out of it
+  const gl = noise(5), keep = [[POND[0], POND[1], 14], [LAKE[0], LAKE[1], 18], [HUT[0], HUT[1] - 6, 40], [298, 584, 20], [104, 586, 14]];
+  const inMeadow = p => ((p[0] - 88) / 60) ** 2 + ((p[1] - 502) / 42) ** 2 < 1;
+  const signPts = TRAILS.flatMap((_, rr) => { const n = [6, 6, 6, 6, 5, 3][rr]; return Array.from({ length: n }, (_, k) => sp(rr, k, n)); });
+  let y = 268;
+  while (y < 598) {
+    const t = Math.max(0, Math.min(1, (y - 280) / 290)), sz = 1.5 + t * 1.5, dx = sz * 2.7, dy = sz * 2.3;
+    let dark = '', lit = '', dark2 = '', lit2 = '', cap = '';
+    for (let x = -M + (Math.round(y / dy) % 2) * dx / 2; x < W + M; x += dx) {
+      const px = x + (r() - .5) * dx * .5, py = y + (r() - .5) * dy * .4, p = [px, py];
+      const tl = treeline(px);
+      if (py < tl - 30) continue;
+      if (py < tl + 30 && r() > 0.12 + 0.88 * Math.max(0, (py - tl + 30) / 60) ** 1.6) continue;   // thinning out towards the treeline
+      if (py < ridgeY(px) + 22) continue;
+      const g = gl(px / 46, py / 34) * 0.62 + gl(px / 17 + 7, py / 13 + 3) * 0.38;
+      if (g > 0.6 && py > tl + 8) continue;                                // glades
+      if (py > 548 && r() > 0.35) continue;                                 // the valley floor is open
+      if (nearTrail(p, 5.2 + t * 2.2) || nearLift(p, 2.4) || inMeadow(p) || keep.some(k => Math.hypot(px - k[0], (py - k[1]) * 1.6) < k[2])) continue;
+      if (signPts.some(q => Math.hypot(q[0] - px, q[1] - py) < 6.5)) continue;
+      const ss = sz * (0.8 + r() * 0.45);
+      if (gl(px / 9 + 3, py / 9) > 0.62) { dark2 += pineD(px, py, ss); lit2 += pineLit(px, py, ss); } else { dark += pineD(px, py, ss); lit += pineLit(px, py, ss); }
+      if (r() < 0.75) cap += pineCap(px, py, ss);
     }
+    if (dark || dark2) s.push(`<path d="${dark}" fill="${C.fDark}"/><path d="${lit}" fill="${C.fMid}"/><path d="${dark2}" fill="${C.fMid}"/><path d="${lit2}" fill="${C.fLit}"/><path d="${cap}" fill="#fff" opacity=".85"/>`);
+    y += dy;
   }
-  // a little flag on the summit
-  s.push(`<path d="M${PEAK[0]},${PEAK[1]} l0,-18" stroke="#16263a" stroke-width="1.4"/><path d="M${PEAK[0]},${PEAK[1] - 18} l12,4 l-12,4Z" fill="#c8322a"/>`);
-  // the foothills, two layers of paper, and the valley
-  s.push(`<path d="M-10,780 C70,736 150,800 214,764 S340,718 410,776 L410,${H} L-10,${H}Z" fill="${C.snow}" ${sh}/>`);
-  s.push(`<path d="M-10,1068 C90,1030 160,1092 236,1056 S350,1020 410,1062 L410,${H} L-10,${H}Z" fill="${C.snow2}" ${sh}/>`);
-  s.push(`<path d="M-10,1330 C${W * .3},1300 ${W * .7},1350 ${W + 10},1316 L${W + 10},${H} L-10,${H}Z" fill="url(#smVal)" ${sh}/>`);
-  s.push(`<ellipse cx="90" cy="1262" rx="84" ry="40" fill="${C.meadow}" opacity=".85"/>`);
-  // Frozen Lake beside its sign on Blue, and the pond in the Spring meadow
-  const lake = spot(1, 2, 6), pond = spot(5, 2, 3);
-  s.push(`<ellipse cx="${f1(lake.x - 34)}" cy="${f1(lake.y + 22)}" rx="22" ry="7.5" fill="#d8ecf8" stroke="#9fc7e0" stroke-width=".9"/><path d="M${f1(lake.x - 48)},${f1(lake.y + 21)} l12,-1.5 M${f1(lake.x - 30)},${f1(lake.y + 25)} l14,-2" stroke="#fff" stroke-width="1.2" opacity=".9"/>`);
-  s.push(`<ellipse cx="${f1(pond.x + 40)}" cy="${f1(pond.y + 26)}" rx="18" ry="6.5" fill="#a9d1e6" stroke="#86b6d0" stroke-width=".8"/>`);
-  // forests in groves below the treeline, off the trails and away from every sign
-  const signsAt = TRAILS.flatMap(t => t).concat([[LODGE.x, LODGE.y], [HUT[0], HUT[1]]]);
-  const trees = [];
-  for (let gi = 0; gi < 46; gi++) {
-    const gx = 6 + r() * (W - 12), gy = 770 + r() * 640, n = 5 + Math.floor(r() * 9);
-    for (let i = 0; i < n; i++) {
-      const p = [gx + (r() - .5) * 40, gy + (r() - .5) * 22];
-      if (p[1] > 1420 || nearTrail(p, 13) || signsAt.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 18)) continue;
-      trees.push([p[0], p[1], .8 + r() * .45 + (p[1] - 770) / 640 * .4]);
-    }
-  }
-  // a few lone trees higher up
-  for (let i = 0; i < 18; i++) { const p = [10 + r() * 380, 640 + r() * 130]; if (!nearTrail(p, 14)) trees.push([p[0], p[1], .55 + r() * .3]); }
-  trees.sort((a, b) => a[1] - b[1]);
-  s.push(trees.map(t => pine(t[0], t[1], t[2])).join(''));
-  // the trails: a white groomed band and the run's colour down its middle
-  LINES.forEach((t, i) => {
-    const d = smooth(t), on = open[i] !== false;
-    if (!on) return;              // a run not open yet is under cloud: no line
-    s.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`);
-    const col = RUN_LOOK[i].color, dash = i === 4 ? 'stroke-dasharray="3 4"' : '';
-    s.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" ${dash} opacity=".9"/>`);
-    if (i === 3) s.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="5 4" opacity=".9"/>`);
+  // the runs: a groomed white ribbon, its edge in soft shade, the run's colour down the middle
+  const ribbon = (d, w) => `<path d="${d}" fill="none" stroke="#b7c9de" stroke-width="${w + 1.1}" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const openAny = (...rs) => rs.some(q => open[q] !== false);
+  if (openAny(2, 3)) s.push(ribbon(smooth([FORK, [186, 268], [150, 276], [140, 274]]), 4));
+  if (openAny(1, 3)) s.push(ribbon(smooth([FORK, [246, 264], [282, 262], [298, 262]]), 4));
+  if (openAny(0, 2)) s.push(ribbon(smooth([MID_W, [190, 372], [222, 372]]), 4.4));
+  TRAILS.forEach((t, i) => { if (open[i] !== false) s.push(ribbon(smooth(t), i === 0 ? 8.5 : i === 4 ? 3.4 : i === 5 ? 6.5 : 5.4)); });
+  TRAILS.forEach((t, i) => {
+    if (open[i] === false) return;
+    const d = smooth(t), col = RUN_LOOK[i].color;
+    s.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${i === 4 ? 'stroke-dasharray="2.2 2.4"' : ''}/>`);
+    if (i === 3) s.push(`<path d="${d}" fill="none" stroke="#fff" stroke-width=".45" stroke-dasharray="3 2.4"/>`);
   });
-  // the lodge, its windows lit
-  const [hx, hy] = HUT;
-  s.push(`<g transform="translate(${hx},${hy})" ${sh}><rect x="-24" y="-10" width="48" height="17" rx="1.5" fill="#8a5a3a"/><path d="M-30,-9 L0,-28 L30,-9Z" fill="#f7f9fb" stroke="#8a5a3a" stroke-width="1.6" stroke-linejoin="round"/><rect x="-15" y="-5" width="7" height="7" fill="#ffd98a"/><rect x="8" y="-5" width="7" height="7" fill="#ffd98a"/><rect x="-3" y="-3" width="6" height="10" fill="#5e3a22"/><path d="M14,-20 l0,-10 l5,0 l0,6" fill="#6f4a30"/></g>`);
-  // runs not open yet, under cloud
-  LINES.forEach((t, i) => {
+  // lifts: a cable, towers, a station at each end
+  s.push('<g class="sm-lift">');
+  for (const L of LIFTS) {
+    const [a, b] = [L.a, L.b], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    s.push(`<path d="M${a[0]},${a[1]}L${b[0]},${b[1]}" stroke="${C.navy}" stroke-width="${L.tram ? .7 : .55}" opacity=".7"/>`);
+    let tw = '';
+    for (let q = 14; q < len - 8; q += L.tram ? 60 : 22) { const x = a[0] + ux * q, y2 = a[1] + uy * q; tw += `M${f1(x)},${f1(y2)}l0,3.2M${f1(x - 1.3)},${f1(y2)}l2.6,0`; }
+    s.push(`<path d="${tw}" stroke="${C.navy}" stroke-width=".6" opacity=".75"/>`);
+    if (L.tram) { const x = a[0] + ux * len * .55, y2 = a[1] + uy * len * .55; s.push(`<rect x="${f1(x - 2)}" y="${f1(y2 + .4)}" width="4" height="3" rx=".6" fill="${C.red}"/>`); }
+    else for (let q = 8; q < len - 4; q += 11) { const x = a[0] + ux * q, y2 = a[1] + uy * q; s.push(`<path d="M${f1(x)},${f1(y2)}l0,1.5m-.9,0l1.8,0" stroke="${C.navy}" stroke-width=".5" opacity=".8"/>`); }
+    for (const p of [a, b]) s.push(`<g filter="url(#smPaperS)"><rect x="${f1(p[0] - 3)}" y="${f1(p[1] - 1.6)}" width="6" height="3.2" fill="${C.woodDark}"/><path d="M${f1(p[0] - 3.8)},${f1(p[1] - 1.6)}l3.8,-2.2l3.8,2.2Z" fill="${C.roof}" stroke="${C.woodDark}" stroke-width=".4"/></g>`);
+  }
+  s.push('</g>');
+  // ---- each course's own place ----
+  s.push('<g class="sm-marks">');
+  const twin = sp(1, 3), logs = sp(1, 4), bowl = sp(1, 1), penn = sp(1, 0), mog = sp(2, 3), gully = sp(2, 0), corn = sp(2, 5), air = sp(3, 2), narrow = sp(3, 1), birch = sp(0, 1), gates = sp(0, 4), wall = sp(4, 3, 5), squall = sp(4, 4, 5), forks = sp(2, 4);
+  if (open[1] !== false) {
+    s.push(bigPine(twin[0] - 9, twin[1] + 6, 2.9) + bigPine(twin[0] - 14, twin[1] + 8, 3.3));
+    s.push(`<g stroke="${C.woodDark}" stroke-width="1.5" stroke-linecap="round"><path d="M${f1(logs[0] + 6)},${f1(logs[1] + 7)}l7,-1.6"/><path d="M${f1(logs[0] + 8)},${f1(logs[1] + 10.5)}l6,-1.2"/></g>`);
+    s.push(`<path d="M${f1(bowl[0] - 26)},${f1(bowl[1] - 10)} Q${f1(bowl[0] - 8)},${f1(bowl[1] + 16)} ${f1(bowl[0] + 22)},${f1(bowl[1] - 6)} Q${f1(bowl[0] - 6)},${f1(bowl[1] + 6)} ${f1(bowl[0] - 26)},${f1(bowl[1] - 10)}Z" fill="${C.shade}" opacity=".6"/>`);
+    let pn = `<path d="M${f1(penn[0] - 12)},${f1(penn[1] + 8)} q12,4 24,0" stroke="${C.navy}" stroke-width=".4" fill="none"/>`;
+    for (let i = 0; i < 6; i++) { const x = penn[0] - 10 + i * 4, yy = penn[1] + 8.6 + Math.sin((i + .5) / 6 * Math.PI) * 1.6; pn += `<path d="M${f1(x)},${f1(yy)}l2,0l-1,2.6Z" fill="${i % 2 ? C.navy : C.red}"/>`; }
+    s.push(pn);
+  }
+  if (open[2] !== false) {
+    let m = '', ms = '';
+    for (let i = 0; i < 14; i++) { const x = mog[0] - 17 + (i % 4) * 3.6 + ((i >> 2) % 2) * 1.8, yy = mog[1] + 4 + (i >> 2) * 3; m += `M${f1(x - 1.3)},${f1(yy)}a1.3,1.1 0 0 1 2.6,0Z`; ms += `M${f1(x - 1.3)},${f1(yy)}a1.3,.6 0 0 0 2.6,0Z`; }
+    s.push(`<path d="${ms}" fill="${C.deep}" opacity=".8"/><path d="${m}" fill="#fff" stroke="${C.shade}" stroke-width=".25"/>`);
+    s.push(`<path d="M${f1(gully[0] - 9)},${f1(gully[1] - 16)} L${f1(gully[0] - 3)},${f1(gully[1] + 4)} L${f1(gully[0] + 8)},${f1(gully[1] + 18)} L${f1(gully[0] - 1)},${f1(gully[1] + 8)} L${f1(gully[0] - 12)},${f1(gully[1] - 8)}Z" fill="${C.shade}" opacity=".7"/>`);
+    s.push(`<g filter="url(#smPaperS)"><path d="M${f1(corn[0] - 16)},${f1(corn[1] - 9)} l12,-3 l10,1 l-3,3.4 l-9,.2 l-6,2.2Z" fill="#fff"/><path d="M${f1(corn[0] - 12)},${f1(corn[1] - 6.6)} l6,-1.8 l9,-.2 l-2,2.6 l-8,1.2Z" fill="${C.deep}" opacity=".7"/></g>`);
+    s.push(bigPine(forks[0] + 1, forks[1] + 12, 2));
+  }
+  if (open[3] !== false) {
+    s.push(`<g filter="url(#smPaperS)"><path d="M${f1(air[0] + 5)},${f1(air[1] + 9)} l9,-5 l1,5Z" fill="#fff"/><path d="M${f1(air[0] + 14)},${f1(air[1] + 4)} l1,5 l2.4,-.4Z" fill="${C.deep}"/></g>`);
+    s.push(rock(narrow[0] - 11, narrow[1] + 2, 9, 9, 31) + rock(narrow[0] + 11, narrow[1] + 4, 9, 9, 32));
+  }
+  if (open[0] !== false) {
+    let b = ''; for (let i = 0; i < 9; i++) { const x = birch[0] - 20 + r() * 40, yy = birch[1] + 7 + r() * 9; if (nearTrail([x, yy], 4.5)) continue; b += `<path d="M${f1(x)},${f1(yy)}l0,-6.5" stroke="#f4f1e6" stroke-width=".9"/><path d="M${f1(x - .5)},${f1(yy - 2)}l1,0m-1,-2l1,0" stroke="${C.navy}" stroke-width=".35"/><path d="M${f1(x)},${f1(yy - 5)}l-2,-2.4m2,2.4l1.8,-2.8m-1.8,1.4l-1.2,-3" stroke="#b9a98f" stroke-width=".35" fill="none"/>`; }
+    s.push(b);
+    let g = ''; for (let i = 0; i < 4; i++) { const q = along(TRAILS[0], SPANS[0][1] - (SPANS[0][1] - SPANS[0][0]) * 4 / 5 + 0.03 + i * 0.022); const side = i % 2 ? 2.4 : -2.4; g += `<path d="M${f1(q.x + side)},${f1(q.y + 1.5)}l0,-3.4l2,.9l-2,.9" stroke="${i % 2 ? C.navy : C.red}" stroke-width=".5" fill="${i % 2 ? C.navy : C.red}"/>`; }
+    s.push(g);
+  }
+  if (open[4] !== false) {
+    s.push(rock(wall[0] + 16, wall[1] - 2, 20, 14, 41));
+    let fl = ''; for (let i = 0; i < 7; i++) fl += `<circle cx="${f1(squall[0] - 25 + i * 3 + (i % 2))}" cy="${f1(squall[1] - 9 + (i % 3) * 2.4)}" r=".7" fill="#fff" stroke="#9fb0c4" stroke-width=".2"/>`;
+    s.push(`<g filter="url(#smPaperS)">${cloud(squall[0] - 16, squall[1] - 12, 24, 17, '#9fb0c4', 1)}</g>${fl}`);
+  }
+  s.push('</g>');
+  // the summit: a cairn and the flag
+  s.push(`<path d="M${PEAK[0]},${PEAK[1]}l0,-9" stroke="${C.navy}" stroke-width=".7"/><path d="M${PEAK[0]},${PEAK[1] - 9}l6,2l-6,2Z" fill="${C.red}"/>`);
+  // the base village
+  s.push('<g class="sm-village">');
+  s.push(bigPine(162, 574, 3.4) + bigPine(170, 578, 2.6) + bigPine(240, 576, 3.2) + bigPine(248, 572, 2.4));
+  s.push(house(178, 570, 12) + house(226, 571, 11) + house(292, 586, 10) + house(306, 590, 8) + house(104, 588, 9) + house(HUT[0], HUT[1] + 4, 26, { wide: true, chimney: true }));
+  s.push(bigPine(282, 590, 2.6) + bigPine(316, 592, 2.2) + bigPine(94, 592, 2.4));
+  s.push(`<path d="M${HUT[0] + 6.6},${HUT[1] - 17} q-3,-4 0,-7 q3,-3 0,-6" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8" stroke-linecap="round"/>`);
+  s.push('</g>');
+  // runs not open yet: long strips of paper cloud lie across them, the mountain showing between
+  TRAILS.forEach((t, i) => {
     if (open[i] !== false) return;
-    const pts = TRAILS[i], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2;
-    const puffs = [];
-    for (let y = y0 - 10; y <= y1 + 10; y += 30) {
-      const w = (x1 - x0) / 2 + 28 + r() * 12;
-      for (const dx of [-w * .55, 0, w * .55]) puffs.push([cx + dx + (r() - .5) * 16, y + (r() - .5) * 10, w * (.55 + r() * .2), 22 + r() * 8]);
+    const n = [6, 6, 6, 6, 5, 3][i], pts = Array.from({ length: n }, (_, k) => sp(i, k, n));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const rr = rng(50 + i), cx = (x0 + x1) / 2, w0 = Math.max(64, x1 - x0 + 46), rows = Math.max(3, Math.round((y1 - y0 + 20) / 24));
+    let c = '';
+    for (let k = 0; k < rows; k++) {
+      const yy = y0 - 6 + (y1 - y0 + 16) * (k + .5) / rows + (rr() - .5) * 5, w = w0 * (0.8 + rr() * 0.45), x = cx + (k % 2 ? 1 : -1) * (6 + rr() * 12);
+      c += mist(x, yy, w, 4.5 + rr() * 2.5, 70 + i * 13 + k);
     }
-    const ell = (q, dy) => `<ellipse cx="${f1(q[0])}" cy="${f1(q[1] + dy)}" rx="${f1(q[2])}" ry="${f1(q[3])}"/>`;
-    s.push(`<g fill="#a9bdd2" opacity=".3" filter="url(#smPuffS)">${puffs.map(q => ell(q, 7)).join('')}</g>`);
-    s.push(`<g fill="#fbfdff" opacity=".8" filter="url(#smPuff)">${puffs.map(q => ell(q, 0)).join('')}</g>`);
+    s.push(`<g class="sm-mist" opacity=".93" filter="url(#smPaperS)">${c}</g>`);
   });
   s.push(`<rect width="${W}" height="${H}" fill="url(#smGrain)"/>`);
-  return s.join('');
+  return s.join('\n');
 }
 
 // A run's plate mark: its shape in its colour (grey while it's under cloud).
@@ -245,10 +428,10 @@ function plateOf(s) {
 }
 const signClass = (base, s) => base + (s.open ? '' : ' locked') + (s.here ? ' here' : '') + (s.medal === 4 ? ' diamond' : '');
 
-// The map view: the art, then a sign per course (a button the size of its plate, centred on its
-// spot), then the flags placed once their sizes are known.
+// The map view: the art, a name chip for each run (shown on the whole mountain), then a sign per
+// course (a button the size of its plate, centred on its spot) with its flag.
 function mapView(signs, look, pick) {
-  const page = el('div', 'sm-page');
+  const page = el('div', 'sm-page far');
   page.style.aspectRatio = `${VW} / ${VH}`;
   const openRuns = RUN_LOOK.map((_, r) => signs.some(s => s.run === r && s.open) || !signs.some(s => s.run === r));
   const NS = 'http://www.w3.org/2000/svg';
@@ -256,16 +439,27 @@ function mapView(signs, look, pick) {
   art.setAttribute('viewBox', `0 0 ${VW} ${VH}`); art.setAttribute('class', 'sm-art'); art.setAttribute('aria-hidden', 'true'); art.setAttribute('preserveAspectRatio', 'none');
   art.innerHTML = artSvg(openRuns);
   page.append(art);
-  // the chip on each clouded run: how to open it
+  const at = (n, x, y) => { n.style.left = (x / VW * 100).toFixed(3) + '%'; n.style.top = (y / VH * 100).toFixed(3) + '%'; n.dataset.x = x; n.dataset.y = y; };
+  // the whole mountain: each run's name where the run is
+  RUN_LOOK.forEach((lk, r) => {
+    const first = signs.find(s => s.run === r);
+    if (!first) return;
+    const chip = el('span', 'sm-run' + (openRuns[r] ? '' : ' locked'));
+    const m = el('i'); m.innerHTML = markSvg(lk, 16, openRuns[r] ? null : '#8e99a5');
+    chip.append(m, el('b', null, first.runName.replace(/ run$/, '')));
+    const mid = along(TRAILS[r], 0.5);                     // a tap on the name steps in to the middle of the run
+    at(chip, RUN_AT[r][0][0], RUN_AT[r][0][1]); chip.dataset.r = r; chip.dataset.x = mid.x.toFixed(1); chip.dataset.y = mid.y.toFixed(1);
+    page.append(chip);
+  });
+  // close in: the chip on each clouded run says how to open it (beside the run's middle sign,
+  // placed like a flag)
   RUN_LOOK.forEach((_, r) => {
     if (openRuns[r]) return;
     const first = signs.find(s => s.run === r);
     if (!first) return;
-    // between the run's top two signs, so it covers neither
-    const a = spot(r, first.n - 1, first.n), b = spot(r, first.n - 2, first.n);
+    const a = spot(r, Math.floor(first.n / 2), first.n);
     const chip = el('span', 'sm-lock', first.why);
-    chip.style.left = ((a.x + b.x) / 2 / VW * 100).toFixed(2) + '%';
-    chip.style.top = ((a.y + b.y) / 2 / VH * 100).toFixed(3) + '%';
+    at(chip, a.x, a.y);
     page.append(chip);
   });
   for (const s of signs) {
@@ -273,31 +467,33 @@ function mapView(signs, look, pick) {
     const p = posOf(s);
     const b = el('button', signClass('sm-sign', s));
     b.type = 'button';
-    b.style.left = (p.x / VW * 100).toFixed(2) + '%';
-    b.style.top = (p.y / VH * 100).toFixed(3) + '%';
+    at(b, p.x, p.y);
     b.append(plateOf(s));
     if (s.open) b.append(el('span', 'sm-flag', s.name));
     b.setAttribute('aria-label', labelOf(s));
-    b.addEventListener('click', () => pick(s));
+    b.addEventListener('click', e => { if (page.classList.contains('far') && e.detail) return; pick(s); });   // far off, a tap steps in instead
     page.append(b);
   }
   return page;
 }
-// Puts every flag beside its plate, clear of the others (needs the page laid out).
-export function placeFlags(page) {
-  const W = page.clientWidth, H = page.clientHeight;
-  if (!W) return;
-  const pr = page.getBoundingClientRect();
-  for (const c of page.querySelectorAll('.sm-lock')) {     // keep each chip on the page
-    c.style.marginLeft = '0px';
-    const q = c.getBoundingClientRect(), over = Math.max(0, pr.left + 6 - q.left) - Math.max(0, q.right - (pr.right - 6));
-    c.style.marginLeft = over + 'px';
-  }
-  const fixed = [...page.querySelectorAll('.sm-lock')].map(c => { const q = c.getBoundingClientRect(); return { x0: q.left - pr.left, y0: q.top - pr.top, x1: q.right - pr.left, y1: q.bottom - pr.top }; });
-  const signs = [...page.querySelectorAll('.sm-sign')];
-  const items = signs.map(b => { const f = b.querySelector('.sm-flag'); return { x: b.offsetLeft + 12, y: b.offsetTop + 12, w: f ? f.offsetWidth : 0, h: f ? f.offsetHeight : 0 }; });
-  const { at } = place(items, W, H, fixed);
+// Puts every flag beside its plate, clear of the others, for the close-in size (W px wide).
+export function placeFlags(page, W) {
+  const H = W * VH / VW, px = n => ({ x: n.dataset.x / VW * W, y: n.dataset.y / VH * H });
+  const signs = [...page.querySelectorAll('.sm-sign')], chips = [...page.querySelectorAll('.sm-lock')];
+  const items = signs.map(b => { const f = b.querySelector('.sm-flag'), p = px(b); return { x: p.x, y: p.y, w: f ? f.offsetWidth : 0, h: f ? f.offsetHeight : 0 }; });
+  for (const c of chips) { const p = px(c); items.push({ x: p.x, y: p.y, w: c.offsetWidth, h: c.offsetHeight, chip: true }); }
+  const { at } = place(items, W, H);
   signs.forEach((b, i) => { const f = b.querySelector('.sm-flag'); if (f && at[i]) { f.style.left = (at[i].dx + 12).toFixed(1) + 'px'; f.style.top = (at[i].dy + 12).toFixed(1) + 'px'; } });
+  chips.forEach((c, j) => { const q = at[signs.length + j]; if (q) { c.style.marginLeft = q.dx.toFixed(1) + 'px'; c.style.marginTop = q.dy.toFixed(1) + 'px'; } });
+}
+
+// Puts each run's name on the whole mountain (W px wide), clear of the plates and of each other.
+export function fitRuns(page, W, top = 0) {
+  const chips = [...page.querySelectorAll('.sm-run')], names = [];
+  for (const c of chips) names[+c.dataset.r] = c.textContent;
+  const plates = [...page.querySelectorAll('.sm-sign')].map(b => ({ x: +b.dataset.x, y: +b.dataset.y, r: b.classList.contains('here') ? 10 : 7 }));
+  const at = placeRuns(names, W, plates, top);
+  for (const c of chips) { const q = at[+c.dataset.r]; if (q) { c.style.left = (q.x / VW * 100).toFixed(3) + '%'; c.style.top = (q.y / VH * 100).toFixed(3) + '%'; } }
 }
 
 // The list view: the same signs and plates, run by run, top to bottom.
@@ -340,27 +536,10 @@ function listView(signs, look, pick, runNames) {
   return page;
 }
 
-// Glide: the map opens at the lodge and glides up to where you are (or opens there at once
-// with Reduce Motion). A touch stops the glide.
-function glide(scroll, to) {
-  const from = scroll.scrollTop, reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || Math.abs(to - from) < 40) { scroll.scrollTop = to; return; }
-  let t0 = 0, stop = false;
-  const halt = () => { stop = true; };
-  for (const e of ['pointerdown', 'wheel', 'touchstart']) scroll.addEventListener(e, halt, { once: true, passive: true });
-  const dur = Math.min(1400, 600 + Math.abs(to - from) * 0.6);
-  const step = ts => {
-    if (stop) return;
-    if (!t0) t0 = ts;
-    const u = Math.min(1, (ts - t0) / dur), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    scroll.scrollTop = from + (to - from) * e;
-    if (u < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // signs: [{ id, run (0-5, 'daily', 'open'), k, n, name, runName, open, why, medal, goals: [met, of], best, here }]
-// opts: { look: { locked: 'rope'|'hide'|'fog', marks: 'full'|'medal'|'name', open: 'here'|'lodge'|'top', text: px },
+// opts: { look: { locked: 'cloud'|'hide', marks: 'full'|'medal'|'name', open: 'here'|'far', text: px },
 //         view: 'map'|'list', runs: run names in order, onPick(sign), onView(view), onClose, title }
 export function trailMap(signs, opts = {}) {
   const look = { locked: 'cloud', marks: 'full', open: 'here', text: 13, ...(opts.look || {}) };
@@ -376,28 +555,122 @@ export function trailMap(signs, opts = {}) {
   close.addEventListener('click', () => opts.onClose && opts.onClose());
   bar.append(el('h2', 'sm-title', opts.title || 'Courses'), seg, close);
   const scroll = el('div', 'sm-scroll');
-  root.append(bar, scroll);
+  // step back out to the whole mountain; and, far off, what a tap does
+  const out = el('button', 'sm-out'); out.type = 'button'; out.hidden = true;
+  out.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2.5,19.5 L9,7.5 L12.4,13 L15,9.5 L21.5,19.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.2,10.8 L9,7.5 L10.9,10.6 L9.4,11.8 L8.6,10.7 Z" fill="currentColor"/></svg><span>Whole mountain</span>';
+  const tip = el('p', 'sm-tip', 'Tap the mountain to look closer'); tip.hidden = true;
+  root.append(bar, scroll, out, tip);
   const pick = s => opts.onPick && opts.onPick(s);
+
+  let page = null, zoom = 1, busy = 0;
+  // the two sizes: the whole mountain fitted to the screen, and twice a phone's width
+  // (on a wide screen the whole mountain is a card with room round it: the art stops ART_EDGE past the page)
+  const widths = () => {
+    const cw = scroll.clientWidth, ch = scroll.clientHeight;
+    let far = Math.max(Math.min(cw, 240), Math.min(cw, ch * VW / VH, 520));   // (a phone on its side scrolls it)
+    const card = (cw - far) / 2 > ART_EDGE / VW * far;
+    if (card) far = Math.max(Math.min(cw, 240), Math.min(far, (ch - 28) * VW / VH));
+    return [far, ZOOM * Math.min(cw, 520), card];
+  };
+  const fit = () => {
+    const [w1, w2] = widths(), h1 = w1 * VH / VW;
+    placeFlags(page, w2);
+    // the names keep clear of the tip at the top
+    const tipEnd = 10 + 34 - Math.max(0, (scroll.clientHeight - h1) / 2);
+    fitRuns(page, w1, Math.max(0, tipEnd));
+  };
+  // Step to distance z (1 the whole mountain, 2 close in), keeping map point (fx, fy) where it is
+  // on the screen as far as the edges allow (or bringing it to the middle, if `centre`).
+  const setZoom = (z, fx = VW / 2, fy = VH / 2, { animate = true, centre = true } = {}) => {
+    if (!page) return;
+    const [w1, w2, card] = widths(), w = z === 1 ? w1 : w2, sr = scroll.getBoundingClientRect();
+    const r0 = page.getBoundingClientRect();
+    const vx = centre ? sr.width / 2 : Math.max(0, Math.min(sr.width, r0.left - sr.left + fx / VW * r0.width)), vy = centre ? sr.height / 2 : Math.max(0, Math.min(sr.height, r0.top - sr.top + fy / VH * r0.height));
+    zoom = z;
+    page.style.width = w + 'px';
+    page.classList.toggle('far', z === 1);
+    scroll.classList.toggle('sm-pan', z !== 1); scroll.classList.toggle('sm-far', z === 1);
+    page.classList.toggle('sm-card', z === 1 && card);
+    page.classList.remove('sm-clip');      // the art runs on past the page's edges; close in, that is cut off once the move is over
+    out.hidden = z === 1; tip.hidden = z !== 1;
+    const h = w * VH / VW;
+    // centre the page when it is smaller than the screen; otherwise scroll the point into place
+    page.style.marginLeft = Math.max(0, (sr.width - w) / 2) + 'px';
+    page.style.marginTop = Math.max(0, (sr.height - h) / 2) + 'px';
+    page.style.marginBottom = z === 1 ? '0' : '64px';          // close in, the foot of the map can come up clear of the button
+    scroll.scrollLeft = Math.max(0, fx / VW * w - vx);
+    scroll.scrollTop = Math.max(0, fy / VH * h - vy);
+    const mine = ++busy;
+    if (!animate || reducedMotion()) { page.style.transition = 'none'; page.style.transform = 'none'; page.classList.toggle('sm-clip', z !== 1); return; }
+    const r1 = page.getBoundingClientRect();
+    page.style.transition = 'none';
+    page.style.transformOrigin = '0 0';
+    page.style.transform = `translate(${(r0.left - r1.left).toFixed(1)}px, ${(r0.top - r1.top).toFixed(1)}px) scale(${(r0.width / r1.width).toFixed(4)})`;
+    page.getBoundingClientRect();          // settle the start before the move
+    page.style.transition = 'transform .55s cubic-bezier(.3, .1, .2, 1)';
+    page.style.transform = 'none';
+    setTimeout(() => { if (busy === mine && page) { page.style.transition = 'none'; page.classList.toggle('sm-clip', zoom !== 1); } }, 600);
+  };
+  const pointOf = e => { const r = page.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; };
+
   const show = (view, arrive) => {
     bMap.setAttribute('aria-pressed', String(view === 'map')); bList.setAttribute('aria-pressed', String(view === 'list'));
-    const page = view === 'list' ? listView(signs, look, pick, opts.runs || []) : mapView(signs, look, pick);
-    scroll.replaceChildren(page);
+    page = null; out.hidden = true; tip.hidden = true; scroll.classList.remove('sm-pan', 'sm-far');
+    if (view === 'list') {
+      const list = listView(signs, look, pick, opts.runs || []);
+      scroll.replaceChildren(list);
+      requestAnimationFrame(() => { const here = list.querySelector('.here'); scroll.scrollTop = here && look.open === 'here' ? Math.max(0, here.offsetTop - scroll.clientHeight * 0.4) : 0; });
+      return;
+    }
+    const pg = mapView(signs, look, pick);
+    scroll.replaceChildren(pg);
+    // far off, a tap steps in where you tapped (a run's name steps in to that run)
+    pg.addEventListener('click', e => {
+      if (zoom !== 1) return;
+      const chip = e.target.closest && e.target.closest('.sm-run'), sign = e.target.closest && e.target.closest('.sm-sign');
+      if (sign && !e.detail) return;                       // a keyboard or screen reader press picks the course
+      const [x, y] = chip ? [+chip.dataset.x, +chip.dataset.y] : sign ? [+sign.dataset.x, +sign.dataset.y] : pointOf(e);
+      setZoom(2, x, y);
+    });
+    pg.addEventListener('dblclick', e => { if (zoom !== 1 && !(e.target.closest && e.target.closest('.sm-sign'))) { const [x, y] = pointOf(e); setZoom(1, x, y); } });
     requestAnimationFrame(() => {
-      const here = page.querySelector('.here');
-      if (view === 'list') { scroll.scrollTop = here && look.open === 'here' ? Math.max(0, here.offsetTop - scroll.clientHeight * 0.4) : 0; return; }
-      placeFlags(page);
-      const bottom = page.scrollHeight - scroll.clientHeight;
-      const to = look.open === 'top' ? 0 : look.open === 'here' && here ? Math.max(0, Math.min(bottom, here.offsetTop - scroll.clientHeight * 0.5)) : bottom;
-      if (arrive) { scroll.scrollTop = bottom; glide(scroll, to); } else scroll.scrollTop = to;
+      page = pg;
+      fit();
+      const here = signs.find(s => s.here), p = here ? posOf(here) : null;
+      setZoom(1, VW / 2, VH / 2, { animate: false });
+      if (!p || look.open !== 'here') return;
+      // the whole mountain for a moment, then glide in to where you are
+      if (!arrive || reducedMotion()) setZoom(2, p.x, p.y, { animate: false });
+      else setTimeout(() => { if (page === pg && zoom === 1 && pg.isConnected) setZoom(2, p.x, p.y); }, 650);
     });
   };
+  out.addEventListener('click', () => { const sr = scroll.getBoundingClientRect(); const [x, y] = pointOf({ clientX: sr.left + sr.width / 2, clientY: sr.top + sr.height / 2 }); setZoom(1, x, y); });
+  // a pinch steps in or out (Safari's gesture events; two pointers elsewhere; ctrl + wheel on a desktop)
+  const pinch = (ratio, e) => { if (!page) return; const [x, y] = pointOf(e); if (ratio > 1.15 && zoom === 1) setZoom(2, x, y); else if (ratio < 0.87 && zoom !== 1) setZoom(1, x, y); };
+  scroll.addEventListener('gesturestart', e => e.preventDefault());
+  scroll.addEventListener('gesturechange', e => e.preventDefault());
+  scroll.addEventListener('gestureend', e => { e.preventDefault(); pinch(e.scale, e); });
+  const pts = new Map(); let d0 = 0;
+  const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+  scroll.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, e); if (pts.size === 2) d0 = spread(); });
+  scroll.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0 > 0) { const k = spread() / d0; if (k > 1.25 || k < 0.8) { const [a, b] = [...pts.values()]; pinch(k, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }); d0 = 0; } } });
+  for (const t of ['pointerup', 'pointercancel']) scroll.addEventListener(t, e => { pts.delete(e.pointerId); d0 = 0; });
+  scroll.addEventListener('wheel', e => { if (!e.ctrlKey || !page) return; e.preventDefault(); pinch(e.deltaY < 0 ? 1.3 : 0.7, e); }, { passive: false });
+
   bMap.addEventListener('click', () => { show('map', false); opts.onView && opts.onView('map'); });
   bList.addEventListener('click', () => { show('list'); opts.onView && opts.onView('list'); });
   show(opts.view === 'list' ? 'list' : 'map', true);
-  // names change size with the page (a turned phone): place the flags again
+  // a turned phone or a resized window: fit both sizes again
   if (typeof ResizeObserver === 'function') {
-    let w = 0;
-    new ResizeObserver(() => { const p = scroll.querySelector('.sm-page'); if (p && p.clientWidth !== w) { w = p.clientWidth; placeFlags(p); } }).observe(scroll);
+    let w = 0, h = 0;
+    new ResizeObserver(() => {
+      if (!page || (scroll.clientWidth === w && scroll.clientHeight === h)) return;
+      const first = !w; w = scroll.clientWidth; h = scroll.clientHeight;
+      if (first) return;
+      fit();
+      const sr = scroll.getBoundingClientRect(), [x, y] = pointOf({ clientX: sr.left + sr.width / 2, clientY: sr.top + sr.height / 2 });
+      setZoom(zoom, x, y, { animate: false });
+    }).observe(scroll);
   }
   return root;
 }
