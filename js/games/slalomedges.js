@@ -139,7 +139,16 @@ export function ridge(g, u, r, sx, sy, w) {
       g.beginPath(); g.ellipse(p.x + sd * e * (0.25 + 0.5 * q), p.y, e * (0.25 + 0.25 * q), 0.9 * u, 0, 0, 7); g.fill();
     }
   }
-  if (EDGES.poles) {
+  if (EDGES.poles) ridgePoles(g, u, r, sx, sy);
+}
+// The marker poles along both edges of a ridge.
+export function ridgePoles(g, u, r, sx, sy) {
+  const n = r.y0, K = r.bow || r.taper ? 12 : 1, L = [], R = [];
+  for (let i = 0; i <= K; i++) {
+    const f = i / K, y = r.y0 + (r.y1 - r.y0) * f, x = r.x0 + (r.x1 - r.x0) * f + (r.bow || 0) * Math.sin(Math.PI * f) ** 2, h = r.half * (1 - (r.taper || 0) * f);
+    L.push({ x: sx(x - h), y: sy(y) }); R.push({ x: sx(x + h), y: sy(y) });
+  }
+  {
     if (K === 1) { poles(g, u, L[0].x, L[0].y, L[1].x, L[1].y, 7, n); poles(g, u, R[0].x, R[0].y, R[1].x, R[1].y, 7, n + 3); }
     else for (let i = 0; i < K; i += 2) { const j = Math.min(K, i + 2); poles(g, u, L[i].x, L[i].y, L[j].x, L[j].y, 7, n + i); poles(g, u, R[i].x, R[i].y, R[j].x, R[j].y, 7, n + 3 + i); }
   }

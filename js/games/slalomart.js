@@ -987,6 +987,9 @@ function warmWater(S, view, sr) {
   WARMED.set(S, sig);
   const jobs = [];
   for (const p of S.patches || []) if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') jobs.push(() => T.prep.ice(u, p, dpr));
+  for (const p of S.patches || []) if (p.kind === 'moguls' && T.TERRAIN.moguls === 'paint' && MOGULS.layout === 'field') jobs.push(() => T.prep.moguls(u, p, dpr, MOGULS, WIDE_));
+  for (const p of S.patches || []) if (p.kind === 'deep' && T.TERRAIN.deep === 'paint') jobs.push(() => T.prep.deep(u, p, dpr));
+  if (T.TERRAIN.ridge === 'paint') for (const r of S.ridges || []) jobs.push(() => T.prep.ridge(u, r, w, dpr));
   if (T.TERRAIN.slush === 'paint') for (const r of sr) jobs.push(() => T.prep.slush(u, w, (r.y1 - r.y0) * u, r, dpr));
   if (T.TERRAIN.creek === 'paint') for (const c of S.creeks || []) jobs.push(() => T.prep.creek(u, c, w, x => creekY(c, x), dpr));
   if (T.TERRAIN.pond === 'paint' && POND.look !== 'plain') for (const q of S.ponds || []) jobs.push(() => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
@@ -1017,6 +1020,8 @@ export function drawScene(g, view, S, o) {
     g.save();
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
+    if (p.kind === 'moguls' && T.TERRAIN.moguls === 'paint' && MOGULS.layout === 'field') { T.drawMoguls(g, u, p, sx, sy, dpr, MOGULS, WIDE_); g.restore(); continue; }
+    if (p.kind === 'deep' && T.TERRAIN.deep === 'paint') { T.drawDeep(g, u, p, sx, sy, dpr); g.restore(); continue; }
     g.translate(sx(p.x), sy(p.y));
     if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') { g.restore(); T.drawIce(g, u, p, sx, sy, S.time || 0, dpr); continue; }
     if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'camber') camber(g, u, p, p.x * 7 + p.y); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
@@ -1024,12 +1029,13 @@ export function drawScene(g, view, S, o) {
   }
   for (const r of S.ridges || []) {
     if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
-    E.ridge(g, u, r, sx, sy, view.w);
+    if (T.TERRAIN.ridge === 'paint') { T.drawRidge(g, u, r, sx, sy, view.w, dpr); if (E.EDGES.poles) E.ridgePoles(g, u, r, sx, sy); }
+    else E.ridge(g, u, r, sx, sy, view.w);
   }
   // walls: a run of them back to back is one long pitch
   const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
   for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
-  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) steepPitch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) (T.TERRAIN.wall === 'paint' ? T.drawWall(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr) : steepPitch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0));
   // flats: likewise, back to back they are one long one
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
   for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }

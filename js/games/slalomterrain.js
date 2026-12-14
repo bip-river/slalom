@@ -11,7 +11,7 @@
 // comes on screen; every frame after that only copies it and draws the few things that move
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
-export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
+export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
 export const setTerrain = o => Object.assign(TERRAIN, o);
 
 // ---------- small tools ----------
@@ -575,6 +575,361 @@ export function drawCreek(g, u, c, sx, sy, w, yAt, t = 0, dpr = 1) {
   g.restore();
 }
 
+// ---------- moguls ----------
+// A field of mounds where the rules put them. Each mound is its own shape, lit on its upper-left
+// shoulder and falling into blue shade on its lower right, with the scraped, icier face on its
+// downhill side where skiers check their speed and a little spray of chunks below it. The
+// troughs between are a shade deeper, the zipper line worn through them is a darker groove with
+// a glassy scraped floor, and the field's edge sinks softly into the snow round it.
+function paintMoguls(g, p, u, M, wide, cx, cy) {
+  const B = M.size, R = 0.62 * B, rx = p.rx * u, ry = p.ry * u, n = p.x * 3.7 + p.y * 0.91;
+  // the troughs: cool shade, a little deeper toward the middle of the field
+  g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
+  const base = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.05);
+  base.addColorStop(0, 'rgba(160,184,210,.6)'); base.addColorStop(0.8, 'rgba(178,198,220,.5)'); base.addColorStop(1, 'rgba(192,208,226,0)');
+  g.fillStyle = base; g.beginPath(); g.arc(0, 0, rx * 1.05, 0, 7); g.fill();
+  g.restore();
+  const k0 = Math.floor((p.y - p.ry) / B) - 1, k1 = Math.ceil((p.y + p.ry) / B) + 1, mounds = [];
+  for (let k = k0; k <= k1; k++) {
+    const off = ((k % 2) + 2) % 2 ? B / 2 : 0, y = (k * B + B / 2 - p.y) * u;
+    const big = 1 - (M.build || 0) * (1 - Math.max(0, Math.min(1, (k * B + B / 2 - (p.y - p.ry)) / (2 * p.ry))));
+    const i0 = Math.floor((p.x - p.rx - wide / 2 - off) / B) - 1, i1 = Math.ceil((p.x + p.rx - wide / 2 - off) / B) + 1;
+    for (let i = i0; i <= i1; i++) {
+      const x = (wide / 2 + off + i * B - p.x) * u;
+      if ((x / rx) ** 2 + (y / ry) ** 2 > 1.25) continue;
+      const q = k * 7 + i, sz = 0.9 + hash(q) * 0.2, r = R * 0.7 * sz * u * (0.5 + 0.5 * big);
+      mounds.push({ x: cx + x, y: cy + y, r, big, q, rot: (off ? 0.32 : -0.32) + (hash(k * 3 + i * 5) - 0.5) * 0.25 });
+    }
+  }
+  // the zipper: the line skiers have worn through the gaps, a groove with a scraped glassy floor
+  if (M.zipper) {
+    const pts = [];
+    for (let k = k0; k <= k1; k++) {
+      const off = ((k % 2) + 2) % 2 ? B / 2 : 0, gx = wide / 2 + off + B / 2 + Math.round((p.x - wide / 2 - off - B / 2) / B) * B;
+      pts.push([cx + (gx - p.x) * u, cy + (k * B + B / 2 - p.y) * u]);
+    }
+    const line = (lw, col, dx = 0, dy = 0) => {
+      g.beginPath(); g.moveTo(pts[0][0] + dx, pts[0][1] + dy);
+      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; g.quadraticCurveTo(a[0] + dx, (a[1] + b[1]) / 2 + dy, (a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy); g.quadraticCurveTo(b[0] + dx, (a[1] + b[1]) / 2 + dy, b[0] + dx, b[1] + dy); }
+      g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+    };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    line(0.36 * B * u, 'rgba(146,170,198,.22)');
+    line(0.16 * B * u, 'rgba(128,156,188,.2)', 0.1 * u, 0.15 * u);
+    line(0.05 * B * u, 'rgba(230,240,248,.55)', -0.1 * u, -0.1 * u);
+  }
+  // the mounds, top of the hill first so each one's shade falls over the trough below it
+  mounds.sort((a, b) => a.y - b.y);
+  for (const m of mounds) {
+    const { x, y, r, big, q, rot } = m, w = r * 1.2, hg = r * 0.74, c = Math.cos(rot), sn = Math.sin(rot);
+    const out = (s = 1, dx = 0, dy = 0) => {
+      const pts = [];
+      for (let j = 0; j < 16; j++) {
+        const a = j / 16 * 6.283, k = 1 + 0.09 * fbm(a * 1.3, q * 1.7) , ex = Math.cos(a) * w * k * s, ey = Math.sin(a) * hg * k * s;
+        pts.push([ex * c - ey * sn, ex * sn + ey * c]);
+      }
+      smoothPath(g, pts, x + dx, y + dy);
+    };
+    // its shade, soft, falling down and right
+    out(1.12, r * 0.2, r * 0.36); g.fillStyle = `rgba(96,124,160,${(0.2 * big + 0.08).toFixed(3)})`; g.fill();
+    out(1.0, r * 0.14, r * 0.26); g.fillStyle = `rgba(84,112,150,${(0.26 * big + 0.08).toFixed(3)})`; g.fill();
+    // the mound, lit from the upper left
+    const gr = g.createRadialGradient(x - w * 0.38, y - hg * 0.42, 0, x, y, w * 1.05);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, '#f7f9fb'); gr.addColorStop(0.8, '#dfe7f0'); gr.addColorStop(1, '#c8d6e4');
+    out(); g.fillStyle = gr; g.fill();
+    // its scraped downhill face: a glassy crescent where edges have checked
+    g.save(); out(); g.clip();
+    g.strokeStyle = 'rgba(150,178,204,.42)'; g.lineWidth = 0.22 * r; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(x + r * 0.08, y + r * 0.12, w * 0.92, hg * 0.86, rot, 0.25, 2.6); g.stroke();
+    g.strokeStyle = 'rgba(236,244,250,.7)'; g.lineWidth = 0.05 * r;
+    for (let j = 0; j < 3; j++) { g.beginPath(); g.ellipse(x, y + r * 0.05 * j, w * (0.7 + 0.08 * j), hg * (0.62 + 0.08 * j), rot, 0.5 + 0.2 * hash(q + j), 2.2 + 0.3 * hash(q + j + 1)); g.stroke(); }
+    g.restore();
+    // the light catching its crown
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(x - w * 0.3, y - hg * 0.36, w * 0.36, hg * 0.2, rot - 0.2, 0, 7); g.fill();
+    // spray: a few chunks thrown into the trough below
+    for (let j = 0; j < 3; j++) {
+      if (hash(q * 1.3 + j) < 0.35) continue;
+      const a = 0.6 + 1.9 * hash(q + j * 2.3), d = 1.1 + 0.35 * hash(q + j * 3.1), cxj = x + Math.cos(a) * w * d, cyj = y + Math.sin(a) * hg * d, rr = (0.18 + 0.2 * hash(q + j)) * u;
+      g.fillStyle = 'rgba(110,138,170,.3)'; g.beginPath(); g.ellipse(cxj + rr * 0.4, cyj + rr * 0.5, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(cxj, cyj, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
+    }
+  }
+  // the field's edge sinks softly into the snow round it
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.translate(cx, cy); g.scale(1, ry / rx);
+  const fe = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.06);
+  fe.addColorStop(0, '#000'); fe.addColorStop(0.84, '#000'); fe.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fe; g.fillRect(-rx * 2, -rx * 2, rx * 4, rx * 4);
+  g.restore();
+}
+function mogulSprite(u, p, dpr, M, wide) {
+  const pad = 4 * u, W = p.rx * 2.14 * u + 2 * pad, H = p.ry * 2.14 * u + 2 * pad;
+  const paint = sg => paintMoguls(sg, p, u, M, wide, W / 2, H / 2);
+  return { W, H, paint, c: sprite(p, `${u}|${dpr}|${M.size}|${M.zipper}|${M.build}`, W, H, dpr, paint) };
+}
+export function drawMoguls(g, u, p, sx, sy, dpr, M, wide) {
+  const { W, H, paint, c } = mogulSprite(u, p, dpr, M, wide);
+  blit(g, c, sx(p.x) - W / 2, sy(p.y) - H / 2, W, H, paint);
+}
+
+// ---------- deep snow ----------
+// Unbroken powder, a little raised: a pillow whose upper-left shoulder catches the sun and whose
+// lower-right edge rolls into soft blue shade, rippled all one way by the wind (each ripple a
+// shaded trough with a lit crest), its edge feathering out over the packed snow in soft tufts.
+function paintDeep(g, p, u, n, cx, cy) {
+  const rx = p.rx * u, ry = p.ry * u, pts = [];
+  for (let i = 0; i < 56; i++) {
+    // a drift's outline: lobed, never a circle
+    const a = i / 56 * 6.283, r = 1 + 0.11 * fbm(a * 1.2, n + 2) + 0.04 * fbm(a * 4, n + 6);
+    pts.push([Math.cos(a) * rx * r, Math.sin(a) * ry * r]);
+  }
+  const shape = (s = 1, dx = 0, dy = 0) => smoothPath(g, pts, cx + dx, cy + dy, s);
+  // the pillow's shade on the packed snow, down and to the right
+  for (let k = 4; k >= 1; k--) { shape(1 + k * 0.012, k * 0.35 * u, k * 0.5 * u); g.fillStyle = 'rgba(112,140,178,.08)'; g.fill(); }
+  // the pillow
+  const body = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+  body.addColorStop(0, '#ffffff'); body.addColorStop(0.55, '#fbfcfd'); body.addColorStop(1, '#eef3f8');
+  shape(); g.fillStyle = body; g.fill();
+  g.save(); shape(); g.clip();
+  // its far edge rolling over into shade
+  shape(1, -0.9 * u, -1.1 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(138,164,196,.2)'; g.fill('evenodd');
+  shape(1, -0.45 * u, -0.55 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(138,164,196,.12)'; g.fill('evenodd');
+  // wind ripples: long gentle waves all running one way
+  const wind = (hash(n + 0.5) - 0.5) * 0.5, area = rx * ry / (u * u);
+  g.lineCap = 'round';
+  for (let i = 0; i < Math.max(3, area / 18); i++) {
+    const x = cx + (hash(n + i * 2.3) - 0.5) * rx * 1.8, y = cy + (hash(n + i * 3.7) - 0.5) * ry * 1.8, l = (Math.min(rx, 4 * u) * 0.5 + 3 * hash(n + i * 1.9) * u);
+    const a = wind + (hash(n + i * 5.3) - 0.5) * 0.25, dx = Math.cos(a) * l, dy = Math.sin(a) * l, bow = (0.5 + 0.5 * hash(n + i)) * u;
+    g.strokeStyle = 'rgba(150,174,204,.2)'; g.lineWidth = 0.3 * u;
+    g.beginPath(); g.moveTo(x - dx, y - dy + 0.2 * u); g.quadraticCurveTo(x, y - bow + 0.2 * u, x + dx, y + dy + 0.2 * u); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.16 * u;
+    g.beginPath(); g.moveTo(x - dx * 0.9, y - dy * 0.9 - 0.12 * u); g.quadraticCurveTo(x, y - bow - 0.12 * u, x + dx * 0.9, y + dy * 0.9 - 0.12 * u); g.stroke();
+  }
+  // a few sparkles where the sun catches the crystals
+  for (let i = 0; i < Math.max(3, area / 22); i++) {
+    const x = cx + (hash(n + i * 7.1) - 0.5) * rx * 1.5, y = cy + (hash(n + i * 4.3) - 0.5) * ry * 1.5, r = (0.18 + 0.2 * hash(n + i)) * u;
+    g.fillStyle = 'rgba(176,206,236,.55)'; g.beginPath(); g.moveTo(x - r * 2, y); g.lineTo(x, y - r * 0.4); g.lineTo(x + r * 2, y); g.lineTo(x, y + r * 0.4); g.closePath(); g.fill();
+  }
+  g.restore();
+  // the edge: tufts of powder feathering out over the packed snow
+  for (let i = 0; i < pts.length * 1.4; i++) {
+    const [px, py] = pts[Math.floor(hash(n + i * 1.7) * pts.length)], k = 0.99 + 0.03 * hash(n + i * 2.9);
+    const x = cx + px * k, y = cy + py * k, r = (0.5 + 0.7 * hash(n + i * 4.1)) * u;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+}
+function deepSprite(u, p, dpr) {
+  const n = p.x * 5.3 + p.y * 0.67, pad = 3 * u, W = p.rx * 2.3 * u + 2 * pad, H = p.ry * 2.3 * u + 2 * pad;
+  const paint = sg => paintDeep(sg, p, u, n, W / 2, H / 2);
+  return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
+}
+export function drawDeep(g, u, p, sx, sy, dpr) {
+  const { W, H, paint, c } = deepSprite(u, p, dpr);
+  blit(g, c, sx(p.x) - W / 2, sy(p.y) - H / 2, W, H, paint);
+}
+
+// ---------- ridges ----------
+// A raised lane with the ground fallen away on both sides. The lane's top is groomed snow
+// (fine corduroy down its length) with a soft overhanging lip; its sun-side wall (left) is
+// bright, the other in blue shade, both fluted by little runnels with rock showing here and
+// there; the lane throws its shadow onto the low ground on its right; and the low ground far
+// below is paler with distance, with small trees seen from high above.
+function ridgeGeom(r, u, w, pad) {
+  const K = 16, L = [], R = [], sy = y => (y - r.y0) * u + pad;
+  for (let i = 0; i <= K; i++) {
+    const f = i / K, y = r.y0 + (r.y1 - r.y0) * f, x = r.x0 + (r.x1 - r.x0) * f + (r.bow || 0) * Math.sin(Math.PI * f) ** 2, h = r.half * (1 - (r.taper || 0) * f);
+    L.push([(x - h) * u, sy(y)]); R.push([(x + h) * u, sy(y)]);
+  }
+  return { K, L, R, top: sy(r.y0), bot: sy(r.y1) };
+}
+function paintRidge(g, r, u, w, pad) {
+  const n = r.y0 * 1.3 + 7, { K, L, R, top, bot } = ridgeGeom(r, u, w, pad), hgt = 3.4 * u;
+  const lane = () => { g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const p of L) g.lineTo(p[0], p[1]); for (let i = K; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath(); };
+  // the low ground: paler and bluer with depth, darker close under the walls
+  g.save(); g.beginPath(); g.rect(-2 * u, top, w + 4 * u, bot - top); g.clip();
+  g.fillStyle = '#d3dee8'; g.fillRect(-2 * u, top, w + 4 * u, bot - top);
+  for (const [pts, sd] of [[L, -1], [R, 1]]) {
+    // haze toward the edges of the screen (further below), shade near the wall
+    const x0 = pts[Math.floor(K / 2)][0], far = sd < 0 ? -2 * u : w + 2 * u;
+    const gr = g.createLinearGradient(x0, 0, far, 0);
+    gr.addColorStop(0, 'rgba(150,172,198,.55)'); gr.addColorStop(0.25, 'rgba(184,202,220,.3)'); gr.addColorStop(1, 'rgba(236,242,248,.5)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(far, top); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(far, bot); g.closePath(); g.fill();
+  }
+  // the lane's shadow, cast down and right onto the low ground
+  g.beginPath(); g.moveTo(R[0][0], R[0][1]); for (const p of R) g.lineTo(p[0] + hgt * 2.2, p[1] + hgt * 0.9); for (let i = K; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath();
+  g.fillStyle = 'rgba(92,118,152,.2)'; g.fill();
+  // wind lines on the low ground
+  g.lineCap = 'round';
+  for (let i = 0; i < w * (bot - top) / (40 * u * u); i++) {
+    const x = hash(n + i * 1.7) * w, y = top + hash(n + i * 2.9) * (bot - top), l = (2 + 3 * hash(n + i)) * u;
+    g.strokeStyle = 'rgba(244,248,251,.55)'; g.lineWidth = 0.18 * u;
+    g.beginPath(); g.moveTo(x - l, y); g.quadraticCurveTo(x, y - 0.5 * u, x + l, y + 0.2 * u); g.stroke();
+  }
+  // small trees far below, in loose clumps, with their shadows
+  const trees = [];
+  for (let c = 0; c < Math.max(3, w * (bot - top) / (260 * u * u)); c++) {
+    const cxp = hash(n + c * 5.1) * w, cyp = top + hash(n + c * 3.3) * (bot - top), m = 2 + Math.floor(hash(n + c) * 5);
+    for (let j = 0; j < m; j++) trees.push([cxp + (hash(n + c * 9 + j) - 0.5) * 6 * u, cyp + (hash(n + c * 7 + j) - 0.5) * 4 * u, (0.4 + 0.25 * hash(n + c + j * 1.3)) * u]);
+  }
+  trees.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, sz] of trees) {
+    g.fillStyle = 'rgba(110,136,168,.28)'; g.beginPath(); g.ellipse(x + 1.6 * sz, y + 0.5 * sz, 2 * sz, 0.55 * sz, 0.25, 0, 7); g.fill();
+    g.fillStyle = 'rgba(64,108,98,.55)'; g.beginPath(); g.moveTo(x, y - 4 * sz); g.lineTo(x + 1.5 * sz, y); g.lineTo(x - 1.5 * sz, y); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(244,248,250,.6)'; g.beginPath(); g.moveTo(x, y - 4 * sz); g.lineTo(x - 0.7 * sz, y - 2.1 * sz); g.lineTo(x, y - 2.5 * sz); g.closePath(); g.fill();
+  }
+  // the walls: a face between the lane's edge and a ragged foot, fluted by runnels
+  for (const [pts, sd] of [[L, -1], [R, 1]]) {
+    const reach = sd > 0 ? 1.35 : 0.9;
+    const foot = pts.map(([x, y], i) => { const o = hgt * reach * (0.85 + 0.35 * (0.5 + 0.5 * fbm(i * 0.7, n + (sd > 0 ? 9 : 3)))); return [x + sd * o, y + o * 0.35]; });
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); for (let i = K; i >= 0; i--) g.lineTo(foot[i][0], foot[i][1]); g.closePath();
+    const mid = pts[Math.floor(K / 2)], fm = foot[Math.floor(K / 2)], gr = g.createLinearGradient(mid[0], 0, fm[0], 0);
+    if (sd < 0) { gr.addColorStop(0, '#f6f9fb'); gr.addColorStop(1, '#dde7ef'); } else { gr.addColorStop(0, '#a9bdd0'); gr.addColorStop(0.6, '#b8c9d9'); gr.addColorStop(1, '#c9d7e4'); }
+    g.fillStyle = gr; g.fill();
+    // runnels down the face, and rock showing through
+    const len = Math.hypot(pts[K][0] - pts[0][0], pts[K][1] - pts[0][1]), m = Math.round(len / (1.3 * u));
+    for (let i = 0; i < m; i++) {
+      const f = (i + hash(n + i * 2.2 + sd)) / m, t = f * K, a = Math.min(K - 1, Math.floor(t)), q = t - a;
+      const x0 = pts[a][0] + (pts[a + 1][0] - pts[a][0]) * q, y0 = pts[a][1] + (pts[a + 1][1] - pts[a][1]) * q;
+      const x1 = foot[a][0] + (foot[a + 1][0] - foot[a][0]) * q, y1 = foot[a][1] + (foot[a + 1][1] - foot[a][1]) * q;
+      const k = 0.55 + 0.4 * hash(n + i * 4.4 + sd);
+      g.strokeStyle = sd < 0 ? 'rgba(170,192,214,.45)' : 'rgba(118,142,170,.4)'; g.lineWidth = 0.16 * u;
+      g.beginPath(); g.moveTo(x0, y0 + 0.2 * u); g.lineTo(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k); g.stroke();
+      if (hash(n + i * 6.1 + sd) < 0.1) {
+        const rx = x0 + (x1 - x0) * 0.5, ry = y0 + (y1 - y0) * 0.5, rs = (0.6 + 0.6 * hash(n + i)) * u;
+        g.fillStyle = sd < 0 ? '#857f75' : '#5d5850'; g.beginPath(); g.moveTo(rx - rs, ry + rs * 0.4); g.lineTo(rx - rs * 0.2, ry - rs * 0.6); g.lineTo(rx + rs, ry - rs * 0.1); g.lineTo(rx + rs * 0.6, ry + rs * 0.6); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(252,252,250,.95)'; g.beginPath(); g.moveTo(rx - rs, ry + rs * 0.4); g.lineTo(rx - rs * 0.2, ry - rs * 0.6); g.lineTo(rx + rs, ry - rs * 0.1); g.lineTo(rx, ry - rs * 0.1); g.closePath(); g.fill();
+      }
+    }
+    // a soft line where the foot meets the low ground
+    g.beginPath(); for (let i = 0; i <= K; i++) i ? g.lineTo(foot[i][0], foot[i][1]) : g.moveTo(foot[i][0], foot[i][1]);
+    g.strokeStyle = 'rgba(120,146,176,.3)'; g.lineWidth = 0.3 * u; g.stroke();
+  }
+  g.restore();
+  // the top: the slope above ends in a snow lip, its shade falling on the drop below
+  {
+    const sh = g.createLinearGradient(0, top, 0, top + 3 * u);
+    sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
+    g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
+    g.beginPath(); g.moveTo(-2 * u, top - 0.6 * u);
+    for (let x = -2 * u; x <= w + 2 * u; x += u) g.lineTo(x, top + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
+    g.lineTo(w + 2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
+  }
+  // the bottom: the low ground rises back to the slope, softly
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  const fo = g.createLinearGradient(0, bot - 3 * u, 0, bot + 0.5 * u);
+  fo.addColorStop(0, 'rgba(0,0,0,0)'); fo.addColorStop(1, '#000');
+  g.fillStyle = fo; g.fillRect(-2 * u, bot - 3 * u, w + 4 * u, 4 * u);
+  g.restore();
+  // the lane: groomed snow, lit across from the left, corduroy down its length
+  const lg = g.createLinearGradient(L[Math.floor(K / 2)][0], 0, R[Math.floor(K / 2)][0], 0);
+  lg.addColorStop(0, '#ffffff'); lg.addColorStop(1, '#f1f5f8');
+  lane(); g.fillStyle = lg; g.fill();
+  g.save(); lane(); g.clip();
+  for (let j = 1; j < 14; j++) {
+    const f = j / 14;
+    g.strokeStyle = j % 2 ? 'rgba(196,210,224,.4)' : 'rgba(255,255,255,.9)'; g.lineWidth = 0.1 * u;
+    g.beginPath(); for (let i = 0; i <= K; i++) { const x = L[i][0] + (R[i][0] - L[i][0]) * f, y = L[i][1]; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  }
+  g.restore();
+  // the overhanging lip along each edge: small scallops of snow, shade under them
+  for (const [pts, sd] of [[L, -1], [R, 1]]) {
+    for (let i = 0; i < K; i++) for (let j = 0; j < 3; j++) {
+      const q = (j + hash(n + i * 3 + j + sd)) / 3, x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * q, rr = (0.45 + 0.35 * hash(n + i + j * 1.7)) * u;
+      g.fillStyle = sd > 0 ? 'rgba(92,118,152,.3)' : 'rgba(150,172,196,.25)'; g.beginPath(); g.ellipse(x + sd * rr * 0.6, y + rr * 0.35, rr * 1.1, rr * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = sd > 0 ? '#f3f6f9' : '#ffffff'; g.beginPath(); g.ellipse(x + sd * rr * 0.25, y, rr, rr * 0.75, 0, 0, 7); g.fill();
+    }
+  }
+  if (r.edge) {
+    // the crumbling edge just inside each side: broken snow, a warning before the drop
+    const e = r.edge * u;
+    for (const [pts, sd] of [[L, 1], [R, -1]]) for (let i = 0; i < 26; i++) {
+      const f = (i + 0.5) / 26, t = f * K, a = Math.min(K - 1, Math.floor(t)), q = t - a, h = hash(n + i * 1.3 + (sd > 0 ? 0 : 40));
+      const x = pts[a][0] + (pts[a + 1][0] - pts[a][0]) * q + sd * e * (0.25 + 0.5 * h), y = pts[a][1] + (pts[a + 1][1] - pts[a][1]) * q;
+      g.fillStyle = 'rgba(120,146,176,.3)'; g.beginPath(); g.ellipse(x + 0.15 * u, y + 0.2 * u, e * (0.22 + 0.22 * h), 0.75 * u, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(250,251,252,.95)'; g.beginPath(); g.ellipse(x, y, e * (0.2 + 0.2 * h), 0.65 * u, 0, 0, 7); g.fill();
+    }
+  }
+}
+function ridgeSprite(u, r, w, dpr) {
+  const pad = 1 * u, H = (r.y1 - r.y0) * u + 2 * pad;
+  const paint = sg => paintRidge(sg, r, u, w, pad);
+  return { pad, H, paint, c: sprite(r, `${w}|${u}|${dpr}`, w, H, dpr, paint) };
+}
+export function drawRidge(g, u, r, sx, sy, w, dpr) {
+  const { pad, H, paint, c } = ridgeSprite(u, r, w, dpr);
+  blit(g, c, 0, sy(r.y0) - pad, w, H, paint);
+}
+
+// ---------- the wall ----------
+// A steep pitch right across the hill. At the top the slope breaks over a torn snow lip that
+// throws a hard shadow down the face; the face turns away from the sun into blue shade, fluted
+// by runnels down the fall line, with rock showing near the top here and there; little fans of
+// sluff have run out at its foot, and the runout below is bright again.
+function paintWall(g, u, w, h, pad, n) {
+  const y0 = pad, y1 = pad + h, X0 = -2 * u, X1 = w + 2 * u;
+  const lip = x => y0 + u * (0.5 * fbm(x / (5 * u), n) + 0.25 * fbm(x / (1.4 * u), n + 3));
+  // the face in shade, deepest just under the lip, easing over the runout
+  const body = g.createLinearGradient(0, y0, 0, y1 + 2 * u);
+  body.addColorStop(0, 'rgba(78,104,140,.5)'); body.addColorStop(0.12, 'rgba(96,122,158,.38)'); body.addColorStop(0.6, 'rgba(126,150,180,.24)'); body.addColorStop(1, 'rgba(160,180,204,0)');
+  g.fillStyle = body; g.fillRect(X0, y0, X1 - X0, h + 2 * u);
+  // runnels: soft grooves down the fall line, each a shaded line beside a lit one
+  g.lineCap = 'round';
+  const m = Math.round(w / (3.2 * u));
+  for (let i = 0; i < m; i++) {
+    const x = (i + hash(n + i * 1.3)) * w / m, l = h * (0.2 + 0.7 * hash(n + i * 2.1) ** 2), t = lip(x) + 0.8 * u, bend = (hash(n + i * 3.7) - 0.5) * 3 * u;
+    const a = 0.8 - 0.5 * hash(n + i * 4.9);
+    const fade = (c, al) => { const gr = g.createLinearGradient(0, t, 0, t + l); gr.addColorStop(0, `rgba(${c},${al})`); gr.addColorStop(1, `rgba(${c},0)`); return gr; };
+    g.strokeStyle = fade('70,96,132', (0.24 * a).toFixed(3)); g.lineWidth = (0.35 + 0.35 * hash(n + i)) * u;
+    g.beginPath(); g.moveTo(x, t); g.quadraticCurveTo(x + bend, t + l / 2, x + bend * 0.4, t + l); g.stroke();
+    g.strokeStyle = fade('236,242,248', (0.45 * a).toFixed(3)); g.lineWidth = 0.16 * u;
+    g.beginPath(); g.moveTo(x - 0.45 * u, t); g.quadraticCurveTo(x + bend - 0.45 * u, t + l / 2, x + bend * 0.4 - 0.45 * u, t + l); g.stroke();
+  }
+  // rock showing through near the top
+  for (let i = 0; i < Math.max(1, Math.round(w / (11 * u))); i++) {
+    if (hash(n + i * 8.3) < 0.3) continue;
+    const x = (i + 0.2 + 0.6 * hash(n + i * 5.5)) * 11 * u, y = lip(x) + (1.6 + 2.5 * hash(n + i)) * u, rs = (1.1 + 1.1 * hash(n + i * 2.2)) * u;
+    g.fillStyle = 'rgba(70,96,132,.3)'; g.beginPath(); g.ellipse(x + rs * 0.5, y + rs * 0.7, rs * 1.3, rs * 0.5, 0.2, 0, 7); g.fill();
+    g.fillStyle = '#6a655d'; g.beginPath(); g.moveTo(x - rs, y + rs * 0.5); g.lineTo(x - rs * 0.4, y - rs * 0.5); g.lineTo(x + rs * 0.6, y - rs * 0.4); g.lineTo(x + rs, y + rs * 0.5); g.closePath(); g.fill();
+    g.fillStyle = '#fbfcfd'; g.beginPath(); g.moveTo(x - rs, y + rs * 0.1); g.lineTo(x - rs * 0.4, y - rs * 0.5); g.lineTo(x + rs * 0.6, y - rs * 0.4); g.lineTo(x + rs * 0.2, y - rs * 0.05); g.closePath(); g.fill();
+  }
+  // sluff fans at the foot, each with a few chunks
+  for (let i = 0; i < Math.round(w / (6 * u)); i++) {
+    const x = (i + hash(n + i * 6.6)) * 6 * u, y = y1 - (0.5 + 1.5 * hash(n + i * 1.9)) * u, fw = (1.2 + 1.4 * hash(n + i * 3.3)) * u, fl = (1.6 + 1.4 * hash(n + i)) * u;
+    // a low fan, narrow where the sluff came down, spread wide where it stopped
+    const fan = (dx, dy, k) => { g.beginPath(); g.moveTo(x + dx - 0.3 * u, y + dy - fl * 1.3); g.lineTo(x + dx + 0.3 * u, y + dy - fl * 1.3); g.quadraticCurveTo(x + dx + fw * 2 * k, y + dy - 0.2 * u, x + dx + fw * 1.6 * k, y + dy + 0.3 * u); g.quadraticCurveTo(x + dx, y + dy + 0.9 * u * k, x + dx - fw * 1.6 * k, y + dy + 0.3 * u); g.quadraticCurveTo(x + dx - fw * 2 * k, y + dy - 0.2 * u, x + dx - 0.3 * u, y + dy - fl * 1.3); g.closePath(); };
+    fan(0.3 * u, 0.35 * u, 1); g.fillStyle = 'rgba(96,122,158,.14)'; g.fill();
+    fan(0, 0, 0.92); g.fillStyle = 'rgba(244,247,250,.5)'; g.fill();
+    for (let j = 0; j < 3; j++) { const cxj = x + (hash(n + i * 3 + j) - 0.5) * fw * 2, cyj = y + 0.4 * u + hash(n + i + j * 2.7) * u, rr = (0.15 + 0.18 * hash(n + i * 7 + j)) * u;
+      g.fillStyle = 'rgba(96,122,158,.3)'; g.beginPath(); g.arc(cxj + rr * 0.4, cyj + rr * 0.4, rr, 0, 7); g.fill();
+      g.fillStyle = '#fcfdfe'; g.beginPath(); g.arc(cxj, cyj, rr, 0, 7); g.fill(); }
+  }
+  // the lip's hard shadow down the top of the face
+  g.beginPath(); g.moveTo(X0, lip(X0)); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x));
+  for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, lip(x) + (0.9 + 0.6 * (0.5 + 0.5 * fbm(x / (2 * u), n + 7))) * u);
+  g.closePath(); g.fillStyle = 'rgba(58,84,120,.38)'; g.fill();
+  // the lip itself: torn white snow, lit along its top
+  g.beginPath(); g.moveTo(X0, y0 - 1.5 * u); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x)); g.lineTo(X1, y0 - 1.5 * u); g.closePath();
+  const lg = g.createLinearGradient(0, y0 - 1.5 * u, 0, y0 + 0.8 * u);
+  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.45, '#ffffff'); lg.addColorStop(1, '#eef3f8');
+  g.fillStyle = lg; g.fill();
+  g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) { const y = lip(x) - 0.15 * u; x === X0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+  g.strokeStyle = 'rgba(200,214,228,.8)'; g.lineWidth = 0.12 * u; g.stroke();
+  // the runout, lit again
+  const run = g.createLinearGradient(0, y1 - 3 * u, 0, y1 + 2 * u);
+  run.addColorStop(0, 'rgba(255,255,252,0)'); run.addColorStop(0.6, 'rgba(255,255,252,.45)'); run.addColorStop(1, 'rgba(255,255,252,0)');
+  g.fillStyle = run; g.fillRect(X0, y1 - 3 * u, X1 - X0, 5 * u);
+}
+function wallSprite(u, w, h, y0, dpr) {
+  const pad = 3 * u, n = y0 * 0.71 + 5;
+  const paint = sg => paintWall(sg, u, w, h, pad, n);
+  return { pad, paint, c: sprite(`wall:${y0}:${Math.round(h)}`, `${w}|${u}|${dpr}`, w, h + 2 * pad, dpr, paint) };
+}
+export function drawWall(g, u, w, y0px, y1px, y0, dpr) {
+  const h = y1px - y0px, { pad, paint, c } = wallSprite(u, w, h, y0, dpr);
+  blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
+}
+
 // Paint a course's water ahead of time, a piece at a time between frames, so nothing stalls the
 // run when it comes into view. jobs: functions that each paint one piece (into the cache).
 let queue = [], timer = 0;
@@ -589,4 +944,8 @@ export const prep = {
   ice: (u, p, dpr) => iceSprite(u, p, dpr),
   slush: (u, w, h, r, dpr) => slushSprite(u, w, h, r, dpr),
   creek: (u, c, w, yAt, dpr) => creekSprite(u, c, w, yAt, dpr),
+  moguls: (u, p, dpr, M, wide) => mogulSprite(u, p, dpr, M, wide),
+  deep: (u, p, dpr) => deepSprite(u, p, dpr),
+  ridge: (u, r, w, dpr) => ridgeSprite(u, r, w, dpr),
+  wall: (u, w, h, y0, dpr) => wallSprite(u, w, h, y0, dpr),
 };
