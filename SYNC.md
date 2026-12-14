@@ -2,7 +2,7 @@
 
 Slalom is made here. It left the arcade on 2026-12-14 (Jack: "Slalom is on its own"). The
 arcade still holds the services Slalom shares with its other games (sound and the Scores'
-engine, saves, vibration, settings, backup, the real-time loop), and this repo keeps a copy.
+engine, saves, vibration, backup, the real-time loop), and this repo keeps a copy.
 
 ## This app's own files (change them here)
 
@@ -13,6 +13,7 @@ engine, saves, vibration, settings, backup, the real-time loop), and this repo k
 | `js/guides/slalom.js` | How to play and the strategy guide |
 | `tests/slalom*.test.mjs`, `tests/crisp.test.mjs`, `tools/browser/slalom*.mjs`, `tools/browser/longslide.mjs` | the game's tests and browser checks |
 | `index.html`, `js/main.js`, `js/app.js` | the page and shell: began as the arcade's `js/main.js` (0.61.0) with the game list taken out |
+| `js/core/settings.js` | Settings and About: began as the arcade's (0.61.0); Slalom's own since its About and sound switches differ |
 | `js/scores/index.js` | the Scores this app offers: Crisp, then the five the arcade kept for Slalom |
 | `js/guides/index.js` | the guide list, Slalom only |
 | `sw.js` | offline support under the app's own names (`slalom-…`), so it can share a web address with the arcade; its file list is written by the sync |

@@ -1,4 +1,6 @@
-// Settings: one page for everything that is not a game. Sound (volume, music, lead,
+// Settings: one page for everything that is not a game. This copy is Slalom's own (it began as
+// the arcade's js/core/settings.js at 0.61.0; the sync no longer brings it over).
+// Sound (volume, music, lead,
 // ambience), saves, and help, as grouped rows in the iPhone manner; Music and About
 // are pages of their own, reached by a row and left by the link at the top.
 // (The layout Jack chose: direction B, list of Scores, icons with words under them.)
@@ -230,17 +232,14 @@ export function openSettings(ctx, page = 'home') {
         // Fixes, not settings: for the rare time something isn't working.
         ...group('Fixing problems',
           row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false, art: 'sound' }),
-          row('Tilt test', 'If tilting does nothing', () => ctx.tiltTest(), { art: 'tilt' }),
           row('Details', 'To send along', () => ctx.details(), { art: 'fix' })),
+        // Only what this app uses (Jack, 2026-12-14: no voices, frog or Orrery here; Slalom is
+        // steered by touch, so no tilt test either).
         ...group('Credits',
           fact('Recorded instruments', 'Versilian Studios, public domain'),
-          fact('Recorded voices', 'VocalSet, CC BY 4.0'),
-          fact('Sung voice', 'Vocal: CHiAKi (DiffSinger)'),
-          fact('Pond frog', 'OpenGameArt, public domain'),
-          fact('Orrery’s real constellations', 'd3-celestial, BSD-3-Clause')),
-        note('Voices: singers of VocalSet by J. Wilkins, P. Seetharaman, A. Wahl and B. Pardo (2018), doi.org/10.5281/zenodo.1442513. Choir mixed by epic-choir. Notes were cut, shortened and blended. License: creativecommons.org/licenses/by/4.0.'),
-        note('Sung voice: CHiAKi (DiffSinger) by chiaki.ch. Terms: chiaki.ch/character/chiaki.'),
-        note('Constellation lines and star positions in Orrery: d3-celestial, copyright (c) 2015 Olaf Frohn, used under the BSD 3-Clause License (github.com/ofrohn/d3-celestial). Planet positions: JPL’s approximate Keplerian elements (E. M. Standish).'),
+          fact('Type', 'Jost, Libre Caslon Text')),
+        note('Instruments: VSCO 2 Community Edition and the Versilian Community Sample Library, released into the public domain (CC0). Notes were cut, shortened and blended.'),
+        note('Type: Jost by Owen Earl and Libre Caslon Text by Impallari Type, both under the SIL Open Font License.'),
       ]];
     },
   };

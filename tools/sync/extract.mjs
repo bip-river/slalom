@@ -27,7 +27,7 @@ if (!fs.existsSync(path.join(ARCADE, 'js/core/sound.js')) || !fs.existsSync(path
 // This app's own files: never copied over from the arcade.
 const OWN = new Set([
   'index.html', 'manifest.webmanifest', 'sw.js', 'package.json', 'README.md', 'LICENSE', 'SYNC.md',
-  'js/main.js', 'js/app.js', 'js/scores/index.js', 'js/guides/index.js',
+  'js/main.js', 'js/app.js', 'js/scores/index.js', 'js/guides/index.js', 'js/core/settings.js',
   'tests/app.test.mjs', 'tools/browser/app.mjs', 'audio/own.json',
 ]);
 // The game: made here since it left the arcade.
