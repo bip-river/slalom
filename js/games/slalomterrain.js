@@ -11,7 +11,7 @@
 // comes on screen; every frame after that only copies it and draws the few things that move
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
-export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
+export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint', camber: 'paint', cornice: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
 export const setTerrain = o => Object.assign(TERRAIN, o);
 
 // ---------- small tools ----------
@@ -930,6 +930,126 @@ export function drawWall(g, u, w, y0px, y1px, y0, dpr) {
   blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
 }
 
+// ---------- off-camber ----------
+// The slope tilts away to one side (p.side): the high side catches the sun, the surface rolls
+// into blue shade toward the low side, contours run down the hill bunching toward the low side
+// where it is steepest, loose snow has slid down the tilt and piled at its foot, and the whole
+// tilt sinks softly into the slope round it.
+function paintCamber(g, p, u, n, cx, cy) {
+  const rx = p.rx * u, ry = p.ry * u, sd = p.side;
+  // the tilt: light on the high side, shade deepening toward the low side
+  const gr = g.createLinearGradient(cx - sd * rx, cy, cx + sd * rx, cy);
+  gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(232,240,246,.4)'); gr.addColorStop(0.7, 'rgba(150,176,204,.42)'); gr.addColorStop(1, 'rgba(118,146,180,.58)');
+  g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
+  g.beginPath(); g.arc(0, 0, rx * 1.1, 0, 7);
+  g.restore(); g.fillStyle = gr; g.fill();
+  // contours down the hill, bunching toward the low side
+  g.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const f = (k / 6) ** 0.7, x0 = cx + sd * rx * (-0.85 + 1.7 * f), len = ry * (1 - 0.5 * Math.abs(f - 0.5)), bend = sd * rx * (0.08 + 0.1 * f);
+    const fade = (c, a) => { const q = g.createLinearGradient(0, cy - len, 0, cy + len); q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(0.5, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); return q; };
+    const path = o => { g.beginPath(); g.moveTo(x0 - bend + o, cy - len); g.bezierCurveTo(x0 + bend * 1.4 + o, cy - len * 0.3, x0 + bend * 1.4 + o, cy + len * 0.3, x0 - bend + o, cy + len); };
+    g.strokeStyle = fade('96,124,160', (0.18 + 0.28 * f).toFixed(2)); g.lineWidth = (0.16 + 0.14 * f) * u; path(0); g.stroke();
+    g.strokeStyle = fade('255,255,255', 0.8); g.lineWidth = 0.12 * u; path(-sd * 0.35 * u); g.stroke();
+  }
+  // snow that has slid down the tilt: streaks, each ending in a small clump, piling at the foot
+  for (let k = 0; k < 14; k++) {
+    const a = hash(n + k * 2.1) * 6.283, d = Math.sqrt(hash(n + k + 0.6)) * 0.8, x = cx + Math.cos(a) * rx * d * 0.7 - sd * rx * 0.15, y = cy + Math.sin(a) * ry * d, len = (1.4 + hash(n + k + 0.3) * 2) * u;
+    const ex = x + sd * len, ey = y + len * 0.3, rr = (0.3 + 0.25 * hash(n + k)) * u;
+    g.strokeStyle = 'rgba(130,156,186,.3)'; g.lineWidth = 0.14 * u;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + sd * len * 0.5, y + len * 0.05, ex, ey); g.stroke();
+    g.fillStyle = 'rgba(100,128,164,.3)'; g.beginPath(); g.ellipse(ex + rr * 0.4, ey + rr * 0.5, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(ex, ey, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
+  }
+  // the edge sinks into the slope
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.translate(cx, cy); g.scale(1, ry / rx);
+  const fe = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.1);
+  fe.addColorStop(0, '#000'); fe.addColorStop(0.6, '#000'); fe.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fe; g.fillRect(-rx * 2, -rx * 2, rx * 4, rx * 4);
+  g.restore();
+}
+function camberSprite(u, p, dpr) {
+  const n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, W = p.rx * 2.3 * u + 2 * pad, H = p.ry * 2.3 * u + 2 * pad;
+  const paint = sg => paintCamber(sg, p, u, n, W / 2, H / 2);
+  return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
+}
+export function drawCamber(g, u, p, sx, sy, dpr) {
+  const { W, H, paint, c } = camberSprite(u, p, dpr);
+  blit(g, c, sx(p.x) - W / 2, sy(p.y) - H / 2, W, H, paint);
+}
+
+// ---------- cornices ----------
+// The slope ends in an overhanging lip right across the hill. The lip curls over in soft
+// scallops, lit on top, with blue shade tucked under its curl; below, the drop is in its deep
+// shadow, which pales as the slope falls away; blocks broken off the lip lie scattered under
+// it with their own shadows, and sluff has run down from it in streaks. Wind has carved soft
+// lines on the snow just above the edge. The edge's line matches the one the poles stand on.
+function paintCornice(g, c, u, w, hgt, pad) {
+  const n = c.y * 1.7 + 3, y = pad, sxu = x => x * u;
+  const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;              // x in hill units
+  const lipAt = X => edge(X / u) + (0.8 + 0.7 * (0.5 + 0.5 * fbm(X / (2.2 * u), n))) * u;   // the scalloped underside, X in px
+  const X0 = -2 * u, X1 = w + 2 * u;
+  // the drop in shade, deepest under the lip
+  const dg = g.createLinearGradient(0, y, 0, y + hgt * 3.2);
+  dg.addColorStop(0, 'rgba(70,96,134,.62)'); dg.addColorStop(0.18, 'rgba(98,124,160,.46)'); dg.addColorStop(0.55, 'rgba(160,182,206,.28)'); dg.addColorStop(1, 'rgba(200,214,228,0)');
+  g.fillStyle = dg; g.beginPath(); g.moveTo(X0, edge(X0 / u)); for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u)); g.lineTo(X1, y + hgt * 3.2); g.lineTo(X0, y + hgt * 3.2); g.closePath(); g.fill();
+  // the lip's cast shadow, with a soft scalloped edge
+  g.beginPath(); g.moveTo(X0, edge(X0 / u));
+  for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u));
+  for (let X = X1; X >= X0; X -= 0.5 * u) g.lineTo(X, lipAt(X) + hgt * (0.55 + 0.25 * (0.5 + 0.5 * fbm(X / (3 * u), n + 5))));
+  g.closePath(); g.fillStyle = 'rgba(56,82,120,.3)'; g.fill();
+  // sluff streaks down the drop
+  g.lineCap = 'round';
+  for (let i = 0; i < Math.round(w / (2.4 * u)); i++) {
+    const X = (i + hash(n + i)) * 2.4 * u, t = lipAt(X) + 0.4 * u, l = hgt * (0.6 + 1.6 * hash(n + i * 2.3));
+    const gr = g.createLinearGradient(0, t, 0, t + l); gr.addColorStop(0, 'rgba(236,242,248,.5)'); gr.addColorStop(1, 'rgba(236,242,248,0)');
+    g.strokeStyle = gr; g.lineWidth = (0.14 + 0.12 * hash(n + i * 3.1)) * u;
+    g.beginPath(); g.moveTo(X, t); g.quadraticCurveTo(X + (hash(n + i * 4.4) - 0.5) * 1.5 * u, t + l / 2, X + (hash(n + i * 5.5) - 0.5) * u, t + l); g.stroke();
+  }
+  // blocks broken off the lip, lying below it
+  for (let i = 0; i < Math.round(w / (5 * u)); i++) {
+    if (hash(n + i * 7.7) < 0.3) continue;
+    const X = (i + hash(n + i * 1.9)) * 5 * u, Y = lipAt(X) + hgt * (0.9 + 1.3 * hash(n + i * 3.7)), r = (0.35 + 0.55 * hash(n + i * 6.1)) * u, rot = hash(n + i) * 3;
+    g.fillStyle = 'rgba(70,96,134,.3)'; g.beginPath(); g.ellipse(X + r * 0.6, Y + r * 0.6, r * 1.3, r * 0.75, rot, 0, 7); g.fill();
+    const bg = g.createLinearGradient(X - r, Y - r, X + r, Y + r); bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#d2deea');
+    g.fillStyle = bg; g.beginPath(); g.ellipse(X, Y, r * 1.2, r * 0.8, rot, 0, 7); g.fill();
+  }
+  // the lip: white, curling over in scallops, with shade tucked under the curl
+  const lip = () => { g.beginPath(); g.moveTo(X0, y - 4 * u); g.lineTo(X1, y - 4 * u); for (let X = X1; X >= X0; X -= 0.5 * u) g.lineTo(X, lipAt(X)); g.closePath(); };
+  lip(); g.fillStyle = '#ffffff'; g.fill();
+  g.save(); lip(); g.clip();
+  g.beginPath(); for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, lipAt(X) - 0.65 * u); for (let X = X1; X >= X0; X -= 0.5 * u) g.lineTo(X, lipAt(X) + 0.1 * u); g.closePath();
+  const cg = g.createLinearGradient(0, y, 0, y + 1.6 * u); cg.addColorStop(0, 'rgba(176,196,218,.0)'); cg.addColorStop(1, 'rgba(150,174,202,.85)');
+  g.fillStyle = cg; g.fill();
+  // a lit band along the top of the curl, and wind lines on the snow above the edge
+  g.strokeStyle = 'rgba(214,226,238,.9)'; g.lineWidth = 0.12 * u;
+  g.beginPath(); for (let X = X0; X <= X1; X += 0.5 * u) { const yy = edge(X / u) - 0.2 * u; X === X0 ? g.moveTo(X, yy) : g.lineTo(X, yy); } g.stroke();
+  for (const [d, a] of [[1.3, 0.3], [2.6, 0.18]]) {
+    g.strokeStyle = `rgba(150,174,200,${a})`; g.lineWidth = 0.2 * u; g.beginPath();
+    let on = false;
+    for (let X = X0; X <= X1; X += 0.5 * u) { if (fbm(X / (4 * u), n + d * 9) < -0.2) { on = false; continue; } const yy = edge(X / u) - d * u + 0.3 * u * fbm(X / (6 * u), n + d); on ? g.lineTo(X, yy) : g.moveTo(X, yy); on = true; }
+    g.stroke();
+  }
+  g.restore();
+  // the snow above fading in, so the band has no hard top
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  const fo = g.createLinearGradient(0, y - 4 * u, 0, y - 2.2 * u); fo.addColorStop(0, '#000'); fo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fo; g.fillRect(X0, y - 4 * u, X1 - X0, 1.8 * u);
+  g.restore();
+}
+function corniceSprite(u, c, w, hgt, dpr) {
+  const pad = 4.2 * u, H = pad + hgt * 3.3;
+  const paint = sg => paintCornice(sg, c, u, w, hgt, pad);
+  return { pad, H, paint, c: sprite(c, `${w}|${u}|${dpr}|${Math.round(hgt)}`, w, H, dpr, paint) };
+}
+// hgt: how tall the drop looks (px). notch: the roll-in, drawn by the caller, so it is cut out here.
+export function drawCornice(g, u, c, sx, sy, w, hgt, dpr) {
+  const { pad, H, paint, c: cv } = corniceSprite(u, c, w, hgt, dpr), nt = c.notch;
+  if (nt) { g.save(); g.beginPath(); g.rect(-1, sy(c.y) - pad - 1, sx(nt.x - nt.half) + 1, H + 2); g.rect(sx(nt.x + nt.half), sy(c.y) - pad - 1, w, H + 2); g.clip(); }
+  blit(g, cv, 0, sy(c.y) - pad, w, H, paint);
+  if (nt) g.restore();
+}
+
 // Paint a course's water ahead of time, a piece at a time between frames, so nothing stalls the
 // run when it comes into view. jobs: functions that each paint one piece (into the cache).
 let queue = [], timer = 0;
@@ -948,4 +1068,6 @@ export const prep = {
   deep: (u, p, dpr) => deepSprite(u, p, dpr),
   ridge: (u, r, w, dpr) => ridgeSprite(u, r, w, dpr),
   wall: (u, w, h, y0, dpr) => wallSprite(u, w, h, y0, dpr),
+  camber: (u, p, dpr) => camberSprite(u, p, dpr),
+  cornice: (u, c, w, hgt, dpr) => corniceSprite(u, c, w, hgt, dpr),
 };

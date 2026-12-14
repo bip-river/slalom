@@ -44,11 +44,21 @@ export function ground(g, u, c, sx, sy, w) {
     glow.addColorStop(0, 'rgba(196,210,226,0)'); glow.addColorStop(0.45, 'rgba(196,210,226,.32)'); glow.addColorStop(0.85, 'rgba(255,253,246,.7)'); glow.addColorStop(1, 'rgba(255,255,255,1)');
     g.fillStyle = glow; g.fillRect(0, y - rise, w, rise);
     // contour lines: further apart down the slope, bunching up toward the top
-    g.strokeStyle = 'rgba(126,152,180,.5)'; g.lineWidth = 0.2 * u; g.setLineDash([]);
+    // drawn as wind-carved ridges in the snow: each a soft shade under a lit crest, broken
+    // here and there, so it reads as snow shaped by the hill and not as lines on a map
+    g.lineCap = 'round'; g.setLineDash([]);
     for (const d of [1.6, 3.6, 6.4, 10.4, 15.6]) {
-      g.beginPath();
-      for (let x = 0; x <= 100; x += 5) { const yy = lip(x) - d * u + Math.sin(x * 0.13 + d) * 0.4 * u; x ? g.lineTo(sx(x), yy) : g.moveTo(sx(x), yy); }
-      g.stroke();
+      const at = x => lip(x) - d * u + Math.sin(x * 0.13 + d) * 0.4 * u + Math.sin(x * 0.57 + d * 3) * 0.15 * u, k = 1 - d / 22;
+      for (const [dy, col, lw] of [[0, `rgba(118,146,178,${(0.34 * k).toFixed(3)})`, 0.3], [-0.24 * u, `rgba(255,255,255,${(0.9 * k).toFixed(3)})`, 0.14]]) {
+        g.strokeStyle = col; g.lineWidth = lw * u; g.beginPath();
+        let on = false;
+        for (let x = -1; x <= 101; x += 1) {
+          const gap = Math.sin(x * 0.29 + d * 7.1) + Math.sin(x * 0.11 + d) > 1.3;
+          if (gap) { on = false; continue; }
+          on ? g.lineTo(sx(x), at(x) + dy) : g.moveTo(sx(x), at(x) + dy); on = true;
+        }
+        g.stroke();
+      }
     }
     g.setLineDash([]);
   }
@@ -69,11 +79,11 @@ export function ground(g, u, c, sx, sy, w) {
     const sh = g.createLinearGradient(0, y, 0, y + 3.2 * u);
     sh.addColorStop(0, 'rgba(120,145,172,.55)'); sh.addColorStop(1, 'rgba(120,145,172,0)');
     g.fillStyle = sh;
-    g.beginPath(); g.moveTo(0, lip(0)); for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x)); g.lineTo(w, y + 3.2 * u); g.lineTo(0, y + 3.2 * u); g.fill();
+    g.beginPath(); g.moveTo(0, lip(0)); for (let x = 0; x <= 100; x += 1) g.lineTo(sx(x), lip(x)); g.lineTo(w, y + 3.2 * u); g.lineTo(0, y + 3.2 * u); g.fill();
     layer(g, u, () => {
       g.moveTo(0, lip(0) - 1.8 * u);
-      for (let x = 0; x <= 100; x += 5) g.lineTo(sx(x), lip(x) - 1.8 * u);
-      for (let x = 100; x >= 0; x -= 5) g.lineTo(sx(x), lip(x) + 0.15 * u);
+      for (let x = 0; x <= 100; x += 1) g.lineTo(sx(x), lip(x) - 1.8 * u);
+      for (let x = 100; x >= 0; x -= 1) g.lineTo(sx(x), lip(x) + (0.15 + 0.25 * Math.sin(x * 0.9 + c.y) * Math.sin(x * 0.37)) * u);
       g.closePath();
     }, 'snow', '#ffffff', 0.35);
   } else {

@@ -710,6 +710,9 @@ function bermWall(g, u, p) {
         // the back of the lip falls away: shade fading out
         const q = 1 - (e - 1) / 0.3; r = 112; gg = 138; b = 172; a = 0.55 * q * q * Math.min(1, out / (p.rx * 0.4));
       }
+      // the inside edge melts into the slope (no hard line), and the snow has a fine grain
+      if (out < 1.5) a *= Math.max(0, Math.min(1, (out + 2) / 3.5));
+      const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 7; r += gn; gg += gn; b += gn * 0.6;
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
     }
     cg.putImageData(img, 0, 0);
@@ -792,7 +795,17 @@ function zoneLines(g, u, z, flash = 0) {
   if (got === false) g.globalAlpha *= 0.35;
   if (got === true) {
     g.fillStyle = `rgba(222,178,72,${0.22 + 0.4 * flash})`; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u);
-  } else { g.fillStyle = 'rgba(70,110,170,.07)'; g.fillRect(-w, -z.ry * u, 2 * w, 2 * z.ry * u); }
+  } else {
+    // the landing slope, groomed smooth: a soft lighter patch with fine corduroy down it
+    g.save(); g.scale(1, (z.ry + 1.5) / (z.rx * 1.2));
+    const sm = g.createRadialGradient(0, 0, 0, 0, 0, w * 1.05);
+    sm.addColorStop(0, 'rgba(255,255,255,.75)'); sm.addColorStop(0.7, 'rgba(255,255,255,.5)'); sm.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sm; g.beginPath(); g.arc(0, 0, w * 1.05, 0, 7); g.fill(); g.restore();
+    g.save(); g.beginPath(); g.ellipse(0, 0, w, (z.ry + 1.2) * u, 0, 0, 7); g.clip();
+    g.lineWidth = 0.1 * u;
+    for (let x = -w; x <= w; x += 0.7 * u) { g.strokeStyle = (Math.round(x / (0.7 * u)) % 2) ? 'rgba(190,206,222,.35)' : 'rgba(255,255,255,.8)'; g.beginPath(); g.moveTo(x, -(z.ry + 1.5) * u); g.lineTo(x, (z.ry + 1.5) * u); g.stroke(); }
+    g.restore();
+  }
   g.lineCap = 'round';
   const blue = got === true ? 'rgba(176,128,30,.85)' : 'rgba(40,90,170,.55)', mid = got === true ? 'rgba(176,128,30,.95)' : 'rgba(165,42,33,.6)';
   for (const [y, c, lw] of [[-z.ry, blue, 0.45], [z.ry, blue, 0.45], [0, mid, 0.55]]) {
@@ -874,6 +887,15 @@ function kicker(g, u, r) {
   for (const f of [-0.45, 0, 0.45]) { g.beginPath(); g.moveTo(f * w * 0.78, -L + 0.5 * u); g.lineTo(f * w * 0.95, -0.4 * u); g.stroke(); }
   g.strokeStyle = r.used ? 'rgba(40,90,170,.25)' : 'rgba(40,90,170,.7)'; g.lineWidth = 0.55 * u; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-w * 0.96, -0.15 * u); g.quadraticCurveTo(0, 0.75 * u, w * 0.96, -0.15 * u); g.stroke();
+  // the light along the lip, and snow spilled off the sides where it was shovelled up
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 0.2 * u;
+  g.beginPath(); g.moveTo(-w * 0.9, -0.75 * u); g.quadraticCurveTo(0, 0.05 * u, w * 0.9, -0.75 * u); g.stroke();
+  const n = r.x * 3.3 + r.y;
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const f = 0.35 + 0.65 * hash(n + i * 1.7 + side), x = side * (w * (0.78 + 0.22 * f) + (0.8 + 2 * hash(n + i * 2.9 + side)) * u), y = -L + L * f + (hash(n + i * 4.1) - 0.5) * u, rr = (0.25 + 0.3 * hash(n + i + side * 3)) * u;
+    g.fillStyle = 'rgba(100,128,162,.3)'; g.beginPath(); g.ellipse(x + rr * 0.4, y + rr * 0.5, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(x, y, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
+  }
 }
 
 // How the light falls. lamp: 'round' (a round pool just ahead, as through 0.50.0) or 'beam'
@@ -988,8 +1010,10 @@ function warmWater(S, view, sr) {
   const jobs = [];
   for (const p of S.patches || []) if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') jobs.push(() => T.prep.ice(u, p, dpr));
   for (const p of S.patches || []) if (p.kind === 'moguls' && T.TERRAIN.moguls === 'paint' && MOGULS.layout === 'field') jobs.push(() => T.prep.moguls(u, p, dpr, MOGULS, WIDE_));
+  for (const p of S.patches || []) if (p.kind === 'camber' && T.TERRAIN.camber === 'paint') jobs.push(() => T.prep.camber(u, p, dpr));
   for (const p of S.patches || []) if (p.kind === 'deep' && T.TERRAIN.deep === 'paint') jobs.push(() => T.prep.deep(u, p, dpr));
   if (T.TERRAIN.ridge === 'paint') for (const r of S.ridges || []) jobs.push(() => T.prep.ridge(u, r, w, dpr));
+  if (T.TERRAIN.cornice === 'paint') for (const c of S.cornices || []) jobs.push(() => T.prep.cornice(u, c, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr));
   if (T.TERRAIN.slush === 'paint') for (const r of sr) jobs.push(() => T.prep.slush(u, w, (r.y1 - r.y0) * u, r, dpr));
   if (T.TERRAIN.creek === 'paint') for (const c of S.creeks || []) jobs.push(() => T.prep.creek(u, c, w, x => creekY(c, x), dpr));
   if (T.TERRAIN.pond === 'paint' && POND.look !== 'plain') for (const q of S.ponds || []) jobs.push(() => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
@@ -1021,6 +1045,7 @@ export function drawScene(g, view, S, o) {
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
     if (p.kind === 'moguls' && T.TERRAIN.moguls === 'paint' && MOGULS.layout === 'field') { T.drawMoguls(g, u, p, sx, sy, dpr, MOGULS, WIDE_); g.restore(); continue; }
+    if (p.kind === 'camber' && T.TERRAIN.camber === 'paint') { T.drawCamber(g, u, p, sx, sy, dpr); g.restore(); continue; }
     if (p.kind === 'deep' && T.TERRAIN.deep === 'paint') { T.drawDeep(g, u, p, sx, sy, dpr); g.restore(); continue; }
     g.translate(sx(p.x), sy(p.y));
     if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') { g.restore(); T.drawIce(g, u, p, sx, sy, S.time || 0, dpr); continue; }
@@ -1160,7 +1185,8 @@ export function drawScene(g, view, S, o) {
   // off one is drawn over it (Jack, 2026-12-11: the skier went under the cliff)
   for (const c of S.cornices || []) {
     if (c.y < top - 4 || c.y > bottom + 6) continue;
-    E.cornice(g, u, c, sx, sy, w, 'ground');
+    if (T.TERRAIN.cornice === 'paint') { T.drawCornice(g, u, c, sx, sy, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr); E.cornice(g, u, c, sx, sy, w, 'rollin'); }
+    else E.cornice(g, u, c, sx, sy, w, 'ground');
   }
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 24) C.ground(g, u, c, sx, sy, w);
 

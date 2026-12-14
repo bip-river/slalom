@@ -162,6 +162,7 @@ export function ridgePoles(g, u, r, sx, sy) {
 export function cornice(g, u, c, sx, sy, w, part = null) {
   const y = sy(c.y), n = c.y, nt = c.notch;
   const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;
+  if (part === 'rollin') { if (nt) rollIn(); return; }   // (the painted cornice draws the rest)
   if (part !== 'poles') {
     if (nt) {
       // the drop everywhere but the roll-in
