@@ -13,7 +13,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, SKIER_V1, setSkier, FALLEN, FALLEN_V1, setFallen } from './slalomskier.js';
 import { SKIER, FALLEN } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, HINT, MISS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
 export { MOGULS, MOGULS_V1, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, CREST_V1, setCrest } from './slalomcrest.js';
@@ -1270,6 +1270,16 @@ export function drawScene(g, view, S, o) {
           g.setLineDash([]);
         }
       }
+      if (missed && MISS.line && q.at != null && S.time - q.at < 1.2) {
+        // the line you should have crossed, in red, fading (MISS.line)
+        const a = S.time - q.at, k = Math.min(1, a / 1.2), al = (a < 0.15 ? 1 : 1 - k) * 0.95;
+        g.save(); g.strokeStyle = `rgba(200,50,42,${al})`; g.lineCap = 'round'; g.lineWidth = (0.7 + 0.5 * (1 - k)) * u;
+        g.beginPath();
+        if (q.kind === 'closed') { g.moveTo(sx(q.x), sy(q.y - q.h / 2) + 0.6 * u); g.lineTo(sx(q.x), sy(q.y + q.h / 2) - 0.6 * u); }
+        else if (q.kind === 'single') { g.moveTo(sx(q.pole + q.pass * 0.8), y); g.lineTo(sx(q.pole + q.pass * 6), y); }
+        else for (const o of [q, q.alt, q.alt2].filter(Boolean)) { g.moveTo(sx(o.x - o.w / 2 + 0.6), y); g.lineTo(sx(o.x + o.w / 2 - 0.6), y); }
+        g.stroke(); g.restore();
+      }
       if (q.state === 1 && q.at != null && G.made !== 'fade') {
         const a = S.time - q.at, cx = sx(q.kind === 'single' ? q.pole + q.pass * 3 : q.x), half = q.kind === 'single' ? 3 : q.kind === 'closed' ? 4 : q.w / 2;
         if (G.made === 'ring' && a < 0.7) {
@@ -1430,6 +1440,26 @@ export function drawScene(g, view, S, o) {
     g.beginPath(); g.roundRect(x - tw / 2 - ph / 2, cy - ph / 2, tw + ph, ph, ph / 2); g.fill();
     g.fillStyle = l.how === 'in' ? '#ffffff' : RED;
     g.fillText(text, x, cy + 0.5);
+    g.restore();
+  }
+  // a gate missed (MISS.chip): a red "Missed +3 s" pill pops up just above the skier (behind them, clear of what comes next) and rises away
+  if (MISS.chip) for (const q of S.gates) {
+    if (q.state !== 2 || q.at == null) continue;
+    const a = S.time - q.at;
+    if (a < 0 || a > MISS_FOR) continue;
+    const text = timed(S) ? `Missed +${PENALTY} s` : 'Missed';
+    g.save();
+    g.globalAlpha = Math.min(1, (MISS_FOR - a) / 0.35);
+    g.font = `700 ${Math.max(14, 3.6 * u)}px "Libre Caslon Text", Georgia, serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tw = g.measureText(text).width, ph = Math.max(24, 6.4 * u), pop = a < 0.18 ? 1 + 0.25 * (1 - a / 0.18) : 1;
+    const half = (tw + ph) / 2, x = Math.max(half + 6, Math.min(w - half - 6, sx(q.kind === 'single' ? q.pole : q.x))), cy = sy(S.y) - (9 + a * 4) * u;
+    g.translate(x, cy); g.scale(pop, pop);
+    g.shadowColor = 'rgba(22,38,58,.35)'; g.shadowBlur = 6; g.shadowOffsetY = 2;
+    g.fillStyle = '#c8322a';
+    g.beginPath(); g.roundRect(-half, -ph / 2, tw + ph, ph, ph / 2); g.fill();
+    g.shadowColor = 'transparent';
+    g.fillStyle = '#ffffff'; g.fillText(text, 0, 0.5);
     g.restore();
   }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was

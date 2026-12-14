@@ -542,8 +542,9 @@ function setStatus(items) {
   if (statusEl.children.length !== items.length) {
     statusEl.replaceChildren(...items.map(() => el('span', {}, document.createTextNode(''), el('b'))));
   }
-  items.forEach(([k, v], i) => {
+  items.forEach(([k, v, cls], i) => {
     const span = statusEl.children[i], text = String(v);
+    if (span.className !== (cls || '')) span.className = cls || '';   // a game can mark an item (Slalom's red "+3 s")
     if (span.firstChild.nodeValue !== k) span.firstChild.nodeValue = k;
     if (span.lastChild.textContent !== text) span.lastChild.textContent = text;
   });

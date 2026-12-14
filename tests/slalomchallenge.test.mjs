@@ -82,3 +82,16 @@ test('challenge: Spring’s last course is the end of the line (the finish card 
   assert.ok(M.lastOfLine(sp[sp.length - 1]));
   assert.ok(!M.lastOfLine(bc[bc.length - 1]) && !M.lastOfLine(24) && !M.lastOfLine(sp[0]));
 });
+
+test('challenge: a missed gate shows plainly (chip, red line, red +3 s)', () => {
+  assert.deepEqual(M.MISS, { chip: true, line: true, bar: true });
+  assert.deepEqual(M.MISS_V1, { chip: false, line: false, bar: false });
+  const S = M.newRun('course', 3);
+  S.time = 5; S.missed = 1;
+  const on = M.topItems(S, {}, 4.5);
+  assert.equal(on[1][1], `+${M.PENALTY} s`);
+  assert.equal(on[1][2], 'sl-miss');
+  assert.equal(M.topItems(S, {}, 3)[1][2], undefined, 'only while the +3 s shows');
+  M.setMiss({ bar: false });
+  try { assert.equal(M.topItems(S, {}, 4.5)[1][2], undefined); } finally { M.setMiss({ bar: true }); }
+});
