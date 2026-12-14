@@ -1,0 +1,12 @@
+Copyright (c) 2026 bip-river. All rights reserved.
+
+This repository is published so its code can be read. No licence is granted
+to copy, modify, distribute, sublicense or sell any part of it, in whole or
+in part, without written permission from the copyright holder.
+
+Exceptions: material by others keeps its own licence.
+- The typeface Libre Caslon Text (assets/fonts/) is under the SIL Open Font
+  License 1.1; see assets/fonts/OFL.txt.
+- The instrument recordings (audio/) come from Versilian Studios' VSCO 2
+  Community Edition and VCSL, released under Creative Commons 0 (public
+  domain); see audio/README.md.

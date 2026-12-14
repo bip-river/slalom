@@ -1,0 +1,94 @@
+// Slalom's later courses in the browser at phone size: each new thing is on the slope and
+// named before the run, a course run along the hint line earns a medal and leaves a ghost
+// that skis the next run, and the course of the day is offered first.
+import { launch, phone, BASE, SHOTS } from './lib.mjs';
+const browser = await launch();
+const { page, errors } = await phone(browser);
+const fail = [];
+const ok = (cond, what) => { if (!cond) fail.push(what); };
+const G = fn => page.evaluate(fn);
+await page.goto(BASE + '#/slalom');
+await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
+await G(async () => {
+  const m = await import('./js/games/slalom.js');
+  window.__auto = setInterval(() => { const g = window.arcade.game; if (g && g.S && !g.S.ended && !g.loop.held) m.steer(g.S, m.follow(g.S)); }, 8);
+});
+// courses 7 to 12: the banner names the new thing; a picture a few gates in
+for (let n = 7; n <= 12; n++) {
+  await page.evaluate(n => window.arcade.game.setRun('course', n), n);
+  await page.waitForTimeout(250);
+  const banner = await G(() => document.querySelector('.rt-banner').textContent);
+  console.log(`course ${n}:`, banner);
+  ok(n === 12 ? /everything/.test(banner) : /New: /.test(banner), `course ${n} says what is new`);
+  if (n === 7) await page.screenshot({ path: `${SHOTS}/slalom-c7-start.png` });
+  await page.locator('.rt-banner').click();
+  // wait for the new thing to be in view
+  await page.waitForFunction(() => {
+    const S = window.arcade.game.S, near = o => o.y > S.y + 15 && o.y < S.y + 70;
+    return S.ended || (S.patches.some(near) || S.ramps.some(near) || S.gates.some(g => (g.kind || g.w < 14) && near(g))) && S.y > 150;
+  }, null, { timeout: 60000 });
+  await page.screenshot({ path: `${SHOTS}/slalom-c${n}.png` });
+  if (n === 11) { await page.waitForFunction(() => window.arcade.game.S.air > 0.25 || window.arcade.game.S.ended, null, { timeout: 60000 }); await page.screenshot({ path: `${SHOTS}/slalom-air.png` }); }
+}
+// run course 7 to the end: a medal, and a ghost for next time
+await G(() => window.arcade.game.setRun('course', 7));
+await page.locator('.rt-banner').click();
+await page.waitForFunction(() => window.arcade.game.S.ended, null, { timeout: 60000 });
+await page.waitForSelector('.dialog', { timeout: 5000 });
+await page.waitForTimeout(300);
+const end = await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog p')?.textContent + ' | ' + document.querySelector('.dialog dl').textContent);
+console.log('course 7 along the line:', end);
+ok(/Gold medal!/.test(end), 'the line earns gold');
+await page.screenshot({ path: `${SHOTS}/slalom-medal.png` });
+await page.click('.btn >> text=Again');
+await page.waitForTimeout(300);
+ok(await G(() => !!window.arcade.game.ghost && window.arcade.game.ghost.x.length > 100), 'the run was kept as a ghost');
+console.log('second time:', await G(() => document.querySelector('.rt-banner').textContent));
+// let go of the steering, so the ghost and the skier part and both are seen
+await G(() => clearInterval(window.__auto));
+await page.locator('.rt-banner').click();
+await page.waitForTimeout(3500);
+const gh = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return p ? { ahead: p.y - g.S.y } : null; });
+ok(gh && Math.abs(gh.ahead) < 40, 'the ghost is skiing alongside: ' + JSON.stringify(gh));
+// it is a light, not a skier, shown only when near, and each gate says how far behind or ahead of it you are
+const near = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length, gap: g.gap }; });
+ok(near.tail > 5 && near.show >= 0 && near.show <= 1, 'the ghost has a tail and a strength: ' + JSON.stringify(near));
+ok(near.gap && typeof near.gap.v === 'number', 'a gate showed the gap to the ghost');
+await page.screenshot({ path: `${SHOTS}/slalom-ghost.png` });
+// the trail map, the same courses as a list, and the course of the day
+await page.click('.tool >> text=Courses');
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${SHOTS}/slalom-map.png` });
+const signs = await G(() => [...document.querySelectorAll('.sm-sign')].map(b => b.textContent));
+ok(signs.some(t => /^Today/.test(t)) && signs.some(t => /^Open hill/.test(t)) && signs.some(t => /^Pennant Run/.test(t)), 'the map has the day, the courses and the open hill: ' + signs.length + ' signs');
+await page.click('.sm-seg >> text=List');
+await page.waitForTimeout(300);
+const blue = await G(() => [...document.querySelectorAll('.sm-sheet')].map(s => s.textContent).find(t => /Blue run/.test(t)) || '');
+ok(/Pennant Run/.test(blue) && /Gold|of 4 goals|of 3 goals/.test(blue), 'the list shows the Blue run in the map\'s look: ' + blue.slice(0, 120));
+await page.screenshot({ path: `${SHOTS}/slalom-list.png` });
+await page.click('.sm-row >> text=Pennant Run');
+await page.waitForTimeout(400);
+await page.click('.btn >> text=Go');
+await page.waitForTimeout(300);
+ok(await G(() => window.arcade.game.S.mode === 'course' && !window.arcade.game.loop.held), 'Go from the card starts the course');
+await page.click('.tool >> text=Courses');
+await page.waitForTimeout(300);
+ok(await G(() => !!document.querySelector('.sm-list')), 'Courses opens the list it was left on');
+await page.click('.sm-row >> text=Today');
+await page.waitForTimeout(400);
+await page.click('.btn >> text=Close');
+await page.waitForTimeout(200);
+await page.click('.sm-close');
+await page.waitForTimeout(200);
+await page.click('.tool >> text=Courses');
+await page.waitForTimeout(300);
+await page.click('.sm-row >> text=Today');
+await page.waitForTimeout(400);
+await page.click('.btn >> text=Go');
+await page.waitForTimeout(300);
+ok(await G(() => window.arcade.game.S.mode === 'daily' && window.arcade.game.S.feat.length >= 2), 'today’s course is set');
+await page.screenshot({ path: `${SHOTS}/slalom-today.png` });
+console.log(errors.length ? errors.join('\n') : 'no console errors');
+console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');
+await browser.close();
+process.exit(fail.length || errors.length ? 1 : 0);
