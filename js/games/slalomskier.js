@@ -20,6 +20,13 @@ export const SKIER_V1 = { style: 'today', jacket: '#a52a21', helmet: '#c9a55b', 
 export const SKIER_PICK = { style: 'auto', jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, plant: true, lean: 0.35 };
 export const SKIER = { ...SKIER_PICK };
 export const setSkier = o => Object.assign(SKIER, o);
+// How the skier is painted (2026-12-14, the last of the things on the snow, Jack: "redo all"):
+// 'paint' gives the skis a top sheet, lit edge and turned-up tips, the poles grips and baskets,
+// the jacket and helmet light from the upper left, dark gloves, a stripe across the back and
+// goggles; 'today' is the flat cut-paper skier of 0.4.0.
+export const DRESS_V1 = { look: 'today' };
+export const DRESS = { look: 'paint' };
+export const setDress = o => Object.assign(DRESS, o);
 // A fallen skier. look: 'today' (skis crossed, poles flung, as through 0.50.0), 'sit' (sat
 // back in the snow, skis across the hill), 'yard' (face down, skis and poles strewn back up
 // the slide, gathered up again while getting up), 'speed' (yard when the fall was fast, else
@@ -168,11 +175,73 @@ export function drawSkier(g, u, info) {
   }
   if (lift) { g.translate(0, -lift * 1.6 * rise * u); g.scale(1 + lift * 0.28 * Math.sqrt(rise), 1 + lift * 0.28 * Math.sqrt(rise)); }
   g.save();
-  const strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
+  let strip = (x0, y0, x1, y1, w, color) => P.layer(g, u, () => {
     const a = Math.atan2(y1 - y0, x1 - x0), dx = Math.sin(a) * w / 2, dy = -Math.cos(a) * w / 2;
     g.moveTo((x0 + dx) * u, (y0 + dy) * u); g.lineTo((x1 + dx) * u, (y1 + dy) * u); g.lineTo((x1 - dx) * u, (y1 - dy) * u); g.lineTo((x0 - dx) * u, (y0 - dy) * u); g.closePath();
   }, 'base', color, 0.5);
-  const blob = (x, y, rx, ry, color, kind = 'accent', lf = 0.3) => P.layer(g, u, () => g.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, 7), kind, color, lf);
+  let blob = (x, y, rx, ry, color, kind = 'accent', lf = 0.3) => P.layer(g, u, () => g.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, 7), kind, color, lf);
+  const painted = DRESS.look === 'paint' && k.style !== 'today';
+  if (painted) {
+    // painted: every piece lit from the upper left; skis, poles and gloves as the real things
+    const flat = blob, flatStrip = strip;
+    blob = (x, y, rx, ry, color, kind = 'accent', lf = 0.3) => {
+      if (color === INK) {
+        // a ski's turned-up tip: a little lighter where it curls up into the light
+        flat(x, y, rx, ry, '#2a2c33', kind, lf);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse((x - rx * 0.25) * u, (y - ry * 0.1) * u, rx * 0.45 * u, ry * 0.55 * u, 0, 0, 7); g.fill();
+        return;
+      }
+      if (color === '#ffffff' || color === POLE) return flat(x, y, rx, ry, color, kind, lf);
+      const r = Math.max(rx, ry) * u, gr = g.createRadialGradient((x - rx * 0.4) * u, (y - ry * 0.45) * u, 0, x * u, y * u, r * 1.15);
+      if (!gr) return flat(x, y, rx, ry, color, kind, lf);   // (a context that makes no gradients)
+      gr.addColorStop(0, shade(color, 1.45)); gr.addColorStop(0.5, color); gr.addColorStop(1, shade(color, 0.7));
+      flat(x, y, rx, ry, gr, kind, lf);
+    };
+    strip = (x0, y0, x1, y1, w, color) => {
+      const a = Math.atan2(y1 - y0, x1 - x0), nx = Math.sin(a), ny = -Math.cos(a);
+      if (color === INK && w >= 0.6) {
+        // a ski: dark top sheet, a stripe down it, its left edge catching the light
+        flatStrip(x0, y0, x1, y1, w, '#2a2c33');
+        g.lineCap = 'butt';
+        g.strokeStyle = shade(k.helmet, 0.95); g.lineWidth = 0.14 * u;
+        g.beginPath(); g.moveTo((x0 + (x1 - x0) * 0.08) * u, (y0 + (y1 - y0) * 0.08) * u); g.lineTo((x0 + (x1 - x0) * 0.92) * u, (y0 + (y1 - y0) * 0.92) * u); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 0.09 * u;
+        const e = Math.sign(nx || 1) * w * 0.38, ex = nx * e, ey = ny * e;
+        g.beginPath(); g.moveTo((x0 + ex) * u, (y0 + ey) * u); g.lineTo((x1 + ex) * u, (y1 + ey) * u); g.stroke();
+        return;
+      }
+      if (color === POLE) {
+        // a pole: thin bright alloy, a black grip at the hand, a basket near the tip
+        g.lineCap = 'round';
+        g.strokeStyle = 'rgba(30,50,80,.22)'; g.lineWidth = 0.22 * u; g.beginPath(); g.moveTo((x0 + 0.25) * u, (y0 + 0.3) * u); g.lineTo((x1 + 0.25) * u, (y1 + 0.3) * u); g.stroke();
+        g.strokeStyle = '#8f969f'; g.lineWidth = 0.2 * u; g.beginPath(); g.moveTo(x0 * u, y0 * u); g.lineTo(x1 * u, y1 * u); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 0.07 * u; g.beginPath(); g.moveTo((x0 - 0.05) * u, y0 * u); g.lineTo((x1 - 0.05) * u, y1 * u); g.stroke();
+        g.strokeStyle = '#1f2125'; g.lineWidth = 0.34 * u; g.beginPath(); g.moveTo(x0 * u, y0 * u); g.lineTo((x0 + (x1 - x0) * 0.16) * u, (y0 + (y1 - y0) * 0.16) * u); g.stroke();
+        const bx = x0 + (x1 - x0) * 0.9, by = y0 + (y1 - y0) * 0.9;
+        g.strokeStyle = 'rgba(31,33,37,.8)'; g.lineWidth = 0.09 * u; g.beginPath(); g.arc(bx * u, by * u, 0.26 * u, 0, 7); g.stroke();
+        return;
+      }
+      flatStrip(x0, y0, x1, y1, w, color);
+    };
+  }
+  // the helmet's top: a shine, two vents, and the goggles across its front (painted)
+  const helmetTop = (hy, color) => {
+    if (!painted) return false;
+    blob(0, hy, 0.95, 0.95, color, 'accent', 0.4);
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(-0.35 * u, (hy - 0.35) * u, 0.22 * u, 0.14 * u, -0.6, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 0.08 * u; g.lineCap = 'round';
+    g.beginPath(); for (const x of [-0.28, 0.28]) { g.moveTo(x * u, (hy - 0.55) * u); g.lineTo(x * u, (hy + 0.05) * u); } g.stroke();
+    // the goggles: a dark frame round the front of the helmet, a mirror lens (orange into violet)
+    g.strokeStyle = NAVY; g.lineWidth = 0.22 * u; g.beginPath(); g.ellipse(0, hy * u, 0.92 * u, 0.92 * u, 0, 0.15, Math.PI - 0.15); g.stroke();
+    const lg = g.createLinearGradient(-0.7 * u, 0, 0.7 * u, 0);
+    if (!lg) return true;
+    lg.addColorStop(0, '#f2a33a'); lg.addColorStop(0.55, '#c8504a'); lg.addColorStop(1, '#5b3a8a');
+    g.fillStyle = lg; g.beginPath(); g.ellipse(0, (hy + 0.72) * u, 0.72 * u, 0.26 * u, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(-0.3 * u, (hy + 0.66) * u, 0.18 * u, 0.06 * u, 0, 0, 7); g.fill();
+    return true;
+  };
+  // gloves on the poles (painted): dark, with a cuff in the jacket's colour
+  const glove = (x, y, color) => { blob(x, y, 0.45, 0.45, shade(color, 0.6)); if (painted) blob(x, y + 0.08, 0.34, 0.34, '#2b2d33', 'accent', 0.1); };
   const f = info.fall, look = !f ? 'today' : FALLEN.look === 'speed' ? (f.hard ? 'yard' : 'sit') : FALLEN.look;
   const standing = info.down && look !== 'today' && info.getup === 'steps' && info.p > 0.55;
   const s = info.st || mine;
@@ -371,10 +440,19 @@ export function drawSkier(g, u, info) {
     blob(0, lerp(-0.2, 0.1), lerp(1.4, 1.5), lerp(1.1, 2.1), shade(k.jacket, lerp(0.7, 1)), 'base', 0.4);   // hips (into the tucked back)
     blob(0, lerp(0.4, 0.1) + fwd * 0.5, lerp(2.15, 1.5), lerp(1.25, 2.1), k.jacket, 'base', 0.6);            // shoulders
     if (m > 0.02) { g.save(); g.globalAlpha *= m; for (const x of [-0.75, 0.55]) P.layer(g, u, () => g.rect(x * u, -1.5 * u, 0.2 * u, 2.9 * u), 'accent', '#f3f1ea', 0.1); g.restore(); }
-    for (const sd of [-1, 1]) blob(sd * lerp(1.9, 1.0), lerp(1.3, 2.0) + fwd * 0.6, lerp(0.45, 0.42), lerp(0.45, 0.42), shade(k.jacket, lerp(0.55, 0.6)));
+    if (painted && m < 0.98) {
+      // a light stripe across the back of the shoulders, as on a race jacket
+      g.save(); g.globalAlpha *= 1 - m; g.strokeStyle = 'rgba(243,241,234,.85)'; g.lineWidth = 0.24 * u; g.lineCap = 'round';
+      g.beginPath(); g.ellipse(0, (0.4 + fwd * 0.5) * u, 1.75 * u, 0.95 * u, 0, Math.PI + 0.45, 2 * Math.PI - 0.45); g.stroke(); g.restore();
+    }
+    for (const sd of [-1, 1]) {
+      if (painted) glove(sd * lerp(1.9, 1.0), lerp(1.3, 2.0) + fwd * 0.6, k.jacket);
+      else blob(sd * lerp(1.9, 1.0), lerp(1.3, 2.0) + fwd * 0.6, lerp(0.45, 0.42), lerp(0.45, 0.42), shade(k.jacket, lerp(0.55, 0.6)));
+    }
     const hy = lerp(0.7, 2.2) + fwd;
     // what flows goes under the helmet: it starts at the back of the neck
     if (frame && !flowed) { g.save(); g.setTransform(frame); flow(); g.restore(); flowed = true; }
+    if (GRACE.flow !== 'tassel' && helmetTop(hy, k.helmet)) { g.restore(); return; }
     blob(0, hy, 0.95, 0.95, GRACE.flow === 'tassel' ? GRACE.color : k.helmet, 'accent', 0.4);
     if (GRACE.flow === 'tassel') for (let i = -2; i <= 2; i++) P.layer(g, u, () => g.rect((i * 0.36 - 0.06) * u, (hy - 0.75) * u, 0.12 * u, 1.5 * u), 'accent', shade(GRACE.color, 0.82), 0);
     P.layer(g, u, () => g.rect(-0.95 * u, (hy + 0.3) * u, 1.9 * u, 0.3 * u), 'accent', NAVY, 0.12);

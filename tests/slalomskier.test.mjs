@@ -73,7 +73,7 @@ test('every way of drawing the skier draws without error', () => {
 test('gates and flags are as Jack picked', async () => {
   const { GATES, GATES_V1, FLAG, FLAG_V1 } = await import('../js/games/slalomart.js');
   assert.deepEqual(GATES, { ...GATES_V1, next: 'bold', made: 'ring', missed: 'limp' });
-  assert.deepEqual(FLAG, FLAG_V1);
+  assert.deepEqual(FLAG, { ...FLAG_V1, look: 'paint' });   // painted, 2026-12-14
 });
 
 test('the woods are as Jack picked, and every course is still clean on the hint line', async () => {

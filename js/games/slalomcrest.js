@@ -19,6 +19,7 @@
 //   label   true: "Blind crest" beside the first crest of a run (Jack: once)
 //   reveal  how far before the top the far side starts to show, in hill units (6 to 20)
 import { layer } from './slalompaper.js';
+import { KIT, drawCrestSign } from './slalomkit.js';
 
 // Jack's picks (2026-12-11): fade, rise, round, sign, tracks, float on, far side shows from
 // 15 (was 10), and no label: How to play says what a crest is instead.
@@ -152,6 +153,8 @@ export function veil(g, u, c, sx, sy, w, hide) {
 }
 
 // Stands on the top: what tells the skier a crest is here and which way the next gate is.
+// The canvas's pixels to a css px (for sprites, which are painted at the screen's own sharpness).
+const dprOf = g => { const m = g.getTransform ? g.getTransform() : null; return m ? Math.max(1, Math.round(Math.hypot(m.a, m.b) * 4) / 4) : 1; };
 export function post(g, u, c, sx, sy, first = false) {
   const y = sy(c.y), d = c.side;
   g.save(); g.translate(sx(c.x), y);
@@ -164,7 +167,8 @@ export function post(g, u, c, sx, sy, first = false) {
     g.fillStyle = INK; g.fillText(t, px + 0.8 * u, -10.8 * u);
     g.restore();
   }
-  if (CREST.post === 'sign') {
+  if (CREST.post === 'sign' && KIT.crests === 'paint') drawCrestSign(g, u * 1.3, d, dprOf(g));
+  else if (CREST.post === 'sign') {
     g.scale(1.3, 1.3);
     // a yellow warning diamond with a black arrow, on a dark post
     layer(g, u, () => g.rect(-0.3 * u, -6.6 * u, 0.6 * u, 6.8 * u), 'base', '#3d3a36', 0.6);

@@ -6,6 +6,9 @@ import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
 import * as N from './slalomsnow.js';
 import * as T from './slalomterrain.js';
+import * as TR from './slalomtrees.js';
+import * as TH from './slalomthings.js';
+import * as K from './slalomkit.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -743,6 +746,8 @@ function forkSigns(q) {
   return out;
 }
 const SIGN_COLOR = { narrow: INK, mid: '#2b5ea8', wide: '#2f7d4a' };
+// A lift tower's number on its line, counted from the bottom of the course up (as a lift's are).
+function towerNo(S, t) { let n = 1; for (const o of S.obs) if (o.kind === 'tower' && o.y > t.y) n++; return n; }
 function trailSign(g, u, sg) {
   g.fillStyle = 'rgba(126,150,172,.42)'; g.beginPath(); g.ellipse(0.9 * u, 0.5 * u, 3.6 * u, 0.9 * u, 0, 0, 7); g.fill();
   P.layer(g, u, () => g.rect(-0.25 * u, -4.4 * u, 0.5 * u, 4.6 * u), 'base', '#675d4f', 0.5);
@@ -920,6 +925,7 @@ function kicker(g, u, r) {
   g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 0.2 * u;
   g.beginPath(); g.moveTo(-w * 0.9, -0.75 * u); g.quadraticCurveTo(0, 0.05 * u, w * 0.9, -0.75 * u); g.stroke();
   const n = r.x * 3.3 + r.y;
+  if (K.KIT.kickers === 'paint') K.kickerKit(g, u, w, L, n);
   for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
     const f = 0.35 + 0.65 * hash(n + i * 1.7 + side), x = side * (w * (0.78 + 0.22 * f) + (0.8 + 2 * hash(n + i * 2.9 + side)) * u), y = -L + L * f + (hash(n + i * 4.1) - 0.5) * u, rr = (0.25 + 0.3 * hash(n + i + side * 3)) * u;
     g.fillStyle = 'rgba(100,128,162,.3)'; g.beginPath(); g.ellipse(x + rr * 0.4, y + rr * 0.5, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
@@ -1056,6 +1062,14 @@ export function drawScene(g, view, S, o) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   P.setDpr(dpr);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
+  // a gust shakes snow off the trees it crosses (TREES.look 'paint': a little motion, Jack's pick)
+  if (TR.TREES.look === 'paint' && S.gusts && S.gusts.length && !S.ended && P.LIFE.shake) {
+    for (const t of S.obs) {
+      if (t.kind !== 'tree' || t.y < top - 4 || t.y > bottom) continue;
+      const gu = gustAt(S, t.y) / (GUST.push || 1);
+      if (Math.abs(gu) > 0.35 && Math.random() < 0.025 * Math.abs(gu)) P.shed(S, t.x, t.y - 6, Math.sign(gu), 2 + Math.floor(Math.random() * 3));
+    }
+  }
 
   // the snow itself: its surface, the light on it, and the marks on it
   // by dusk and night, glints show only where the lamp or a lantern lights the snow
@@ -1128,7 +1142,14 @@ export function drawScene(g, view, S, o) {
     if (t.kind === 'log' || (t.kind === 'tower' && !P.LIFT.foot) || t.y < top - 6 || t.y > bottom + 12) continue;
     g.save(); g.translate(sx(t.x), sy(t.y));
     const n = t.x * 3 + t.y, tall = t.kind === 'tower' ? 11 : t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
-    P.foot(g, u, hitRadius(t), tall, shadowsAt(S, o, t.x, t.y));
+    if (TR.TREES.look === 'paint' && (t.kind === 'tree' || t.kind === 'birch')) {
+      // painted trees (slalomtrees.js): the tree's own silhouette laid on the snow, then its hollow
+      if (P.WOODS.shadow) TR.drawShadow(g, u, S, t, t.big ? 1.75 : 1.3, shadowsAt(S, o, t.x, t.y), dpr);
+      P.foot(g, u, hitRadius(t), tall, []);
+    } else if (TH.THINGS.rocks === 'paint' && t.kind === 'rock') {
+      if (P.WOODS.shadow) TH.drawRockShadow(g, u, S, t, 1.25 * P.drawnSize('rock', n) / 1.075, shadowsAt(S, o, t.x, t.y), dpr);
+      P.foot(g, u, hitRadius(t), tall, []);
+    } else P.foot(g, u, hitRadius(t), tall, shadowsAt(S, o, t.x, t.y));
     g.restore();
   }
 
@@ -1197,6 +1218,8 @@ export function drawScene(g, view, S, o) {
   // the finish
   if (S.finish != null && S.finish < bottom + 10) {
     const y = sy(S.finish);
+    if (K.KIT.finish === 'paint') K.drawFinish(g, u, sx, y, S.time, `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
+    else {
     // a red paper banner with a scalloped edge between two posts, and a line across the snow
     g.fillStyle = 'rgba(126,150,172,.42)'; g.fillRect(sx(8), y + 0.3 * u, sx(84), 1.1 * u);
     for (const x of [8, 92]) P.layer(g, u, () => g.rect(sx(x) - 0.4 * u, y - 6.6 * u, 0.8 * u, 6.8 * u), 'base', INK, 0.7);
@@ -1208,6 +1231,7 @@ export function drawScene(g, view, S, o) {
     P.layer(g, u, () => g.rect(sx(8), y - 5.6 * u, sx(84), 0.5 * u), 'accent', BRASS, 0.2);
     g.fillStyle = '#f8f3e4'; g.font = `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('FINISH', sx(50), y - 3.4 * u);
+    }
   }
 
   // cornices are ground: drawn under everything standing on the snow, so a skier flying
@@ -1236,8 +1260,20 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(it.t.x), sy(it.t.y));
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
-      if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); P.log(g, u, it.t.half, n); } else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
-      else if (k === 'tower') P.tower(g, u * 1.3, S.time, hitRadius(it.t) / 1.3);
+      const shake = it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0;
+      if ((k === 'tree' || k === 'birch') && TR.TREES.look === 'paint') {
+        // in a gust the trees lean with it and sway (a little motion, Jack's pick)
+        const gu = S.gusts && S.gusts.length ? gustAt(S, it.t.y) / (GUST.push || 1) : 0;
+        const sway = gu ? gu * 0.035 + Math.sin(S.time * 3.1 + n) * 0.025 * Math.abs(gu) : 0;
+        TR.drawTree(g, u, S, it.t, it.t.big ? 1.75 : 1.3, shake, dpr, sway);
+      }
+      else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); if (TH.THINGS.logs === 'paint') TH.drawLog(g, u, S, it.t, dpr); else P.log(g, u, it.t.half, n); }
+      else if (k === 'rock') { if (TH.THINGS.rocks === 'paint') TH.drawRock(g, u, S, it.t, 1.25 * P.drawnSize('rock', n) / 1.075, dpr); else P.rock(g, u * 1.25, n); }
+      else if (k === 'birch') P.birch(g, u * 1.3, n);
+      else if (k === 'tower') {
+        if (K.KIT.towers === 'paint') K.drawTower(g, u * 1.3, P.LIFT.scale, hitRadius(it.t) / 1.3, P.LIFT.pad, towerNo(S, it.t), dpr);
+        else P.tower(g, u * 1.3, S.time, hitRadius(it.t) / 1.3);
+      }
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), G = GATES, missed = q.state === 2, limp = missed && G.missed !== 'x' ? Math.min(1, (S.time - (q.at || 0)) / 0.5) : 0;
@@ -1371,7 +1407,7 @@ export function drawScene(g, view, S, o) {
       }
     } else if (it.sign) {
       g.translate(sx(it.sign.x), sy(it.sign.y));
-      trailSign(g, u, it.sign);
+      if (K.KIT.signs === 'paint') K.drawSign(g, u, it.sign, dpr); else trailSign(g, u, it.sign);
     } else if (it.post) {
       if (S.firstCrest == null) S.firstCrest = it.post.y;
       C.post(g, u, it.post, sx, sy, it.post.y === S.firstCrest);
