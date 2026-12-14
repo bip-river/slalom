@@ -5,9 +5,9 @@ with its own Score (Crisp), medals up to Diamond, a trail map and a ghost of you
 An installable web app for iPhone (Share, then Add to Home Screen), plain JavaScript with no
 build step. Works offline once loaded.
 
-Slalom began as one of the games in the Arcade app (`bip-river/arcade`) and is still made
-there. This repo is Slalom on its own: the game, the services it uses (sound and its Scores,
-saves, vibration, settings, backup) and a small shell that opens straight into the game.
+Slalom began as one of the games in the Arcade app (`bip-river/arcade`) and is made here now.
+It shares its services (sound and the Scores' engine, saves, vibration, settings, backup) with
+the arcade's games, and copies them over from the arcade.
 [SYNC.md](SYNC.md) says which files are this app's own and how the rest are brought over.
 
 ## Run it

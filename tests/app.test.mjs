@@ -62,3 +62,15 @@ test('the files from the arcade are listed with the commit they came from', () =
   assert.match(src.arcade, /^[0-9a-f]{40}$/);
   for (const f of src.files) assert.ok(fs.existsSync(path.join(root, f)), 'source.json lists a missing file: ' + f);
 });
+
+test('the shared services from the arcade still know Slalom', async () => {
+  // Slalom left the arcade, but these arcade files keep its entries for this app. If an
+  // arcade cleanup drops one, this fails at the next sync.
+  const { FEEL } = await import('../js/core/feel.js');
+  for (const k of ['gate', 'skijump', 'spill']) assert.ok(FEEL.slalom && FEEL.slalom[k], 'feel.js has Slalom\'s ' + k);
+  assert.match(read('js/core/sound.js'), /\bslalom: 'fast'/, 'sound.js rests Slalom\'s music as a fast game');
+  const { SUGGESTED } = await import('../js/scores/suggested.js');
+  assert.equal(SUGGESTED.slalom, 'crisp');
+  const { FITS } = await import('../js/scores/fits.js');
+  assert.ok(FITS.slalom.keep.includes('crisp'));
+});

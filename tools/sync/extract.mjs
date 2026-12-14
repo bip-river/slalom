@@ -1,17 +1,20 @@
-// Brings Slalom and the services it needs over from the arcade repo.
+// Brings the shared services Slalom uses over from the arcade repo.
 //
 //   node tools/sync/extract.mjs ../arcade
 //
-// Two kinds of file live in this repo:
-//   the app's own files (OWN below): this app's shell, page, offline list and indexes.
+// Slalom is made here (Jack, 2026-12-14: Slalom is on its own; it leaves the arcade). Two
+// kinds of file live in this repo:
+//   the app's own files (isOwn below): the game itself, its Score (Crisp), its guide, its
+//     styles, tests and checks, and this app's shell, page, offline list and indexes.
 //     The sync never touches them; change them here.
-//   files from the arcade: the game, its sound, saves, vibration and settings code, its
-//     Scores, its guide, its tests. The sync copies them over unchanged (bar the few
-//     PATCHES below) and keeps a list in tools/sync/source.json. Don't edit them here:
-//     change them in the arcade, then run the sync again, or they are overwritten.
+//   shared services from the arcade: sound and the Scores' engine, the other Scores this
+//     app offers, saves, vibration, settings, backup, the real-time loop. The sync copies
+//     them over unchanged (bar the few PATCHES below) and keeps a list in
+//     tools/sync/source.json. Don't edit them here: change them in the arcade, then run the
+//     sync again, or they are overwritten.
 // Which arcade files come over is worked out from the imports, starting at this app's own
-// files, so a new file the game starts to use comes over by itself. A file that is no longer
-// reached is deleted on the next sync.
+// files, so a new service the game starts to use comes over by itself. A file that is no
+// longer reached is deleted on the next sync.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
@@ -27,7 +30,9 @@ const OWN = new Set([
   'js/main.js', 'js/app.js', 'js/scores/index.js', 'js/guides/index.js',
   'tests/app.test.mjs', 'tools/browser/app.mjs',
 ]);
-const isOwn = f => OWN.has(f) || f.startsWith('tools/sync/') || f.startsWith('assets/icons/');
+// The game: made here since it left the arcade.
+const GAME = /^(js\/games\/slalom\w*\.js|js\/guides\/slalom\.js|js\/scores\/crisp\.js|css\/slalom\.css|tests\/(slalom\w*|crisp)\.test\.mjs|tools\/browser\/(slalom[\w-]*|longslide)\.mjs)$/;
+const isOwn = f => OWN.has(f) || GAME.test(f) || f.startsWith('tools/sync/') || f.startsWith('tools/audition/slalom/') || f.startsWith('assets/icons/');
 
 // Arcade files that need a small change to run as their own app. Each must match, or the
 // sync stops: the arcade changed under it and the patch needs a look.
@@ -45,12 +50,12 @@ const PATCHES = {
 
 // Files no import names: styles, fonts, pictures, tests and checks.
 const STATIC = [
-  'css/app.css', 'css/guides.css', 'css/slalom.css',
+  'css/app.css', 'css/guides.css',
   'assets/fonts/', 'assets/img/felt.png', 'assets/sounds/frog.mp3',
   'audio/README.md',
 ];
-const TESTS = f => /^(slalom\w*|crisp|realtime|backup)\.test\.mjs$/.test(f);
-const CHECKS = f => /^(lib|slalom[\w-]*|realtime|longslide)\.mjs$/.test(f);
+const TESTS = f => /^(realtime|backup)\.test\.mjs$/.test(f);
+const CHECKS = f => /^(lib|realtime)\.mjs$/.test(f);
 
 const read = (root, f) => fs.readFileSync(path.join(root, f), 'utf8');
 const copied = new Map();     // path -> 'js' | 'static' | 'audio'
@@ -69,6 +74,7 @@ function patch(f, text) {
   return text;
 }
 function copy(f, kind) {
+  if (isOwn(f)) throw new Error('The sync would overwrite this app\'s own file ' + f);
   const src = path.join(ARCADE, f);
   if (PATCHES[f]) put(f, patch(f, fs.readFileSync(src, 'utf8')));
   else { fs.mkdirSync(path.dirname(path.join(HERE, f)), { recursive: true }); fs.copyFileSync(src, path.join(HERE, f)); }
@@ -78,7 +84,8 @@ function copy(f, kind) {
 // ---- the code: follow imports from the app's own files ----
 const IMPORT = /(?:import|export)\s[^'"]*?from\s*['"](\.{1,2}\/[^'"]+)['"]|import\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)|^import\s*['"](\.{1,2}\/[^'"]+)['"]/gm;
 const seen = new Set();
-const queue = [...OWN].filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(HERE, f)));
+const ownJs = d => (fs.existsSync(path.join(HERE, d)) ? fs.readdirSync(path.join(HERE, d)).map(f => d + '/' + f).filter(f => isOwn(f) && f.endsWith('.js')) : []);
+const queue = [...[...OWN].filter(f => /\.m?js$/.test(f) && fs.existsSync(path.join(HERE, f))), ...ownJs('js/games'), ...ownJs('js/guides'), ...ownJs('js/scores')];
 const missing = [];
 while (queue.length) {
   const f = queue.shift();
@@ -125,7 +132,7 @@ for (const S of Object.values(SCORES)) {
 }
 // a bank named anywhere in the code that came over (endings, sound effects) comes too
 // (only the game's own files and the Scores' endings: core/sound.js names every Score's banks)
-const code = [...copied.keys()].filter(f => /^js\/(games\/slalom\w*|scores\/(crisp|endings))\.js$/.test(f)).map(f => read(HERE, f)).join('\n');
+const code = [...seen].filter(f => /^js\/(games\/slalom\w*|scores\/(crisp|endings))\.js$/.test(f)).map(f => read(HERE, f)).join('\n');
 for (const name of Object.keys(manifest.banks)) if (new RegExp(`['"]${name}['"]`).test(code)) banks.add(name);
 const kept = Object.fromEntries(Object.entries(manifest.banks).filter(([name]) => banks.has(name)));
 fs.rmSync(path.join(HERE, 'audio'), { recursive: true, force: true });
@@ -137,12 +144,14 @@ copied.set('audio/manifest.json', 'audio');
 // ---- delete what the last sync brought and this one didn't ----
 const SOURCE = path.join(HERE, 'tools/sync/source.json');
 const before = fs.existsSync(SOURCE) ? JSON.parse(fs.readFileSync(SOURCE, 'utf8')).files : [];
-const gone = before.filter(f => !copied.has(f) && !f.startsWith('audio/'));
+const gone = before.filter(f => !copied.has(f) && !f.startsWith('audio/') && !isOwn(f));
 for (const f of gone) fs.rmSync(path.join(HERE, f), { force: true });
 
 // ---- the offline list in sw.js: every file the app needs but the recordings ----
 const appFiles = [...new Set([...OWN].filter(f => /^(index\.html|manifest\.webmanifest|js\/.+\.js)$/.test(f) && fs.existsSync(path.join(HERE, f))))];
-const offline = ['./', ...appFiles, ...[...copied.keys()].filter(f => /^(js|css|assets)\//.test(f)),
+const walkHere = d => fs.readdirSync(path.join(HERE, d), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walkHere(d + '/' + e.name) : [d + '/' + e.name]));
+const ownApp = [...walkHere('js'), ...walkHere('css')].filter(isOwn);
+const offline = ['./', ...appFiles, ...ownApp, ...[...copied.keys()].filter(f => /^(js|css|assets)\//.test(f)),
   ...fs.readdirSync(path.join(HERE, 'assets/icons')).map(f => 'assets/icons/' + f)];
 const list = [...new Set(offline)].sort((a, b) => (a === './' ? -1 : b === './' ? 1 : a.localeCompare(b)));
 const sw = read(HERE, 'sw.js');
