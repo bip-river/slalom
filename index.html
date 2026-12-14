@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Slalom</title>
+<meta name="description" content="Ski a slalom course through the gates. Works offline once loaded.">
+<!-- Kept out of search results. GitHub Pages cannot send an X-Robots-Tag header, and a robots.txt under /slalom/ is never read (crawlers only look at the root of the host), so this tag is what does the work. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#2a1c15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- An opaque status bar: on iOS 26.1 and later a translucent one blurs the top of the page and leaves a gap at the bottom. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Slalom">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/libre-caslon-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/libre-caslon-text-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/guides.css">
+<link rel="stylesheet" href="css/slalom.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="play" class="play">
+    <header class="bar">
+      <button id="btn-settings" class="bar-btn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.8 5.8l1.8 1.8M16.4 16.4l1.8 1.8M18.2 5.8l-1.8 1.8M7.6 16.4l-1.8 1.8"/><circle cx="12" cy="12" r="6.4"/></g></svg>
+      </button>
+      <h1 id="play-title" class="bar-title">Slalom</h1>
+      <button id="btn-menu" class="bar-btn" aria-label="Game options">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>
+      </button>
+    </header>
+    <div id="status" class="status" aria-live="off"></div>
+    <div id="lesson" class="lesson" aria-live="polite" hidden></div>
+    <div id="stage" class="stage"></div>
+    <footer id="tools" class="tools"></footer>
+  </section>
+
+</div>
+<div id="overlay"></div>
+<noscript><p style="padding:24px;color:#fff">Slalom needs JavaScript turned on.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

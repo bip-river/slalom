@@ -1,0 +1,125 @@
+/* Figures in the strategy guides. They are drawn with the cards, Mines squares and
+   2048 tiles of the games themselves (cards.css, mines.css, g2048.css). */
+
+.fig { margin: 10px 0 2px; }
+.fig-board {
+  position: relative; border-radius: 10px; padding: 9px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 10%, var(--felt-hi) 0%, var(--felt) 55%, var(--felt-lo) 100%);
+}
+.fig-mines, .fig-tiles, .fig-go { display: grid; place-items: center; }
+.fig-go svg { display: block; width: min(100%, 210px); height: auto; border-radius: 5px; }
+.fig-board .mines-board { margin: 0; --cell: 34px; }
+.fig-board .g2048-board { --size: 300px; --gap: 7px; --cell: 66px; }
+.fig-board .card { cursor: default; }
+.fig-board .slot { z-index: 0; }
+
+/* A card to look at is raised and ringed in brass (as a hint is); a good one is ringed in
+   green and a mistaken one in red. A numbered disc says the order. */
+.card.fig-ok .card-in { box-shadow: 0 0 0 2.5px #5fae5f, 0 1px 2px #00000052; }
+.card.fig-bad .card-in { box-shadow: 0 0 0 2.5px #e0705e, 0 1px 2px #00000052; }
+.card.fig-ok:not(.down) .card-in, .card.fig-bad:not(.down) .card-in { transform: translateY(-5%); }
+.fig-badge {
+  position: absolute; right: -5px; bottom: -5px; z-index: 3; min-width: 19px; height: 19px; padding: 0 4px;
+  display: grid; place-items: center; border-radius: 10px; background: var(--brass); color: var(--ink);
+  border: 1px solid var(--ink); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: lining-nums;
+}
+.card .fig-badge { right: -6px; bottom: 6%; }
+.tile .fig-badge { right: -4px; bottom: -4px; }
+.fig-ring { box-shadow: inset 0 0 0 3px var(--brass), inset 0 0 0 4.5px #2a1c15 !important; }
+.cell.fig-safe { background: #bfdcab; }
+.cell.fig-safe.open { background: #bfdcab; }
+
+.dialog .fig-say { margin: 8px 0 0; }
+.dialog .fig-say b { color: var(--red); }
+.fig-ctl { display: flex; gap: 8px; margin-top: 8px; }
+.fig-ctl:empty { display: none; }
+.fig-btn { height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #1c191766; font-size: 15px; color: var(--ink); }
+.fig-btn:active { background: #1c191712; }
+.fig-btn.primary { background: var(--felt); border-color: var(--felt); color: var(--ivory); font-weight: 700; }
+.fig-btn:disabled { opacity: .4; }
+
+/* A scene: a game drawn in SVG, its pieces gliding from place to place. */
+.fig-scene { display: grid; place-items: center; }
+.fig-scene > svg { display: block; width: 100%; height: auto; overflow: hidden; border-radius: 4px; }
+.fig-item { transition: transform .45s cubic-bezier(.4, 0, .2, 1), opacity .35s ease; }
+.fig-item.no-anim, .fig.still .fig-item { transition: none; }
+.fig-ring-c { fill: none; stroke: none; stroke-width: 2.6px; vector-effect: non-scaling-stroke; }
+.fig-item.ring .fig-ring-c { stroke: var(--brass); }
+.fig-item.ok .fig-ring-c { stroke: #6fc26f; }
+.fig-item.bad .fig-ring-c { stroke: #f07a66; }
+/* A finger's tap: a ring that pulses where to tap. */
+.fig-tap circle { fill: #ffffff30; stroke: #fff; stroke-width: 2.2px; vector-effect: non-scaling-stroke; }
+.fig-tap circle { animation: fig-tap 1s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes fig-tap { 0% { transform: scale(.4); opacity: 0; } 35% { opacity: 1; } 100% { transform: scale(1); opacity: .85; } }
+.fig.still .fig-tap circle { animation: none; }
+
+/* How to play: a picture for each rule, with a word or two over it. */
+.dialog .howto { text-align: left; }
+.dialog .howto h3 { margin-top: 16px; border: 0; padding: 0; font-size: 19px; font-style: normal; font-weight: 700; }
+.dialog .howto h3:first-child { margin-top: 4px; }
+.dialog .howto .fig { margin-top: 6px; }
+.dialog .fig-say { font-size: 16.5px; line-height: 1.4; }
+.dialog .howto ~ p.fine { font-size: 14.5px; line-height: 1.45; margin-top: 16px; }
+.fig-replay {
+  position: absolute; right: 6px; top: 6px; z-index: 300; width: 40px; height: 40px; padding: 8px;
+  border-radius: 50%; border: 0; background: #1c1917a6; color: var(--ivory);
+}
+.fig-replay svg { display: block; width: 100%; height: 100%; }
+.fig-replay:active { background: #1c1917d9; }
+.dialog .fig + .tip-text { display: block; margin-top: 4px; color: var(--ink-soft); }
+/* Liar's Dice pictures take the game's dice colors (the felt look; see .ld in liarsdice.css). */
+.fig-ld { --die: var(--ivory); --die-edge: #b8944d; --pip: var(--ink); --one: var(--red); }
+/* Captions share one place, as tall as the tallest, so the page holds still as they change. */
+.fig-say { display: grid; }
+.fig-line { grid-area: 1 / 1; visibility: hidden; }
+.fig-line.on { visibility: visible; }
+/* A picture that is waiting its turn shows Play in its corner. */
+.fig-replay .fig-i-play { display: none; }
+.fig.waiting .fig-replay .fig-i-play { display: block; }
+.fig.waiting .fig-replay .fig-i-replay { display: none; }
+/* A finger's tap on a card, in figures drawn with the app's own cards. */
+.fig-tapdot { position: absolute; left: 0; top: 0; z-index: 400; width: 30px; height: 30px; border-radius: 50%; background: #ffffff40; border: 2.2px solid #fff; box-shadow: 0 0 0 1px #0004; pointer-events: none; display: none; }
+.fig-tapdot.on { display: block; animation: fig-tap 1s ease-out both; }
+.fig.still .fig-tapdot { animation: none; }
+/* In figures, 2048 tiles slide slowly enough to follow, and a joined tile fades as it lands. */
+.fig-board .tile { transition: transform .4s cubic-bezier(.3, .7, .3, 1), opacity .2s ease .3s; }
+.fig-board .g2048-tiles.no-anim .tile, .fig.still .fig-board .tile { transition: none; }
+.fig-swipe {
+  position: absolute; left: 50%; top: 50%; z-index: 5; width: 56px; height: 56px; margin: -28px; border-radius: 50%;
+  display: none; place-items: center; background: #1c1917b8; color: var(--ivory); font-size: 32px; line-height: 1; font-family: system-ui, sans-serif;
+}
+.fig-swipe.on { display: grid; animation: fig-swipe 1.1s ease-out both; }
+.fig-swipe.left { --dx: -46px; --dy: 0; } .fig-swipe.right { --dx: 46px; --dy: 0; }
+.fig-swipe.up { --dx: 0; --dy: -46px; } .fig-swipe.down { --dx: 0; --dy: 46px; }
+@keyframes fig-swipe { 0% { opacity: 0; transform: translate(calc(var(--dx) * -.6), calc(var(--dy) * -.6)); } 25% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+.fig.still .fig-swipe.on { animation: none; }
+/* A finger's tap on a Mines square, and cards that fade when they leave a figure. */
+.cell.fig-tapped { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4.5px #0005; }
+.fig-board .card { transition: transform .36s cubic-bezier(.2, .75, .2, 1), opacity .3s ease; }
+.fig.still .fig-board .card { transition: none; }
+.fig.still .fig-tap.quiet { display: none; }
+/* Cat & Mouse pictures take the game's ink-on-paper colors (see .cm-wrap in catmouse.css). */
+.fig-cm { --cm-ground: #f8f3e4; --cm-line: #1c191712; --cm-block: #d9bf86; --cm-block-edge: #9c7b3e; --cm-wall: #2a1c15; --cm-mouse: #7d7468; --cm-mouse-ink: #1c1917; --cm-cat: #a52a21; --cm-cat-ink: #1c1917; }
+/* On snow, the finger's ring is drawn dark. */
+.fig-light .fig-tap circle { stroke: #1c1917; fill: #1c19171f; }
+/* A guide in levels: three tabs (dots over a name) that stay at the top while the tips
+   scroll under them. */
+.dialog .levels {
+  position: sticky; top: -24px; z-index: 400; display: flex; gap: 4px; margin: 2px -6px 4px; padding: 4px;
+  border-radius: 10px; background: #e8dfc6; box-shadow: 0 6px 8px -6px #1c191740;
+}
+.level-tab {
+  flex: 1 1 0; min-width: 0; min-height: 50px; padding: 5px 2px; border-radius: 8px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1;
+}
+.level-tab .level-dots { font-size: 10px; letter-spacing: 2px; color: var(--red); }
+.level-tab .level-name { font-size: 14px; font-weight: 700; }
+.level-tab[aria-selected="true"] { background: var(--felt); color: var(--ivory); }
+.level-tab[aria-selected="true"] .level-dots { color: var(--brass); }
+.level-tab.locked { opacity: .55; }
+.level-tab:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.dialog .level-pane { min-height: 40vh; }
+.dialog h3.level-sub { margin-top: 20px; }
+.dialog .level-pane .pick-list { max-height: none; margin-top: 8px; }
+.dialog p.level-locked { text-align: center; color: var(--ink-soft); margin-top: 24px; }
+.dialog h3.level-sub { border-bottom: 0; padding-bottom: 0; }

@@ -1,0 +1,138 @@
+// Offline support. Every file the app needs is stored on first load.
+// Online, each request checks the network first so a new release shows up
+// straight away; offline or on a slow connection, the stored copy is used.
+// The same rules as the arcade's sw.js, under this app's own names, so the two can share a
+// web address (bip-river.github.io) without clearing each other's stored files.
+//
+// FILES is written by the sync (tools/sync/extract.mjs); bump VERSION with each release.
+// The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
+// and they stay through new releases. AUDIO follows the arcade's recordings pack number.
+
+const VERSION = '0.1.0';
+const CACHE = 'slalom-' + VERSION;
+const AUDIO = 'slalom.audio.11-1';
+const WAIT_MS = 2500;
+
+const FILES = [
+  // FILES:start (written by tools/sync/extract.mjs)
+  './',
+  'assets/fonts/im-fell-english-latin-400-italic.woff2',
+  'assets/fonts/im-fell-english-latin-400-normal.woff2',
+  'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
+  'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
+  'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
+  'assets/fonts/OFL.txt',
+  'assets/icons/apple-touch-icon.png',
+  'assets/icons/favicon.svg',
+  'assets/icons/icon-192.png',
+  'assets/icons/icon-512.png',
+  'assets/icons/icon.svg',
+  'assets/img/felt.png',
+  'assets/sounds/frog.mp3',
+  'css/app.css',
+  'css/guides.css',
+  'css/slalom.css',
+  'index.html',
+  'js/app.js',
+  'js/core/backup.js',
+  'js/core/cards.js',
+  'js/core/dragtick.js',
+  'js/core/feel.js',
+  'js/core/haptics.js',
+  'js/core/instruments.js',
+  'js/core/motion.js',
+  'js/core/realtime.js',
+  'js/core/recordings.js',
+  'js/core/score.js',
+  'js/core/scoresound.js',
+  'js/core/settings.js',
+  'js/core/sound.js',
+  'js/core/soundart.js',
+  'js/core/store.js',
+  'js/core/util.js',
+  'js/core/voices.js',
+  'js/core/water.js',
+  'js/games/goart.js',
+  'js/games/slalom.js',
+  'js/games/slalomart.js',
+  'js/games/slalomcards.js',
+  'js/games/slalomcrest.js',
+  'js/games/slalomedges.js',
+  'js/games/slalommap.js',
+  'js/games/slalompaper.js',
+  'js/games/slalomskier.js',
+  'js/games/slalomsnow.js',
+  'js/guides/figure.js',
+  'js/guides/index.js',
+  'js/guides/puzzlerun.js',
+  'js/guides/sketch.js',
+  'js/guides/slalom.js',
+  'js/main.js',
+  'js/scores/crisp.js',
+  'js/scores/endings.js',
+  'js/scores/fits.js',
+  'js/scores/hall.js',
+  'js/scores/index.js',
+  'js/scores/night.js',
+  'js/scores/quiet.js',
+  'js/scores/roots.js',
+  'js/scores/shared.js',
+  'js/scores/suggested.js',
+  'manifest.webmanifest',
+  // FILES:end
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('slalom-') && k !== CACHE) || (k.startsWith('slalom.audio.') && k !== AUDIO)).map(k => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+async function fromNetwork(url) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (res.ok) {
+    const cache = await caches.open(CACHE);
+    await cache.put(url, res.clone());
+  }
+  return res;
+}
+
+async function respond(request) {
+  const url = request.url.split('#')[0];
+  const net = fromNetwork(url);
+  net.catch(() => {});
+  const cache = await caches.open(CACHE);
+  const stored = await cache.match(url, { ignoreSearch: true });
+  if (!stored) return net;
+  try {
+    const res = await Promise.race([net, new Promise(resolve => setTimeout(resolve, WAIT_MS, null))]);
+    if (res && res.ok) return res;
+  } catch { /* offline: fall through to the stored copy */ }
+  return stored;
+}
+
+// A recording: the stored copy if there is one, else from the network, and stored.
+async function recording(request) {
+  const cache = await caches.open(AUDIO);
+  const stored = await cache.match(request.url);
+  if (stored) return stored;
+  const res = await fetch(request.url);
+  if (res.status === 200) await cache.put(request.url, res.clone());
+  return res;
+}
+
+self.addEventListener('fetch', event => {
+  const req = event.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  event.respondWith(/\/audio\/.+\.m4a$/.test(url.pathname) ? recording(req) : respond(req));
+});
