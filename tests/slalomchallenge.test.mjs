@@ -14,7 +14,9 @@ test('challenge: my reads are the defaults, each with its old value kept', () =>
   assert.deepEqual(M.PATCH_V1, { size: 1, at: null, swing: null, from: 0 });
   assert.deepEqual({ exit: M.CHUTE.exit, bow: M.CHUTE.bow }, { exit: 8, bow: 6 });
   assert.deepEqual({ air: M.CRESTS.air, hop: M.CRESTS.hop, rock: M.CRESTS.rock }, { air: 'speed', hop: 0.45, rock: 'land' });
-  assert.deepEqual(M.UNLOCK, { need: 1, chain: true });
+  assert.deepEqual(M.UNLOCK, { need: 1, chain: true, open: true });
+  assert.equal(M.JUMPS.commit, true, 'no steering in the air');
+  assert.equal(M.JUMPS_V1.commit, false);
 });
 
 test('challenge: every course and a month of daily courses stay clean on the hint line', () => {
@@ -73,4 +75,10 @@ test('challenge: over a crest at speed you fly two to three times as long as bef
   assert.ok(hops.length >= 10);
   const mean = hops.reduce((a, b) => a + b, 0) / hops.length;
   assert.ok(mean > 0.28 && mean < 0.5, `hint line flies ${mean.toFixed(2)} s on average (0.15 before)`);
+});
+
+test('challenge: Spring’s last course is the end of the line (the finish card offers the Open hill)', () => {
+  const sp = M.coursesOf(M.RUNS.length + 1), bc = M.coursesOf(M.RUNS.length);
+  assert.ok(M.lastOfLine(sp[sp.length - 1]));
+  assert.ok(!M.lastOfLine(bc[bc.length - 1]) && !M.lastOfLine(24) && !M.lastOfLine(sp[0]));
 });

@@ -250,7 +250,7 @@ test('forks and chutes: Jack\'s picks; with every way clear and the wide way out
 test('jumps: Jack\'s picks; with flights by speed and a longer run-in every course stays clean and the hint line lands in every zone', async () => {
   const { JUMPS, JUMPS_V1, LANDED, newCourse, step, steer, follow, total, COURSES } = await import('../js/games/slalom.js');
   const mine = { ...JUMPS }, place = LANDED.place;
-  assert.deepEqual(mine, { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' });
+  assert.deepEqual(mine, { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift', commit: true });
   const ski = c => { const S = newCourse(c); let zin = 0, hard = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) { if (e.land && e.zone) zin++; if (e.land && e.hard) hard++; } } return { S, zin, hard, zall: newCourse(c).ramps.filter(r => r.zone).length }; };
   try {
     for (let c = 1; c <= COURSES; c++) { const { S } = ski(c); assert.equal(S.falls + S.missed + (S.touched || 0), 0, 'course ' + c + ' clean on the hint line'); }

@@ -179,9 +179,12 @@ export const setBanks = o => Object.assign(BANKS, o);
 // before takeoff, so a skier who took off still moving sideways drifts past it in the air and is
 // pulled back across on landing. 'drift': the spot travels with the skier's drift in the air, so
 // a still thumb lands you going straight on, and a thumb moved in the air counts from there.
-export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today', aim: 'thumb' };
+export const JUMPS_V1 = { air: 'fixed', knuckle: 0, runin: 14, rise: 1, land: 'none', zone: 'oval', ramp: 'today', aim: 'thumb', commit: false };
 // Jack's picks (2026-12-12), and aim 'drift' after he found steering off a landing went the wrong way
-export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift' };
+export const JUMPS = { ...JUMPS_V1, air: 'speed', runin: 24, knuckle: 0.12, rise: 3, land: 'puff', zone: 'lines', ramp: 'kicker', aim: 'drift', commit: true };
+// commit (Jack's pick, 2026-12-14: "no steering in the air"): the skis never turned in the air, but
+// a thumb moved there set the way you'd head on landing. Now a thumb moved in the air counts for
+// nothing; you steer again once you're down, from where the thumb is then. false: as in 0.4.0.
 // Angled kickers (Jack, 2026-12-14: "user can simply just line it up straight on each ramp and land
 // perfectly; there should be some more challenging jumps that require lining up and jumping off
 // ramp at various angles"). From Black on (a course as hard as the end of Green and up), a long
@@ -2368,10 +2371,12 @@ export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean
 // better; Jack, 2026-12-14: "require at least bronze on every course in a run before the next run
 // will unlock"; 0: finished, as in 0.4.0), or when one of its own courses already has been
 // played (so no one loses a course they have skied).
-export const UNLOCK_V1 = { need: 0, chain: false };
+export const UNLOCK_V1 = { need: 0, chain: false, open: false };
 // chain: Next after The Summit goes on to Backcountry, then Spring, then the map (Jack: "no option
 // in the finish screen to continue on to backcountry and so on").
-export const UNLOCK = { need: 1, chain: true };
+// open: after the last course of the line (Spring's last, or The Summit's when there are no side
+// areas), the finish card offers the Open hill instead of Next (Jack's note on his picks).
+export const UNLOCK = { need: 1, chain: true, open: true };
 const before = r => (r >= RUNS.length ? 1 : r - 1);          // a side area opens once Blue is won
 const doneBy = (s, w) => (UNLOCK.need ? (s.medal || 0) >= UNLOCK.need : (s.won || 0) > 0) || (w.won || 0) > 0;
 const wasOf = n => (courseKey(n) === 'slalom-c' + n ? {} : stats.get('slalom-c' + n));
@@ -2381,6 +2386,8 @@ export function runOpen(r, get = n => stats.get(courseKey(n)), was = wasOf) {
   const done = n => doneBy(get(n), was(n));
   return coursesOf(before(r)).every(done) || coursesOf(r).some(n => (get(n).played || 0) > 0 || (was(n).played || 0) > 0);
 }
+// the last course of the line Next follows: nothing after it in its run or any run after
+export const lastOfLine = n => { const r = runOf(n), list = coursesOf(r); if (list[list.length - 1] !== n) return false; for (let q = r + 1; q < allRuns().length; q++) if (coursesOf(q).length) return false; return r >= RUNS.length - 1; };
 // What a shut run waits for, in a few words: "Bronze on 2 more Blue courses".
 export function lockWhy(r, get = n => stats.get(courseKey(n)), was = wasOf) {
   const b = before(r), name = RUNS[b];
@@ -2720,6 +2727,8 @@ export default class Slalom {
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.loop.held) return;
     d.at = e.clientX;
+    // in the air with JUMPS.commit: the move counts for nothing; steering picks up from here on landing
+    if (JUMPS.commit && this.S && this.S.air > 0 && STEER.mode !== 'point') { d.x0 = e.clientX; d.tx0 = this.S.tx; d.off = 0; return; }
     if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
     else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
     else steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * STEER.ratio);
@@ -2729,7 +2738,7 @@ export default class Slalom {
 
   tick(dt) {
     const S = this.S;
-    if (this.keys) steer(S, S.tx + this.keys * 95 * dt);
+    if (this.keys && !(JUMPS.commit && S.air > 0)) steer(S, S.tx + this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0, aloft = S.air > 0;
@@ -2827,6 +2836,8 @@ export default class Slalom {
       if (timed(S)) {
         const clean = !S.missed && !S.falls;
         const after = S.mode === 'course' ? nextCourse(S.course) : null, more = after != null;
+        // the end of the line (Jack, 2026-12-14: "perhaps the last one should go to open run")
+        const toOpen = !more && UNLOCK.open && S.mode === 'course' && lastOfLine(S.course);
         const have = rec.stats.medal || 0;
         // the cards' own pieces (CARDS): time and medal big, goal chips, splits
         const bits = [];
@@ -2853,8 +2864,9 @@ export default class Slalom {
             ],
             actions: [
               { label: 'Close' },
-              { label: 'Again', primary: !more, onTap: () => this.newRun() },
+              { label: 'Again', primary: !more && !toOpen, onTap: () => this.newRun() },
               ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
+              ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
             ],
           });
           return;
