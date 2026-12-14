@@ -67,6 +67,24 @@ body { background: var(--snow); color: var(--ink); }
 /* The start card (the held game's banner): a snow card over the slope. */
 .rt-banner { background: #f7f9fbf5; color: var(--ink); border-radius: 14px; box-shadow: 0 10px 30px #16263a33, 0 0 0 1px #16263a12; }
 .rt-banner i { color: var(--race); font-style: normal; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
+/* Go: a big red pill with a play arrow (goButton in slalom.js). It stays at the bottom of the
+   card even when the card scrolls, and breathes a slow, soft glow every 2 seconds. */
+.rt-banner i.sl-go {
+  position: sticky; bottom: 0; z-index: 1; flex: none;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 50px; margin-top: 8px; border-radius: 99px;
+  background: var(--race); color: #fff; font-weight: 600; font-size: 18px; letter-spacing: .18em;
+  box-shadow: 0 6px 16px -4px #c8322a99, 0 0 0 0 #c8322a55;
+  animation: sl-go 2s ease-in-out infinite;
+}
+.rt-banner i.sl-go span { margin-right: -.18em; }
+.rt-banner i.sl-go svg { width: 18px; height: 18px; flex: none; }
+.rt-banner:active i.sl-go { background: #a8271f; }
+@keyframes sl-go {
+  0%, 100% { box-shadow: 0 6px 16px -4px #c8322a99, 0 0 0 0 #c8322a55; }
+  50% { box-shadow: 0 6px 16px -4px #c8322a99, 0 0 0 10px #c8322a00; }
+}
+@media (prefers-reduced-motion: reduce) { .rt-banner i.sl-go { animation: none; } }
 
 /* Sheets, dialogs, toasts. */
 .sheet, .dialog { border-radius: 14px 14px 0 0; }
@@ -116,7 +134,7 @@ html.sl-night .status span { color: #9fb0bd; }
 html.sl-night .status b { color: var(--snow); }
 html.sl-night .play { background: #1b2433; }
 html.sl-night .rt-banner { background: #0f1a2bd6; color: var(--snow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px #000a, 0 0 0 1px #f7f9fb1a; }
-html.sl-night .rt-banner i { color: var(--race-hi); }
+html.sl-night .rt-banner i:not(.sl-go) { color: var(--race-hi); }
 
 /* The phone in dark mode: sheets, dialogs, Settings and guides go dark (not the slope, the
    trail map, or the bars over the slope). */

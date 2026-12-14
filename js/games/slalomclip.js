@@ -5,8 +5,8 @@
 // drawing (slalomart's drawScene) run on a small canvas, so the pictures never drift from
 // the game.
 //
-// Only the picture in focus plays (Jack's rule for guide pictures): whichever is most in view,
-// at least half of it, runs; the others hold still on their first frame. Captions sit one on
+// Only one picture plays at a time (Jack's rule for guide pictures): they take turns, each
+// playing once through and handing on to the next one on screen (see focus, below). Captions sit one on
 // top of another in a space as tall as the tallest, so nothing moves when they change.
 import { newCourse, follow, steer, step, humanRun, total, WIDE, MEDALS } from './slalom.js';
 import { drawScene } from './slalomart.js';
@@ -16,22 +16,56 @@ const DT = 1 / 60;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---- focus: one picture plays at a time ----
-const units = new Map();               // node -> { ratio, live }
-let io = null, playing = null;
-function pickPlaying() {
-  let best = null, r = 0.5;
-  for (const [node, u] of units) { if (!node.isConnected) { units.delete(node); continue; } if (u.ratio >= r) { best = node; r = u.ratio + 1e-6; } }
-  playing = best;
+// ---- focus: the pictures take turns (Jack's pick, 2026-12-14) ----
+// One picture plays at a time. The first picture at least half in view gets the turn and
+// plays once through, then hands it to the next picture on screen (top to bottom, and round
+// again), so the last pictures of a list get their turn even when the page can't scroll any
+// further. Tapping a picture gives it the turn at once. Scrolling the playing picture out of
+// view gives the turn to the first one in view. The playing picture shows a thin red line
+// filling under it; the waiting ones show a Play mark.
+const units = new Map();               // node -> { ratio, restart }
+let io = null, turn = null;
+const inView = () => [...units.keys()]
+  .filter(n => n.isConnected && units.get(n).ratio >= 0.5)
+  .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+function mark() {
+  for (const [n, u] of units) {
+    n.classList.toggle('slc-turn', n === turn);
+    n.classList.toggle('slc-wait', n !== turn && u.ratio > 0 && !reduced());
+  }
 }
-export function watch(node) {
-  const u = { ratio: 0 };
+function give(node) {
+  if (turn === node) return;
+  turn = node;
+  if (node) units.get(node).restart();
+  mark();
+}
+function settle() {
+  for (const n of [...units.keys()]) if (!n.isConnected) units.delete(n);
+  if (turn && units.has(turn) && units.get(turn).ratio >= 0.5) return mark();
+  give(inView()[0] || null);
+}
+// node: the picture (or the pair of pictures) that takes turns; restart: back to its start.
+// Returns { live: may it play now?, ended: it has played once through }.
+export function watch(node, restart = () => {}) {
+  const u = { ratio: 0, restart };
   units.set(node, u);
-  if (typeof IntersectionObserver !== 'function') { u.ratio = 1; pickPlaying(); return () => playing === node; }
-  if (!io) io = new IntersectionObserver(es => { for (const e of es) { const v = units.get(e.target); if (v) v.ratio = e.isIntersecting ? e.intersectionRatio : 0; } pickPlaying(); }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+  node.addEventListener('click', () => { if (turn === node) return; turn = null; give(node); });
+  const live = () => turn === node;
+  const ended = () => {
+    if (turn !== node) return;
+    const list = inView(), i = list.indexOf(node);
+    const next = list.length ? list[(i + 1) % list.length] : null;
+    if (next === node || !next) { restart(); return; }
+    give(next);
+  };
+  if (typeof IntersectionObserver !== 'function') { u.ratio = 1; queueMicrotask(settle); return { live, ended }; }
+  if (!io) io = new IntersectionObserver(es => { for (const e of es) { const v = units.get(e.target); if (v) v.ratio = e.isIntersecting ? e.intersectionRatio : 0; } settle(); }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
   io.observe(node);
-  return () => playing === node;
+  return { live, ended };
 }
+// for tests: who has the turn, and a way to start afresh
+export const focusState = { get turn() { return turn; }, reset() { units.clear(); turn = null; if (io) io.disconnect(); io = null; }, settle };
 
 // ---- drivers: what the thumb does ----
 // good: a good human's thumb (humanRun, as the start cards use). The faults are what a
@@ -100,7 +134,11 @@ export function player(make, opts = {}) {
   off.width = Math.round(ow * dpr); off.height = Math.round(h * dpr);
   const og = off.getContext('2d'), view = { w: ow, h, dpr, unit: ow / WIDE };
   let F = null, S, trail, k, held, camx, thumbs, says = [], si, done, onDone = null, acc = 0, last = 0;
-  const live = opts.live || watch(box);
+  const own = opts.live ? null : watch(box, () => { if (F) reset(); });
+  const live = opts.live || own.live;
+  const prog = el('i', 'slc-prog'), badge = el('i', 'slc-play');
+  prog.setAttribute('aria-hidden', 'true'); badge.setAttribute('aria-hidden', 'true');
+  box.append(prog, badge);
   const ready = () => {
     if (F) return;
     F = make();
@@ -122,6 +160,7 @@ export function player(make, opts = {}) {
     if (label) tag(g, label);
     else if (opts.slow && rate() < 1 && !done) tag(g, 'Slow motion');
     if (thumb) thumbMark(g, w, h, thumbs.map(x => x * view.unit - cx));
+    prog.style.transform = `scaleX(${F && F.n ? Math.min(1, k / F.n).toFixed(3) : 0})`;
   };
   const frame = ts => {
     if (!box.isConnected && last) return;
@@ -130,7 +169,7 @@ export function player(make, opts = {}) {
     if (!box.isConnected || c.offsetParent === null) return;
     if (!F) { ready(); draw(1); return; }
     if (!live()) return;
-    if (held > 0) { held -= dt; if (held <= 0 && done) { if (onDone) { onDone(); if (done) held = 0.2; } else reset(); } draw(dt); return; }
+    if (held > 0) { held -= dt; if (held <= 0 && done) { if (onDone) { onDone(); if (done) held = 0.2; } else { reset(); if (own) own.ended(); } } draw(dt); return; }
     acc += dt * rate();
     while (acc >= DT && held <= 0) {
       acc -= DT;
@@ -180,7 +219,7 @@ export function pair(shot, badDrive, badName, opts = {}) {
   const fig = el('figure', 'slc-pair');
   fig.setAttribute('role', 'img');
   if (opts.alt) fig.setAttribute('aria-label', opts.alt);
-  const live = watch(fig);
+  const unit = watch(fig, () => restartBoth()), live = unit.live;
   const side = (drive, name, cls) => {
     const col = el('div', 'slc-side ' + cls);
     const p = player(() => film({ ...shot, drive }), { w: 150, h: 210, zoom: opts.zoom || 1.3, thumb: !!opts.thumb, live, end: 2.2 });
@@ -212,8 +251,9 @@ export function pair(shot, badDrive, badName, opts = {}) {
       const FA = a.p.film(), FB = b.p.film();
       show(a, FA, FA.time <= FB.time); show(b, FB, FB.time < FA.time);
     });
-    s.p.whenDone(() => { if (fin.size === 2 && lastSide === s) { fin.clear(); lastSide = null; clear(); a.p.restart(); b.p.restart(); } });
+    s.p.whenDone(() => { if (fin.size === 2 && lastSide === s) { restartBoth(); unit.ended(); } });
   }
+  function restartBoth() { fin.clear(); lastSide = null; clear(); a.p.restart(); b.p.restart(); }
   return fig;
 }
 
