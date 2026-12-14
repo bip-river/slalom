@@ -11,8 +11,8 @@ import { stats } from '../js/core/store.js';
 
 const win = (n, medal = 1, extra = {}) => stats.put(M.courseKey(n), { ...stats.get(M.courseKey(n)), played: 1, won: 1, bestTime: 61.2, medal, allGates: true, noFalls: true, ...extra });
 
-test('map: Jack\'s picks are the default (all my read); the old lists stay as MAP_V1', () => {
-  assert.deepEqual(M.MAP, M.MAP_READ);
+test('map: Jack\'s picks are the default (all my read, then runs under cloud); the old lists stay as MAP_V1', () => {
+  assert.deepEqual(M.MAP, { ...M.MAP_READ, locked: 'cloud' });
   assert.equal(M.MAP.on, true);
   assert.equal(M.MAP.first, 'map');
   assert.equal(M.MAP_V1.on, false);
@@ -67,25 +67,32 @@ test('map: next course follows the run, stops at the summit, waits for a closed 
   assert.equal(M.nextCourse(bc[bc.length - 1]), null);
 });
 
-// Jack (2026-12-14): labels collided. Every label must fit beside its sign without touching
-// another sign or label, on phones from 320 to 520 px wide, finished or not, at the largest
-// name size the page offers. Widths are estimated a little wide (bold 0.62 em a letter).
-test('map: no label touches another sign or label, on any phone width', async () => {
-  const { sides, subOf, VW: W0, VH: H0, spot: at, LODGE: lo, BOWL: bo } = await import('../js/games/slalommap.js');
-  const check = (signs, fs) => {
-    for (const W of [320, 360, 375, 390, 430, 520]) {
-      const H = W * H0 / W0;
+// Jack (2026-12-14): labels collided, then the map looked rushed. Every flag must sit beside its
+// plate without touching another plate, flag or the chip on a clouded run, on phones from 320 to
+// 520 px wide, at 13 and 14 px names (shrunk a little under 375 px, as css/slalom.css does).
+// Widths are estimated a little wide (Jost semibold, 0.58 em a letter).
+test('map: no flag touches another sign or flag, on any phone width', async () => {
+  const { place, flagSize, VW: W0, VH: H0, spot: at, LODGE: lo, SUMMIT: su } = await import('../js/games/slalommap.js');
+  const check = signs => {
+    for (const fs0 of [13, 14]) for (const W of [320, 360, 375, 390, 430, 520]) {
+      const H = W * H0 / W0, fs = Math.min(fs0, 8 + W * 0.013);
       const items = signs.map(s => {
-        const p = s.run === 'daily' ? lo : s.run === 'open' ? bo : at(s.run, s.k, s.n), sub = subOf(s, 'full');
-        return { x: p.x / W0 * W, y: p.y / H0 * H, tw: Math.max(s.name.length * fs * 0.62, sub.length * (fs - 1.5) * 0.56) + 16, th: sub ? fs * 1.2 + (fs - 1.5) * 1.2 + 7 : fs * 1.2 + 7, name: s.name };
+        const p = s.run === 'daily' ? lo : s.run === 'open' ? su : at(s.run, s.k, s.n);
+        return { x: p.x / W0 * W, y: p.y / H0 * H, ...(s.open ? flagSize(s.name, fs) : { w: 0, h: 0 }) };
       });
-      const { overlaps } = sides(items, W);
-      assert.equal(overlaps, 0, `${overlaps} labels collide at ${W} px, names ${fs} px`);
+      const { overlaps, hits } = place(items, W, H);
+      assert.equal(overlaps, 0, `${overlaps} flags collide at ${W} px, names ${fs0} px: ${hits.map(i => signs[i].name).join(', ')}`);
     }
   };
   for (let n = 1; n <= M.lastCourse(); n++) win(n, 1 + n % 4, { bestTime: 94.5 });
-  check(M.mapSigns(), 13);
-  check(M.mapSigns(), 14);
-  check(M.mapSigns(), 16);
-  check(M.mapSigns().map(s => ({ ...s, open: typeof s.run !== 'number' || s.run < 1, why: 'Finish Double black to open' })), 13);
+  check(M.mapSigns());
+  check(M.mapSigns().map(s => ({ ...s, open: typeof s.run !== 'number' || s.run < 1 })));
+});
+
+test('map: the art draws every open run, and none under cloud', async () => {
+  const { artSvg } = await import('../js/games/slalommap.js');
+  const all = artSvg(), fresh = artSvg([true, false, false, false, false, false]);
+  for (const c of ['#2f8a4a', '#2459a8', '#a5542c', '#3d9a9c']) assert.ok(all.includes(`stroke="${c}"`), c);
+  assert.ok(fresh.includes('stroke="#2f8a4a"') && !fresh.includes('stroke="#2459a8"') && !fresh.includes('stroke="#3d9a9c"'));
+  assert.ok(fresh.includes('filter="url(#smPuff)"') && !all.includes('filter="url(#smPuff)"'));
 });
