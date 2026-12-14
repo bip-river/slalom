@@ -57,6 +57,14 @@ ok(await G(() => window.slalom.game.S.y > 10 && !window.slalom.game.loop.held), 
 await page.screenshot({ path: `${SHOTS}/app-run.png` });
 ok(x1 > 55, 'sliding right steers right: ' + x1.toFixed(1));
 
+// the gear holds the run while Settings covers the slope
+await page.click('#btn-settings');
+await page.waitForTimeout(300);
+const y0 = await G(() => window.slalom.game.S.y);
+await page.waitForTimeout(600);
+ok(await G(() => window.slalom.game.loop.held) && (await G(() => window.slalom.game.S.y)) === y0, 'the gear holds the run');
+await G(() => document.querySelector('#overlay').replaceChildren());
+
 // saves under the app's own name
 await G(() => window.slalom.game.pause && window.slalom.game.pause());
 await page.waitForTimeout(200);

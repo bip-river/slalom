@@ -19,7 +19,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 // The arcade release this copy of the game came from (tools/sync/source.json has the commit).
 export const FROM_ARCADE = '0.61.0';
 
@@ -573,6 +573,8 @@ const shell = {
 // Settings: sound, feel, backup and About (js/core/settings.js). Opened by the gear in the
 // top bar. The game's own menu has its volume and a short shelf of music.
 function settings(page) {
+  // Settings covers the whole slope: hold the run first (it waits for a tap once Settings closes)
+  if (current && current.game.pause) current.game.pause();
   return openSettings({
     game: current ? current.def : null,
     version: VERSION, standalone,
