@@ -188,12 +188,24 @@ export function log(g, u, half, n = 0) {
 // The flags' cloth. shape: 'pennant' (a tapering pennant, as through 0.50.0), 'panel' (a
 // race panel: a rectangle of cloth with a white band, as on giant slalom gates), 'square' (a
 // short square flag). wind: how much it ripples (1 as before).
-export const FLAG_V1 = { shape: 'pennant', wind: 1 };
-export const FLAG = { ...FLAG_V1 };
+// look: 'paint' (batch 3 of the things on the snow, 2026-12-14: a shaded pole, a plastic hinge,
+// snow kicked up round its foot, folds in the cloth) or 'today'.
+export const FLAG_V1 = { shape: 'pennant', wind: 1, look: 'today' };
+export const FLAG = { ...FLAG_V1, look: 'paint' };
 export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0, limp = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
-  layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
+  const painted = FLAG.look === 'paint';
+  if (painted) {
+    // snow kicked up round its foot: a shaded hollow, a packed collar, a few clumps thrown downhill
+    g.fillStyle = 'rgba(110,135,165,.3)'; g.beginPath(); g.ellipse(0.3 * u, 0.3 * u, 1.2 * u, 0.5 * u, 0, 0, 7); g.fill();
+    g.fillStyle = SNOW; g.beginPath(); g.ellipse(0, 0.12 * u, 0.85 * u, 0.36 * u, 0, 0, 7); g.fill();
+    for (let i = 0; i < 3; i++) {
+      const x = (hash(n + i * 1.7) - 0.5) * 2.4 * u, y = (0.5 + hash(n + i * 2.9) * 0.9) * u, r = (0.14 + 0.14 * hash(n + i)) * u;
+      g.fillStyle = 'rgba(150,170,195,.55)'; g.beginPath(); g.arc(x + r * 0.4, y + r * 0.4, r, 0, 7); g.fill();
+      g.fillStyle = SNOW; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+  } else layer(g, u, () => g.ellipse(0, 0.15 * u, 0.9 * u, 0.4 * u, 0, 0, 7), 'snow', SNOW);   // packed snow at its foot
   // Where the top of the pole is: tipped to the side it moves across the screen; tipped down
   // the hill it leans toward the bottom of the screen and looks shorter, as seen from above.
   const ax = tilt ? tilt.ax : 0, ay = tilt ? tilt.ay : 0;
@@ -203,8 +215,28 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = f
   g.lineCap = 'round';
   g.strokeStyle = '#1c1917'; g.lineWidth = 0.5 * u;
   g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -H * u); g.stroke();
+  if (painted) {
+    // the light down its left side, and a black plastic hinge with a grey collar
+    g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 0.12 * u;
+    g.beginPath(); g.moveTo(-0.12 * u, -1.2 * u); g.lineTo(-0.12 * u, -H * u + 0.2 * u); g.stroke();
+    layer(g, u, () => g.roundRect(-0.42 * u, -1.15 * u, 0.84 * u, 0.65 * u, 0.2 * u), 'accent', '#3a3f47', 0.5);
+    g.fillStyle = '#8a929c'; g.fillRect(-0.42 * u, -1.15 * u, 0.84 * u, 0.16 * u);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-0.3 * u, -1.0 * u, 0.14 * u, 0.4 * u);
+  } else
   // the hinge near the foot, as on a real gate
   layer(g, u, () => g.roundRect(-0.38 * u, -1.0 * u, 0.76 * u, 0.5 * u, 0.15 * u), 'accent', '#c9a55b');
+  // folds in the cloth (painted): soft bands across it that move with the wave
+  const folds = (cloth, len) => {
+    if (!painted) return;
+    g.save(); g.beginPath(); cloth(); g.clip();
+    // soft light and dark across the cloth, drifting a little with the wave
+    const sh = Math.sin(t * 5 + n) * 0.06 * len * u, gr = g.createLinearGradient(sh, 0, dir * len * u + sh, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,.14)'); gr.addColorStop(0.3, 'rgba(0,0,0,0)'); gr.addColorStop(0.48, 'rgba(0,0,0,.15)');
+    gr.addColorStop(0.66, 'rgba(255,255,255,.08)'); gr.addColorStop(0.85, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.04)');
+    g.fillStyle = gr; g.fillRect(-len * u, -H * u - u, 2 * len * u, 5 * u);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(-u * 3 * len, -H * u - u, 6 * len * u, 1.1 * u);   // light along the top edge
+    g.restore();
+  };
   // the flag: a panel of cloth, rippling when there's wind
   // flap: 1 just after a skier went under the cloth, falling to 0
   // limp: 0 to 1, the cloth hanging slack down the pole (a missed gate)
@@ -212,31 +244,34 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = f
   const reach = 1 - limp * 0.8, sag = limp * 3.2;
   if (FLAG.shape === 'panel' && !tall) {
     const Fp = F * 1.05 * reach, top = -H, bot = -H + 2.9 + sag;
-    layer(g, u, () => {
+    const cloth = () => {
       g.moveTo(0, top * u);
       g.quadraticCurveTo(dir * Fp * 0.5 * u, (top + wave * 0.6) * u, dir * Fp * u, (top + 0.2 + wave2 * 0.6 + sag) * u);
       g.lineTo(dir * Fp * u, (bot + wave2 * 0.5) * u);
       g.quadraticCurveTo(dir * Fp * 0.5 * u, (bot + 0.2 + wave * 0.5) * u, 0, (bot - sag * 0.5) * u);
       g.closePath();
-    }, 'accent', color);
+    };
+    layer(g, u, cloth, 'accent', color); folds(cloth, Fp);
     layer(g, u, () => g.rect(dir > 0 ? 0.35 * u : -(Fp - 0.35) * u, (top + 1.0 + sag * 0.5 + wave * 0.3) * u, (Fp - 0.7) * u, 0.75 * u), 'accent', 'rgba(255,255,255,.88)', 0);
   } else if (FLAG.shape === 'square' && !tall) {
     const Fs = F * 0.62 * reach;
-    layer(g, u, () => {
+    const cloth = () => {
       g.moveTo(0, -H * u);
       g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + wave * 0.5) * u, dir * Fs * u, (-H + 0.2 + wave2 * 0.5 + sag) * u);
       g.lineTo(dir * Fs * u, (-H + 2.1 + wave2 * 0.4 + sag) * u);
       g.quadraticCurveTo(dir * Fs * 0.5 * u, (-H + 2.2 + wave * 0.4) * u, 0, (-H + 2.1) * u);
       g.closePath();
-    }, 'accent', color);
+    };
+    layer(g, u, cloth, 'accent', color); folds(cloth, Fs);
   } else {
-    layer(g, u, () => {
+    const cloth = () => {
       g.moveTo(0, -H * u);
       g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H - 0.3 + wave + sag * 0.5) * u, dir * F * reach * u, (-H + 0.9 + wave2 + sag) * u);
       g.lineTo(dir * F * 0.95 * reach * u, (-H + 1.9 + wave2 * 0.8 + sag) * u);
       g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H + 2.2 + wave + sag * 0.5) * u, 0, (-H + 2.3) * u);
       g.closePath();
-    }, 'accent', color);
+    };
+    layer(g, u, cloth, 'accent', color); folds(cloth, F * reach);
   }
   g.restore();
   g.globalAlpha = 1;
@@ -287,8 +322,8 @@ export function tower(g, u, t = 0, r = 2 / 1.3) {
 // seats with a safety bar), 'gondola' (closed cabins). riders: share of chairs with someone
 // on. gap: units between chairs (22). speed: units a second (4). shadows: the cables' shadows
 // on the snow too.
-export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false, scale: 1 };
-export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true, scale: 2.8, gap: 70, base: 'pad', foot: true };   // Jack's picks, 2026-12-12
+export const LIFT_V1 = { cable: 'tower', seats: 'bench', riders: 0, gap: 22, speed: 4, shadows: false, base: 'today', pad: '#d9822b', foot: false, scale: 1, chair: 'today' };
+export const LIFT = { ...LIFT_V1, cable: 'through', riders: 0.65, shadows: true, scale: 2.8, gap: 70, base: 'pad', foot: true, chair: 'paint' };   // Jack's picks, 2026-12-12 (chair 'paint': 2026-12-14)
 const shade = (hex, k) => {
   const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k)));
   return '#' + ((f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0');
@@ -329,8 +364,31 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
       }
       const w = L.seats === 'quad' ? 5.4 : 3.8;
       g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 6 * u, w / 2 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
+      if (L.chair === 'paint') {
+        // the grip on the cable, the hanger bending out to the seat, the seat's back and its
+        // cushion (lit on the left), the arms at its ends, snow on an empty one
+        g.fillStyle = '#2b3038'; g.fillRect(X - 0.45 * u, Y - 0.3 * u, 0.9 * u, 0.6 * u);
+        g.strokeStyle = '#4a4f57'; g.lineWidth = 0.28 * u; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + 0.25 * u, Y + 1.2 * u, X, Y + 2.2 * u); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 0.08 * u; g.beginPath(); g.moveTo(X - 0.08 * u, Y + 0.3 * u); g.quadraticCurveTo(X + 0.15 * u, Y + 1.2 * u, X - 0.08 * u, Y + 2.0 * u); g.stroke();
+        layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.0 * u, w * u, 0.75 * u, 0.3 * u), 'accent', '#1f3550');
+        const cg = g.createLinearGradient(X - w / 2 * u, 0, X + w / 2 * u, 0);
+        cg.addColorStop(0, '#46698f'); cg.addColorStop(0.5, '#2c4a6e'); cg.addColorStop(1, '#22394f');
+        layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.6 * u, w * u, 1.2 * u, 0.4 * u), 'accent', cg, 0.4);
+        g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(X - w / 2 * u + 0.3 * u, Y + 2.7 * u, (w - 0.6) * u, 0.18 * u);
+        g.fillStyle = '#4a4f57'; for (const s of [-1, 1]) g.fillRect(X + s * (w / 2 + 0.05) * u - 0.15 * u, Y + 2.1 * u, 0.3 * u, 1.9 * u);
+        if (!who.length) {
+          // a lumpy pillow of snow on the cushion, shaded underneath
+          for (const [c, dy] of [['rgba(190,206,224,.95)', 0.12], [SNOW, 0]]) {
+            g.fillStyle = c; g.beginPath(); g.moveTo(X - (w / 2 - 0.25) * u, Y + (3.2 + dy) * u);
+            for (let j = 1; j <= 3; j++) { const xx = X + (-w / 2 + 0.25 + (w - 0.5) * j / 3) * u; g.quadraticCurveTo(xx - (w - 0.5) / 6 * u, Y + (2.35 + dy - 0.3 * hash(id * 1.3 + j)) * u, xx, Y + (2.8 + dy - 0.1 * hash(id + j)) * u); }
+            g.lineTo(X + (w / 2 - 0.25) * u, Y + (3.2 + dy) * u); g.closePath(); g.fill();
+          }
+        }
+      } else {
       layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 1.7 * u, 0.45 * u), 'accent', '#2c4a6e');
       if (!who.length) layer(g, u, () => g.roundRect(X - w / 2 * u, Y + 2.1 * u, w * u, 0.5 * u, 0.2 * u), 'snow', SNOW);
+      }
       who.forEach((c, i) => {
         if (!c) return;
         const px = X + (i ? 1 : -1) * w * 0.24 * u, py = Y + 2.9 * u;

@@ -13,6 +13,7 @@
 //            as real ski areas mark a drop
 //   wall     how tall the sides look, 0.5 to 1.6
 import { layer } from './slalompaper.js';
+import { KIT, ropeLine } from './slalomkit.js';
 
 export const EDGES = { ridge: 'strata', cornice: 'curl', depth: 'trees', poles: true, wall: 1 };
 export const setEdges = o => Object.assign(EDGES, o);
@@ -80,6 +81,7 @@ function poles(g, u, ax, ay, bx, by, every, n) {
   const len = Math.hypot(bx - ax, by - ay), k = Math.max(1, Math.floor(len / (every * u)));
   const pts = [];
   for (let i = 0; i <= k; i++) pts.push([ax + (bx - ax) * i / k, ay + (by - ay) * i / k]);
+  if (KIT.ropes === 'paint') { ropeLine(g, u, pts, n); return; }
   g.strokeStyle = 'rgba(28,25,23,.55)'; g.lineWidth = 0.14 * u;
   g.beginPath();
   pts.forEach(([x, y], i) => { const top = y - 2.6 * u; if (!i) g.moveTo(x, top); else { const [px, py] = pts[i - 1]; g.quadraticCurveTo((px + x) / 2, (py + y) / 2 - 2.6 * u + 0.7 * u, x, top); } });
