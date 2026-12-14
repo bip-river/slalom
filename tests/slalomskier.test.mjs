@@ -665,10 +665,10 @@ test('top bar (element 21): Jack\'s picks (goal, flash, strip with pace, dots); 
     assert.equal(today[2][1], fmtRun(Math.floor(M.total(S) * 10) / 10).slice(0, -1));
     Object.assign(TOPBAR, { items: 'goal', flash: true, clock: 'seconds' });
     const goal = topItems(S, { medal: 1 });
-    assert.deepEqual(goal.map(i => i[0]), ['Gate', 'Time', 'Silver']);
+    assert.deepEqual(goal.map(i => i[0]), ['Gate', 'Time', 'For silver']);   // what the time is for (wording, 2026-12-14)
     assert.equal(goal[2][1], fmtRun(medalTime(S, 2)).slice(0, -1));
     assert.match(goal[1][1], /^\d:\d\d$/, 'whole seconds while running');
-    assert.equal(topItems(S, { medal: M.topMedal() - 1 })[2][0], M.MEDALS[M.topMedal()], 'the last medal still to win');
+    assert.equal(topItems(S, { medal: M.topMedal() - 1 })[2][0], 'For ' + (M.topMedal() === 4 ? 'Diamond' : M.MEDALS[M.topMedal()].toLowerCase()), 'the last medal still to win');
     assert.equal(topItems(S, { medal: M.topMedal(), bestTime: 21.37 })[2][1], '0:21.3');
     assert.equal(topItems(S, {}, S.time - 0.5)[1][1], `+${M.PENALTY} s`, 'a miss shows as +3 s for a moment');
     assert.notEqual(topItems(S, {}, S.time - 2)[1][1], `+${M.PENALTY} s`);
@@ -703,7 +703,7 @@ test('start and finish cards (element 22): Jack\'s picks; goal chips, where the 
     T.time = medalTime(T, 4) - 0.2; T.falls = 1;
     const D = M.ladderOf(T, { medal: 3 });
     assert.equal(D.you.at, 0, 'faster than Diamond');
-    assert.equal(D.rungs[0].need, 'The same, clean: every gate, no falls');
+    assert.equal(D.rungs[0].need, 'Fast enough: now every gate, no falls');
     assert.equal(D.you.note, '1 fall');
   } finally { M.SCORE.past = null; }
   const S = newCourse(13);

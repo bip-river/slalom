@@ -32,7 +32,7 @@ export const SHOTS = {
   lift: { mode: 'real', zoom: 1.5, after: 2 },
   giant: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
   narrowing: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, before: 1, after: 4 },
-  single: { mode: 'steps', zoom: 1.5, steps: [[-24, 'One flag, and its pennant points one way.'], [-6, 'Pass on the side it points to.']] },
+  single: { mode: 'steps', zoom: 1.5, steps: [[-24, 'One flag, pointing one way.'], [-6, 'Pass on the side it points to.']] },
   deep: { at: S => patchOf(S, 'deep'), mode: 'slow', zoom: 1.5, slow: [-4, 16, 0.4] },
   lake: { at: S => patchOf(S, 'ice'), mode: 'slow', zoom: 1.5, thumb: true, slow: [-8, 28, 0.4], words: 'Turn early. Your skis slide wide on ice.' },
   tight: { at: S => firstGate(S, (g, i) => S.gates[i + 1] && S.gates[i + 1].y - g.y < 24), mode: 'slow', zoom: 1.5, slow: [-6, 26, 0.45], after: 2 },
@@ -396,8 +396,8 @@ export function medalHero(m, fresh, cer) {
   const name = el('div', 'sl-hname', MEDALS[m]);
   if (graded && fresh) name.style.fontSize = T.name + 'px';
   box.append(stage, name);
-  if (jewel && fresh) { const rule = el('div', 'sl-hrule'); rule.append(el('i')); box.append(rule); box.append(el('div', 'sl-hnew', 'You matched the hint line')); }
-  else if (fresh) box.append(el('div', 'sl-hnew', m === 4 ? 'You matched the hint line!' : 'New medal!'));
+  if (jewel && fresh) { const rule = el('div', 'sl-hrule'); rule.append(el('i')); box.append(rule); box.append(el('div', 'sl-hnew', 'Fast, with every gate and no falls')); }
+  else if (fresh) box.append(el('div', 'sl-hnew', m === 4 ? 'Fast, with every gate and no falls!' : 'New medal!'));
   return box;
 }
 

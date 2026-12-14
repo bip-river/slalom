@@ -363,7 +363,7 @@ export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
 // The new things, in the order the courses teach them: what each is called and the one
 // line that says how to take it.
 export const FEATURES = {
-  single: { name: 'single flags', how: 'Pass each one on the side its pennant points to.' },
+  single: { name: 'single flags', how: 'A gate with only one flag. Pass it on the side the flag points to.' },
   deep: { name: 'deep snow', how: 'It slows you down. Go around it when you can.' },
   ice: { name: 'ice', how: 'It’s fast, and your skis slide wide after every turn. Start each turn early.' },
   tight: { name: 'tight pairs', how: 'Two narrow gates close together. Set up for both at once.' },
@@ -374,15 +374,15 @@ export const FEATURES = {
   crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The sign on top points to the next gate. Fast over the top, you fly: go the arrow’s way before the top, because a rock waits where a straight line lands.' },
   berm: { name: 'banked turns', how: 'Ride high on the banked snow round the turn and you come out faster.' },
   chute: { name: 'tree chutes', how: 'A lane through the trees that closes in as it goes, and from Black on bends. Stay in the middle.' },
-  landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone for 0.3 seconds off. From Black on, some ramps are turned: meet the lip going the way it points, because that’s the way you fly.' },
-  cornice: { name: 'cornices', how: 'An edge with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
+  landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone to take 0.3 seconds off your time. From Black on, some ramps are angled: ski off the lip the way it points, because that’s the way you fly.' },
+  cornice: { name: 'cornices', how: 'A lip of snow over a drop, with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
   ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
-  delay: { name: 'delay gates', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
+  delay: { name: 'gates far across', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
   wall: { name: 'the wall', how: 'A steep drop: you speed up fast and its gates sit far across. Start each turn early and make it round.' },
   pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Set your line before the water, then hold your thumb still and you skim across. Turn on the water, or come in slow, and you sink and wade out.' },
   slush: { name: 'slush', how: 'Soft wet spring snow. It slows you, and a sharp, jerky turn makes it grab your skis: you lurch and lose speed, or fall. Turn early, smooth and round.' },
   flat: { name: 'flats', how: 'A nearly level stretch: you slow down until you stop. Skate across it: flick your thumb a little one way, then the other, again and again. Each flick pushes you on.' },
-  camber: { name: 'off-camber turns', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
+  camber: { name: 'sidehills', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
   gust: { name: 'squalls', how: 'Gusts of wind blow across the hill. Blowing snow streams sideways just before each one. Steer into the wind, or it pushes you off your line.' },
   bridge: { name: 'snow bridges', how: 'A creek crosses the hill. Cross it on a snow bridge: the narrow one is on the line, a wider one is off to the side. Miss and you drop into the creek.' },
 };
@@ -409,7 +409,7 @@ export const SIGS = {
   fork3: { name: 'The Forks', how: 'Narrow, middle or wide. The narrow way is quickest.' },
   rollers: { name: 'Roller Coaster', how: 'Crest after crest, each hiding the next two gates. Trust the arrows.' },
   gully: { name: 'The Gully', how: 'Banked snow round every turn. Ride it high and keep your speed.' },
-  cornice: { name: 'The Cornice', how: 'An edge with no ramp: you fly off it wherever you cross. At dusk.' },
+  cornice: { name: 'The Cornice', how: 'A lip of snow over a drop: you fly off it wherever you cross. At dusk.' },
   narrows: { name: 'The Narrows', how: 'Tree chutes that close in as you go.' },
   kickers: { name: 'Big Air', how: 'Long jumps one after another, and each landing zone is smaller.' },
   lamp: { name: 'Moonless', how: 'Night with no lanterns. Only your lamp lights the gates.' },
@@ -1994,12 +1994,12 @@ export const CHALLENGES = {
   giant: { text: 'Touch no flag, no falls', ok: (S, T) => !T.touch && !S.falls },
   narrowing: NO_TOUCH,
   single: { text: 'Every flag passed on its side', ok: (S, T) => !S.missed },
-  deep: { text: 'Under half a second in deep snow', ok: (S, T) => T.deep < 0.5 },
+  deep: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5 },
   lake: NO_TOUCH,
   tight: NO_TOUCH,
-  jump: { text: 'No hard landings', ok: (S, T) => !T.hard && !S.falls },
-  dawn: { text: 'Under half a second in deep snow', ok: (S, T) => T.deep < 0.5 },
-  field: { text: 'No wobble on the bumps', ok: (S, T) => !T.wobble },
+  jump: { text: 'Land every jump without crashing down', ok: (S, T) => !T.hard && !S.falls },
+  dawn: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5 },
+  field: { text: 'Never hit a bump head on', ok: (S, T) => !T.wobble },
   alley: NO_TOUCH,
   fork3: { text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks },
   rollers: { text: 'Fly off every crest', ok: (S, T) => T.hop >= count(S, 'crests') },
@@ -2027,14 +2027,14 @@ export function nextGoal(S, s, ladder = false) {
   if (!SCORE.next || !timed(S)) return '';
   if (ladder) {                    // the ladder shows the medals: say only what it doesn't
     const c = challengeOf(S);
-    if (S.missed) return `Every gate next: you missed ${S.missed}.`;
+    if (S.missed) return `Next: make every gate. You missed ${S.missed}.`;
     if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Challenge: ${c.text.toLowerCase()}.`;
     return (s.medal || 0) >= topMedal() ? 'Everything here is done. Beat your best.' : '';
   }
   const t = total(S), have = s.medal || 0, top = topMedal();
   if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
   if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
-  if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: the same, clean (every gate, no falls) for Diamond.';
+  if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough, so do it again with every gate and no falls.';
   if (have < top) {
     const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
     if (gap > 0 && gap <= 3) return `Next: ${MEDALS[m].toLowerCase()}, ${gap.toFixed(1)} s faster.`;
@@ -2181,7 +2181,7 @@ export function topItems(S, s = {}, missAt = null, best = 0) {
   const clock = flash && MISS.bar ? ['Time', time, 'sl-miss'] : ['Time', time];
   if (T.items !== 'goal') return [gate, ['Missed', S.missed], clock];
   const have = (s && s.medal) || 0;
-  const goal = have < topMedal() ? [MEDALS[have + 1], fmtRun(medalTime(S, have + 1)).slice(0, -1)] : ['Best', s && s.bestTime != null ? fmtRun(s.bestTime).slice(0, -1) : '\u2013'];
+  const goal = have < topMedal() ? [`For ${have + 1 === 4 ? MEDALS[4] : MEDALS[have + 1].toLowerCase()}`, fmtRun(medalTime(S, have + 1)).slice(0, -1)] : ['Best', s && s.bestTime != null ? fmtRun(s.bestTime).slice(0, -1) : '\u2013'];
   return [gate, clock, goal];
 }
 // The strip across the top of the slope (TOPBAR.strip): progress down the course, each gate's
@@ -2216,8 +2216,8 @@ export function ladderOf(S, s) {
   const gap = m => Math.max(0.01, Math.round((t - medalTime(S, m)) * 100) / 100);
   const need = m => {
     const slow = t > medalTime(S, m), clean = m === 4 && dirty(S);
-    if (!slow) return clean ? 'The same, clean: every gate, no falls' : '';
-    return `${gap(m).toFixed(2)} s faster` + (m === 4 ? (clean ? ', and clean' : ', clean') : '');
+    if (!slow) return clean ? 'Fast enough: now every gate, no falls' : '';
+    return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : '');
   };
   const rungs = [];
   for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: m === 4 && have < 4 ? 'and every gate, no falls' : '' });
@@ -2566,20 +2566,20 @@ export default class Slalom {
   }
 
   get rules() {
-    return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond asks for more: a time well under gold, with every gate and no falls.\n` +
+    return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
-      (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
-      (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
-      'New things: From the Blue run on, each course brings one. A single flag: pass on the side its pennant points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
-      'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a kicker line, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
-      'Backcountry: Opens when Blue is finished, with new things of its own. Delay gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' Off-camber turns tilt away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + (GUST.on ? ' Squalls blow across an open ridge: the blowing snow shows each gust, so aim into the wind.' : '') + '\n' +
-      (FLATS.on ? 'Spring: Opens when Blue is finished too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
+      (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time, gate by gate, against a good clean run.' : '') + '\n' : '') +
+      (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' : '') + '\n' : '') +
+      'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
+      'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns, a cornice you fly off, chutes that close in, a line of big jumps, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
+      'Backcountry: Opens with bronze on every Blue course, and has new things of its own. Some gates sit far across the hill: start the turn early and make one big round arc.' + (BRIDGE.on ? ' Snow bridges cross a creek: the narrow one is on the line, the wide one is soft and off to the side. Miss and you drop into the creek.' : '') + (CAMBER.on ? ' On a sidehill the slope tilts away from the turn and your skis slide out: come in high and turn early.' : '') + (WALL.on ? ' The wall is a steep drop: you speed up fast and its gates sit far across, so start each turn early.' : '') + (GUST.on ? ' Squalls blow across an open ridge: the blowing snow shows each gust, so aim into the wind.' : '') + '\n' +
+      (FLATS.on ? 'Spring: Opens with bronze on every Blue course too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
       (SLUSH.on ? 'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' : '') +
       (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. A ghost skis with you as a soft blue light when it’s near: the pace of the next medal you haven’t won on that course, then, once you have gold, your best run. Each gate shows how far ahead (green) or behind (red) of it you are. You can turn it off in the menu.';
+      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. You can turn it off in the menu (Pace ghost).';
   }
 
   start() {
@@ -2648,8 +2648,9 @@ export default class Slalom {
       if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
       // racing a medal's pace until you've won it here, then your best
       const won = statsOf(S.mode, S.course).medal || 0;
-      if (GHOSTS.target === 'gold' && won < 3) this.ghost = paceGhost(S, 3);
-      if (GHOSTS.target === 'next' && won < topMedal()) this.ghost = paceGhost(S, won + 1);
+      this.ghostVs = 'your best';
+      if (GHOSTS.target === 'gold' && won < 3) { this.ghost = paceGhost(S, 3); this.ghostVs = 'gold'; }
+      if (GHOSTS.target === 'next' && won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
     }
     this.fit();
     this.refresh();
@@ -2667,10 +2668,10 @@ export default class Slalom {
     if (S && S.started && !S.ended && passed(S) >= 3) {
       this.loop.hold();
       this.shell.dialog({
-        title: 'Start again?',
-        text: 'You’ll lose this run.',
+        title: 'Start over?',
+        text: 'This run won’t count.',
         center: true,
-        actions: [{ label: 'Keep going' }, { label: 'Start again', primary: true, onTap: () => this.newRun() }],
+        actions: [{ label: 'Keep going' }, { label: 'Start over', primary: true, onTap: () => this.newRun() }],
       });
     } else this.newRun();
   }
@@ -2779,7 +2780,7 @@ export default class Slalom {
         // (a miss shows its own red chip, not a green "ahead" against the ghost: MISS.chip)
         if (this.ghostOn && this.ghost && (e.made || !MISS.chip)) {
           const t = ghostTimeAt(this.ghost, e.gate.y);
-          if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time };
+          if (t != null) this.gap = { v: Math.round((S.time - t) * 10) / 10, at: S.time, vs: this.ghostVs };
         }
         if (this.gaps && this.lineGhost) { const t = ghostTimeAt(this.lineGhost, e.gate.y); this.gaps.push(t != null ? S.time - t : null); }
       }
@@ -2858,24 +2859,24 @@ export default class Slalom {
         if (CARDS.finish === 'clean' && CARDS.ladder && S.mode !== 'open') { const L = ladderOf(S, rec.stats); bits.push(CARD.ladder(L.rungs, L.you, fmtRun)); }
         const at = atOf(rec.medal > 0 ? have : 0);
         if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goals, false, CEREMONY.chips === 'ring' ? fresh : null, at));
-        if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'the hint line'));
+        if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'a good clean run'));
         const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
         const won = fresh.filter(Boolean).length;
         if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at, ...cerSound() });
         if (CARDS.finish === 'clean') {
           this.shell.dialog({
-            title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
+            title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course)} finished`,
             node, nodeFirst: true,
             text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, nextGoal(S, rec.stats, CARDS.ladder && S.mode !== 'open')].filter(Boolean).join(' '),
             center: true,
             rows: [
               ...(S.missed && !(CARDS.ladder && S.mode !== 'open') ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
               ...(S.falls ? [['Falls', S.falls]] : []),
-              ...(S.bonus ? [['Landings', `−${S.bonus} s`]] : []),
+              ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
             ],
             actions: [
               { label: 'Close' },
-              { label: 'Again', primary: !more && !toOpen, onTap: () => this.newRun() },
+              { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
               ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
               ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
             ],
@@ -3004,7 +3005,7 @@ export default class Slalom {
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
-      gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
+      gap: this.gap && !S.ended && S.time - this.gap.at < GAP_FOR ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAP_FOR - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
@@ -3044,7 +3045,7 @@ export default class Slalom {
     else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
     else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
     else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
-    else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) say = 'This ramp is turned. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.';
+    else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.';
     else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
     else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
     else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
@@ -3178,8 +3179,8 @@ export default class Slalom {
     return [
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
-      { label: 'New run', onTap: () => this.askNew() },
-      { label: 'Ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
+      { label: 'Start over', onTap: () => this.askNew() },
+      { label: 'Pace ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
       { label: 'Strategy', hint: guideHint('slalom'), onTap: () => this.shell.guide('slalom') },
@@ -3198,15 +3199,15 @@ export default class Slalom {
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],
-          ['Runs finished', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
-          ['Clean runs', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
+          ['Finishes', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
+          ['Every gate, no falls', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
         ] },
         { name: 'Today’s course', rows: [
           ['Days skied', fmtNum(daily.days || 0)],
           ['Days with a medal', fmtNum(daily.medals || 0)],
         ] },
         { name: 'Open hill', rows: [
-          ['Runs', fmtNum(open.played)],
+          ['Times played', fmtNum(open.played)],
           ['Most gates', open.bestScore == null ? '–' : fmtNum(open.bestScore)],
           ['Most in a row', fmtNum(open.bestStreak || 0)],
         ] },
