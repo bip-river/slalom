@@ -20,7 +20,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 // The arcade release this copy of the game came from (tools/sync/source.json has the commit).
 export const FROM_ARCADE = '0.61.0';
 
@@ -381,6 +381,13 @@ function dialog(opts) {
     s._back = back ? () => { shut(); back(); } : shut;
     box.append(navBar(opts.title, { back: back && s._back, close: shut }));
   } else box.append(el('h2', { text: opts.title }));
+  // opts.shut: a ✕ in the corner closes it, in place of a Close button at the bottom
+  if (opts.shut && !page) {
+    const x = el('button', { class: 'dialog-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
+    x.addEventListener('click', () => closeNode(s));
+    box.classList.add('has-x');
+    box.append(x);
+  }
   if (opts.node && opts.nodeFirst) box.append(opts.node);   // a game's own piece, ahead of the words
   // Text with line breaks is a list of short lines: each starts on its own, a blank line
   // starts a new group, and a lead-in label ("Goal:") is set in bold so lines can be told apart.
@@ -476,7 +483,8 @@ function dialog(opts) {
   }
   const actions = page ? [] : opts.actions || [{ label: 'Close', primary: true }];
   // Three or more buttons are stacked, the main one on top, so none of them wraps.
-  const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') });
+  // opts.stick: the buttons stay in sight at the bottom of the card while the rest scrolls
+  const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') + (opts.stick ? ' stick' : '') });
   let primary = null;
   for (const a of actions) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
@@ -588,6 +596,13 @@ function patchTool(id, patch) {
 
 // Opened from the Home Screen (or, later, as an App Store app) rather than in a Safari tab.
 const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+// In Safari on an iPhone or iPad, not yet on the Home Screen: the game offers the tip once, after
+// its first finish (Jack, 2026-12-14), not as a toast at every launch.
+const iosTab = (() => {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return ios && !standalone;
+})();
 
 // ---------- strategy guides and lessons ----------
 
@@ -655,7 +670,7 @@ const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
-  sheet, dialog, toast, change,
+  sheet, dialog, toast, change, iosTab,
   lesson: lessonBar,
   guide: openGuide,
   howto: openHowto,
@@ -909,15 +924,6 @@ document.addEventListener('dblclick', e => e.preventDefault());
 haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
-// In Safari on an iPhone, once: how to put the app on the Home Screen.
-{
-  const ua = navigator.userAgent || '';
-  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios && !standalone && !sessionStorage.getItem('slalom:tip')) {
-    sessionStorage.setItem('slalom:tip', '1');
-    setTimeout(() => toast('To play full screen, tap Share, then Add to Home Screen.'), 1500);
-  }
-}
 
 // Scores that use recordings: the chosen one's are fetched now, so they are ready by the
 // first touch; all the others a while later, so every Score then works offline.
