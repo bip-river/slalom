@@ -54,6 +54,7 @@ const FILES = [
   'js/core/sound.js',
   'js/core/soundart.js',
   'js/core/store.js',
+  'js/core/switches.js',
   'js/core/util.js',
   'js/core/voices.js',
   'js/core/water.js',

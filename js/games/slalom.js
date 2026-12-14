@@ -25,7 +25,7 @@ import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
 import { drawnSize } from './slalompaper.js';
 import * as CARD from './slalomcards.js';
-import { trailMap } from './slalommap.js';
+import { runMark, trailMap } from './slalommap.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -2371,7 +2371,7 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond asks for more: a time well under gold, with every gate and no falls.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond asks for more: a time well under gold, with every gate and no falls.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
@@ -2457,6 +2457,8 @@ export default class Slalom {
     }
     this.fit();
     this.refresh();
+    // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
+    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode));
     this.draw(0);
     this.showBanner();
     sound.progress(progress(S));
@@ -2889,14 +2891,18 @@ export default class Slalom {
   }
 
   pickRun() {
+    const back = this.shell.back ? this.shell.back() : null;     // opened from the menu: ‹ Menu goes back to it
     this.loop.hold();
-    if (MAP.on) { this.showMap(); return; }
+    if (MAP.on) { this.showMap(back); return; }
     this.shell.sheet({ title: 'Courses', items: this.runItems() });
   }
 
   // The trail map, or the same signs as a list (whichever was used last): a layer over the
   // slope, closed by ✕, Escape, or picking a course. Hint has nothing to show under it.
-  showMap() {
+  // The course's name in the top bar opens the map too.
+  onTitle() { if (!this.mapEl && !this.dead) this.pickRun(); }
+
+  showMap(back = null) {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { locked: MAP.locked, marks: MAP.marks, open: MAP.open, text: MAP.text },
@@ -2905,6 +2911,7 @@ export default class Slalom {
       onPick: s => this.mapPick(s),
       onView: v => store.set('opt:slalom:courses', v),
       onClose: () => this.closeMap(),
+      onBack: back ? () => { this.closeMap(); back(); } : null,
     });
     // the slope steers from any touch: the map keeps its own
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) map.addEventListener(t, e => e.stopPropagation(), { passive: true });

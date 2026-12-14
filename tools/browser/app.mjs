@@ -13,7 +13,10 @@ await page.goto(BASE);
 await page.waitForFunction(() => window.slalom && window.slalom.game && window.slalom.game.S, null, { timeout: 15000 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${SHOTS}/app-open.png` });
-ok(await G(() => document.title === 'Slalom' && document.querySelector('#play-title').textContent === 'Slalom'), 'opens straight into Slalom');
+ok(await G(() => /Slalom$/.test(document.title) && !!window.slalom.game.S), 'opens straight into Slalom');
+// the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
+const named = await G(() => { const b = document.querySelector('#play-title .bar-name'); return b && b.querySelector('.bar-mark svg') ? b.innerText.trim() : ''; });
+ok(named && named.toLowerCase() !== 'slalom', 'the top bar names the course: ' + named);
 ok(await G(() => !document.querySelector('#home') && !document.querySelector('#btn-back')), 'no game list and no back button');
 
 // the gear: Settings, with Slalom's music
@@ -36,10 +39,48 @@ await page.click('#btn-menu');
 await page.waitForTimeout(300);
 ok(await G(() => !!document.querySelector('.sheet.menu')), 'the game menu opens');
 await page.screenshot({ path: `${SHOTS}/app-menu.png` });
+ok(await G(() => document.querySelector('.menu-head .sheet-title').textContent.trim().length > 0 && !!document.querySelector('.menu-head .page-x')), 'the menu has its name and ✕');
+ok(await G(() => document.querySelectorAll('.menu-sws [role=switch]').length === 2 && !document.querySelector('.menu-vol')), 'the menu has two sound switches, Music and Sounds, and no slider');
 await page.locator('.menu-act >> text=Music').click();
 await page.waitForTimeout(300);
 const shelf = await G(() => document.querySelector('.shelf') && document.querySelector('.shelf').innerText);
 ok(shelf && /Crisp/.test(shelf) && /Suggested/.test(shelf), 'the Music shelf has Crisp, suggested');
+// one stack: ‹ Menu goes back to the menu, ✕ back to the run
+await page.locator('.shelf .page-back').click();
+await page.waitForTimeout(300);
+ok(await G(() => !!document.querySelector('.sheet.menu') && !document.querySelector('.shelf')), '‹ Menu on the Music shelf goes back to the menu');
+await page.locator('.menu-act >> text=How to play').click();
+await page.waitForTimeout(600);
+ok(await G(() => { const d = document.querySelector('.dialog.page'); return d && d.querySelector('.page-back') && d.querySelector('.page-x') && !d.querySelector('.dialog-actions'); }), 'How to play is a page: ‹ Menu, ✕, no Close at the bottom');
+await page.locator('.dialog.page .page-x').click();
+await page.waitForTimeout(200);
+ok(await G(() => !document.querySelector('#overlay').children.length), '✕ goes back to the run');
+await page.click('#btn-menu');
+await page.waitForTimeout(300);
+await page.locator('.menu-act >> text=Statistics').click();
+await page.waitForTimeout(300);
+await page.locator('.dialog.page .page-back').click();
+await page.waitForTimeout(300);
+ok(await G(() => !!document.querySelector('.sheet.menu')), '‹ Menu on Statistics goes back to the menu');
+await page.locator('.menu-wide >> text=Courses').click();
+await page.waitForTimeout(400);
+ok(await G(() => !!document.querySelector('.sm-map .sm-back')), 'Courses from the menu has ‹ Menu');
+await page.locator('.sm-map .sm-back').click();
+await page.waitForTimeout(300);
+ok(await G(() => !document.querySelector('.sm-map') && !!document.querySelector('.sheet.menu')), '‹ Menu on the map goes back to the menu');
+await G(() => document.querySelector('#overlay').replaceChildren());
+await page.waitForTimeout(200);
+await page.click('#play-title .bar-name');
+await page.waitForTimeout(400);
+ok(await G(() => !!document.querySelector('.sm-map') && !document.querySelector('.sm-map .sm-back')), 'the course name opens the map (✕ only)');
+await page.locator('.sm-map .sm-close').click();
+await page.waitForTimeout(300);
+// the two switches: Music off quiets the band; Sounds off quiets the rest
+await page.click('#btn-menu');
+await page.waitForTimeout(300);
+await page.locator('.menu-sw >> text=Music').click();
+ok(await G(() => window.slalom.game && document.querySelector('.menu-sw').getAttribute('aria-checked') === 'false' && localStorage.getItem('slalom:opt:music') === 'false'), 'Music switches off');
+await page.locator('.menu-sw >> text=Music').click();
 await G(() => document.querySelector('#overlay').replaceChildren());
 await page.waitForTimeout(200);
 
@@ -63,6 +104,7 @@ await page.waitForTimeout(300);
 const y0 = await G(() => window.slalom.game.S.y);
 await page.waitForTimeout(600);
 ok(await G(() => window.slalom.game.loop.held) && (await G(() => window.slalom.game.S.y)) === y0, 'the gear holds the run');
+ok(await G(() => !!document.querySelector('.set-nav .set-x') && [...document.querySelectorAll('.set [role=switch] .set-what')].map(n => n.firstChild.textContent).join() .startsWith('Music,Sounds') && !document.querySelector('.set input[aria-label=Volume]')), 'Settings has ✕ and the Music and Sounds switches, no volume slider');
 await G(() => document.querySelector('#overlay').replaceChildren());
 
 // saves under the app's own name

@@ -418,6 +418,8 @@ function markSvg(look, size = 24, col) {
 
 export const subOf = (s, marks, long) => (!s.open ? s.why : marks === 'full' ? [s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]}${long ? ' goals' : ''}` : ''].filter(Boolean).join(' · ') : marks === 'medal' ? s.best || '' : '');
 const lookOf = s => (s.run === 'daily' ? { mark: 'flag' } : s.run === 'open' ? { mark: 'bowl' } : RUN_LOOK[s.run]);
+// A run's mark on its own (the top bar shows it by the course's name): run is 0-5, 'daily' or 'open'.
+export const runMark = (run, size = 20) => markSvg(lookOf({ run }), size);
 const labelOf = s => [s.name, s.runName, s.open ? '' : s.why, s.medal ? ['', 'bronze', 'silver', 'gold', 'Diamond'][s.medal] + ' medal' : '', s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]} goals` : ''].filter(Boolean).join(', ');
 // the enamel plate: the run's mark on white, ringed in its medal's metal, goal pips under it
 function plateOf(s) {
@@ -551,7 +553,8 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 
 // signs: [{ id, run (0-5, 'daily', 'open'), k, n, name, runName, open, why, medal, goals: [met, of], best, here }]
 // opts: { look: { locked: 'cloud'|'hide', marks: 'full'|'medal'|'name', open: 'here'|'far', text: px },
-//         view: 'map'|'list', runs: run names in order, onPick(sign), onView(view), onClose, title }
+//         view: 'map'|'list', runs: run names in order, onPick(sign), onView(view), onClose, title,
+//         onBack (when the menu opened it: a ‹ Menu button, and the left-edge swipe goes there) }
 export function trailMap(signs, opts = {}) {
   const look = { locked: 'cloud', marks: 'full', open: 'here', text: 13, ...(opts.look || {}) };
   const root = el('div', 'sm-map');
@@ -564,7 +567,13 @@ export function trailMap(signs, opts = {}) {
   seg.append(bMap, bList);
   const close = el('button', 'sm-close', '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
   close.addEventListener('click', () => opts.onClose && opts.onClose());
+  if (opts.onBack) {
+    const back = el('button', 'sm-back', '‹ Menu'); back.type = 'button';
+    back.addEventListener('click', () => opts.onBack());
+    bar.append(back);
+  }
   bar.append(el('h2', 'sm-title', opts.title || 'Courses'), seg, close);
+  root._back = opts.onBack || opts.onClose || null;      // a swipe in from the left edge (js/main.js)
   const scroll = el('div', 'sm-scroll');
   // step back out to the whole mountain; and, far off, what a tap does
   const out = el('button', 'sm-out'); out.type = 'button'; out.hidden = true;

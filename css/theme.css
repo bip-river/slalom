@@ -159,3 +159,47 @@ html.sl-night .rt-banner i:not(.sl-go) { color: var(--race-hi); }
   .set-back, .set-art, .menu-act svg, .menu-vol svg { color: var(--race-hi); }
   .dialog .fig-say b { color: var(--race-hi); }
 }
+
+/* The top bar's name: the course you're on, with its run's mark; a tap opens the trail map. */
+.bar-title { min-width: 0; display: flex; justify-content: center; }
+.bar-name { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.bar-name:active { background: #16263a12; }
+.bar-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #16263a26; }
+.bar-mark svg { width: 20px; height: 20px; }
+.bar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(14px, 4.2vw, 17px); }
+html.sl-night .bar-name:active { background: #ffffff1c; }
+
+/* One stack of pages: ‹ Menu on the left, the page's name, ✕ on the right. */
+.page-nav { position: sticky; top: -24px; z-index: 3; display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); align-items: center;
+  margin: -24px -20px 10px; padding: 6px 4px; background: inherit; border-bottom: 1px solid var(--line); border-radius: 14px 14px 0 0; }
+.page-back { justify-self: start; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--race); font: inherit; font-size: 16px; white-space: nowrap; }
+.page-title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px !important; line-height: 1.2; }
+.page-x, .set-x { justify-self: end; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+.page-x:active, .set-x:active, .page-back:active { background: #16263a12; }
+.dialog.page { padding-top: 24px; padding-bottom: calc(var(--sab, 0px) + 22px); }
+.dialog.page .page-nav { background: var(--snow, #f7f9fb); }
+.sheet.menu .page-nav { margin: 0 0 10px; border: 0; border-radius: 14px; background: #fff; position: static; }
+.menu-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px 4px; }
+.menu-head .sheet-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-head .page-x { color: #f7f9fb; background: #f7f9fb24; }
+
+/* The menu's two sound switches, side by side. */
+.menu-sws { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; background: none !important; box-shadow: none !important; }
+.menu-sw { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 16px;
+  box-shadow: 0 4px 12px -4px #0b1d3366; text-align: left; }
+.menu-sw svg { flex: none; color: var(--race); }
+.menu-sw .menu-name { flex: 1; min-width: 0; }
+.menu-sw .set-switch { flex-basis: 44px; height: 26px; }
+.menu-sw .set-switch::after { width: 20px; height: 20px; }
+.menu-sw[aria-checked="true"] > .set-switch::after { transform: translateX(18px); }
+
+@media (prefers-color-scheme: dark) {
+  .dialog.page .page-nav { background: #141c26; }
+  .sheet.menu .page-nav { background: #1a2430; }
+  .page-x, .set-x { color: #e9eef2; }
+  .page-back { color: var(--race-hi); }
+  .page-x:active, .set-x:active, .page-back:active { background: #ffffff12; }
+  .menu-sw { background: #1a2430; color: #e9eef2; }
+  .menu-sw svg { color: var(--race-hi); }
+}

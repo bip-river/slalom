@@ -46,8 +46,12 @@ export function openSettings(ctx, page = 'home') {
   const back = el('button', { class: 'set-back', type: 'button' });
   const title = el('h2', { class: 'set-title' });
   const body = el('div', { class: 'set-body' });
-  box.append(el('div', { class: 'set-nav' }, back, title, el('span', { class: 'set-back', 'aria-hidden': 'true' })), body);
+  // ‹ back a page on the left, ✕ straight back to the run on the right (Jack, 2026-12-14)
+  const x = el('button', { class: 'set-x', type: 'button', 'aria-label': 'Close', html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>' });
+  box.append(el('div', { class: 'set-nav' }, back, title, x), body);
   const close = () => { stop(); box.remove(); };
+  x.addEventListener('click', () => close());
+  box._back = () => back.click();      // a swipe in from the left edge
   const home = ctx.game ? ctx.game.name : 'Games';
 
   let marks = [];

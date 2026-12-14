@@ -250,3 +250,6 @@
 .slc-medal .sl-msvg { width: 46px; height: auto; }
 .slc-locked { display: grid; place-items: center; height: 150px; border-radius: 12px; background: repeating-linear-gradient(135deg, #16263a08 0 10px, #16263a12 10px 20px); color: var(--ink-soft); font-size: 15px; text-align: center; padding: 0 20px; }
 .dialog .tips li > .slc-fig, .dialog .tips li > .slc-pair, .dialog .tips li > .slc-locked { margin-left: -1.4em; }
+.sm-back { flex: none; min-height: 40px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #c8322a; font: inherit; font-size: 16px; white-space: nowrap; }
+.sm-back:active { background: #16263a12; }
+.sm-back + .sm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
