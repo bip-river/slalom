@@ -7,6 +7,7 @@ import * as C from './slalomcrest.js';
 import * as N from './slalomsnow.js';
 import * as T from './slalomterrain.js';
 import * as TR from './slalomtrees.js';
+import * as TH from './slalomthings.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -1057,6 +1058,14 @@ export function drawScene(g, view, S, o) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   P.setDpr(dpr);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
+  // a gust shakes snow off the trees it crosses (TREES.look 'paint': a little motion, Jack's pick)
+  if (TR.TREES.look === 'paint' && S.gusts && S.gusts.length && !S.ended && P.LIFE.shake) {
+    for (const t of S.obs) {
+      if (t.kind !== 'tree' || t.y < top - 4 || t.y > bottom) continue;
+      const gu = gustAt(S, t.y) / (GUST.push || 1);
+      if (Math.abs(gu) > 0.35 && Math.random() < 0.025 * Math.abs(gu)) P.shed(S, t.x, t.y - 6, Math.sign(gu), 2 + Math.floor(Math.random() * 3));
+    }
+  }
 
   // the snow itself: its surface, the light on it, and the marks on it
   // by dusk and night, glints show only where the lamp or a lantern lights the snow
@@ -1132,6 +1141,9 @@ export function drawScene(g, view, S, o) {
     if (TR.TREES.look === 'paint' && (t.kind === 'tree' || t.kind === 'birch')) {
       // painted trees (slalomtrees.js): the tree's own silhouette laid on the snow, then its hollow
       if (P.WOODS.shadow) TR.drawShadow(g, u, S, t, t.big ? 1.75 : 1.3, shadowsAt(S, o, t.x, t.y), dpr);
+      P.foot(g, u, hitRadius(t), tall, []);
+    } else if (TH.THINGS.rocks === 'paint' && t.kind === 'rock') {
+      if (P.WOODS.shadow) TH.drawRockShadow(g, u, S, t, 1.25 * P.drawnSize('rock', n) / 1.075, shadowsAt(S, o, t.x, t.y), dpr);
       P.foot(g, u, hitRadius(t), tall, []);
     } else P.foot(g, u, hitRadius(t), tall, shadowsAt(S, o, t.x, t.y));
     g.restore();
@@ -1242,8 +1254,15 @@ export function drawScene(g, view, S, o) {
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
       const shake = it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0;
-      if ((k === 'tree' || k === 'birch') && TR.TREES.look === 'paint') TR.drawTree(g, u, S, it.t, it.t.big ? 1.75 : 1.3, shake, dpr);
-      else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); P.log(g, u, it.t.half, n); } else if (k === 'rock') P.rock(g, u * 1.25, n); else if (k === 'birch') P.birch(g, u * 1.3, n);
+      if ((k === 'tree' || k === 'birch') && TR.TREES.look === 'paint') {
+        // in a gust the trees lean with it and sway (a little motion, Jack's pick)
+        const gu = S.gusts && S.gusts.length ? gustAt(S, it.t.y) / (GUST.push || 1) : 0;
+        const sway = gu ? gu * 0.035 + Math.sin(S.time * 3.1 + n) * 0.025 * Math.abs(gu) : 0;
+        TR.drawTree(g, u, S, it.t, it.t.big ? 1.75 : 1.3, shake, dpr, sway);
+      }
+      else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); if (TH.THINGS.logs === 'paint') TH.drawLog(g, u, S, it.t, dpr); else P.log(g, u, it.t.half, n); }
+      else if (k === 'rock') { if (TH.THINGS.rocks === 'paint') TH.drawRock(g, u, S, it.t, 1.25 * P.drawnSize('rock', n) / 1.075, dpr); else P.rock(g, u * 1.25, n); }
+      else if (k === 'birch') P.birch(g, u * 1.3, n);
       else if (k === 'tower') P.tower(g, u * 1.3, S.time, hitRadius(it.t) / 1.3);
       else P.pine(g, u * (it.t.big ? 1.75 : 1.3), n, it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0);
     } else if (it.gate) {

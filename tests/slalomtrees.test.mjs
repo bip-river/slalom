@@ -36,3 +36,13 @@ test('trees: a course plays exactly as before (drawing only)', () => {
   assert.equal(TR.treeOf(S, t), a, 'kept after the first look');
   assert.equal(structuredClone(S).obs.length, S.obs.length, 'a run still copies');
 });
+
+test('rocks and logs: painted by default, kinds by place', async () => {
+  const TH = await import('../js/games/slalomthings.js');
+  assert.deepEqual(TH.THINGS, { rocks: 'paint', logs: 'paint' });
+  assert.deepEqual(TH.THINGS_V1, { rocks: 'today', logs: 'today' });
+  const count = p => { const c = {}; for (let n = 0; n < 3000; n++) { const k = TH.rockKindOf(n * 3.7 + 0.2, p); c[k] = (c[k] || 0) + 1; } return c; };
+  const lodge = count('lodge'), summit = count('summit');
+  assert.ok(!lodge.crag && !lodge.split, 'no jagged or split rock by the lodge');
+  assert.ok(summit.crag > 700 && !summit.pair, 'crags up top');
+});

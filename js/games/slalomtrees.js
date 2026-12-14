@@ -270,16 +270,22 @@ const SPR = new Map(), VARIANTS = 10;
 const BOX = { x0: -6.5, x1: 7.5, y0: -17, y1: 1.6 };     // a sprite's extent, in units from the foot
 // A tree's picture and its silhouette (for the shadow), painted at U px a unit.
 function spriteOf(kind, v, load, U, dpr) {
-  const key = `${kind}|${v}|${load.toFixed(2)}|${U.toFixed(2)}|${dpr}`;
+  return sprite(`${kind}|${v}|${load.toFixed(2)}`, U, dpr, f => paintTree(f, kind, v, load));
+}
+// A painted thing, cached: paint(g) paints it at 1 unit = 1 with its foot at (0, 0), inside box
+// (units from the foot). Trimmed to what was painted, lifted like cut paper, with a softened
+// silhouette for its shadow. Shared with slalomthings.js (rocks, logs, the ski area's kit).
+export function sprite(name, U, dpr, paint, box = BOX, lift = 0.6) {
+  const key = `${name}|${U.toFixed(2)}|${dpr}`;
   let s = SPR.get(key);
   if (s) return s;
   if (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined') return null;
   const canvas = (W, H) => (typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }));
-  const FW = Math.ceil((BOX.x1 - BOX.x0) * U * dpr), FH = Math.ceil((BOX.y1 - BOX.y0) * U * dpr);
-  // the tree, once into a scratch
+  const FW = Math.ceil((box.x1 - box.x0) * U * dpr), FH = Math.ceil((box.y1 - box.y0) * U * dpr);
+  // the thing, once into a scratch
   const flat = canvas(FW, FH), f = flat.getContext('2d', { willReadFrequently: true });
-  f.setTransform(U * dpr, 0, 0, U * dpr, -BOX.x0 * U * dpr, -BOX.y0 * U * dpr);
-  paintTree(f, kind, v, load);
+  f.setTransform(U * dpr, 0, 0, U * dpr, -box.x0 * U * dpr, -box.y0 * U * dpr);
+  paint(f);
   // trimmed to what was painted (plus room for the lift and the soft shadow): less to copy each frame
   let x0 = FW, y0 = FH, x1 = 0, y1 = 0;
   const px = f.getImageData(0, 0, FW, FH).data;
@@ -290,7 +296,7 @@ function spriteOf(kind, v, load, U, dpr) {
   const W = x1 - x0, H = y1 - y0;
   // lifted off the snow like cut paper
   const pic = canvas(W, H), g = pic.getContext('2d');
-  g.shadowColor = LIFT; g.shadowOffsetX = 0.42 * U * dpr; g.shadowOffsetY = 0.54 * U * dpr; g.drawImage(flat, -x0, -y0);
+  g.shadowColor = LIFT; g.shadowOffsetX = 0.7 * lift * U * dpr; g.shadowOffsetY = 0.9 * lift * U * dpr; g.drawImage(flat, -x0, -y0);
   // the silhouette, flat blue, for the shadow on the snow, softened once here (a few offset
   // copies) so the needles don't print as hatching
   const sil = canvas(W, H), h = sil.getContext('2d');
@@ -298,7 +304,7 @@ function spriteOf(kind, v, load, U, dpr) {
   for (const [dx, dy] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [R * 0.7, R * 0.7], [-R * 0.7, R * 0.7], [R * 0.7, -R * 0.7], [-R * 0.7, -R * 0.7]]) { h.globalAlpha = 0.3; h.drawImage(flat, dx - x0, dy - y0); }
   h.globalAlpha = 1; h.globalCompositeOperation = 'source-in'; h.fillStyle = 'rgb(110,135,165)'; h.fillRect(0, 0, W, H);
   // ox, oy: where its top left sits from the foot, in px
-  s = { pic, sil, W: W / dpr, H: H / dpr, ox: BOX.x0 * U + x0 / dpr, oy: BOX.y0 * U + y0 / dpr };
+  s = { pic, sil, W: W / dpr, H: H / dpr, ox: box.x0 * U + x0 / dpr, oy: box.y0 * U + y0 / dpr };
   if (SPR.size > 260) SPR.delete(SPR.keys().next().value);
   SPR.set(key, s);
   return s;
@@ -328,11 +334,11 @@ function spriteFor(T, U, dpr) {
   T.sp = spriteOf(T.kind, T.v, T.load, U, dpr); T.U = U; T.dpr = dpr;
   return T.sp;
 }
-export function drawTree(g, u, S, t, k, shake = 0, dpr = 1) {
+export function drawTree(g, u, S, t, k, shake = 0, dpr = 1, sway = 0) {
   const T = treeOf(S, t), U = u * k * 1.15, sp = spriteFor(T, U, dpr), sc = T.s / 1.15;
   if (!sp) { g.save(); g.scale(u * k * T.s, u * k * T.s); paintTree(g, T.kind, T.v, T.load); g.restore(); return; }
   g.save();
-  if (shake) g.rotate(shake * Math.sin(shake * 40) * 0.06);
+  if (shake || sway) g.rotate(shake * Math.sin(shake * 40) * 0.06 + sway * (T.kind === 'snag' ? 0.3 : 1));
   g.scale(sc, sc);
   g.drawImage(sp.pic, sp.ox, sp.oy, sp.W, sp.H);
   g.restore();
@@ -353,21 +359,26 @@ export function drawShadow(g, u, S, t, k, sh, dpr = 1) {
     if (!d || d.alpha < 0.02) continue;
     g.save();
     g.globalAlpha = Math.min(1, 0.3 * d.alpha);
-    g.rotate(-d.a);
-    // stood up the other way and flattened: the top of the tree falls away from the light
-    g.scale(sc, -sc * 0.5 * d.k);
+    // laid down away from the light: the top of the tree falls furthest
+    const [c, e] = shear(d);
+    g.scale(sc, sc); g.transform(1, 0, c, e, 0, 0);
     g.drawImage(sp.sil, sp.ox, sp.oy, sp.W, sp.H);
     g.restore();
   }
 }
 // A sprite's shadow laid down away from light d, baked into its own canvas (kept on the sprite).
-function baked(sp, U, d, dpr) {
+// The shear that lays a standing thing's silhouette down on the snow away from light d
+// ({ a: radians from straight down toward the right, k: length }): a point h up lands h * k / 2
+// along that way.
+const shear = d => [-0.5 * d.k * Math.sin(d.a), -0.5 * d.k * Math.cos(d.a)];
+export function baked(sp, U, d, dpr) {
   const key = `${d.a.toFixed(3)}|${d.k.toFixed(3)}`;
   sp.sh = sp.sh || new Map();
   let b = sp.sh.get(key);
   if (b) return b;
-  const ca = Math.cos(-d.a), sa = Math.sin(-d.a), ky = -0.5 * d.k;
-  const at = (x, y) => [ca * x - sa * y * ky, sa * x + ca * y * ky];
+  // a shadow is the thing's height sheared along the snow away from the light: its foot stays put
+  const [sx, sy] = shear(d);
+  const at = (x, y) => [x + sx * y, sy * y];
   const xs = [], ys = [];
   for (const x of [sp.ox, sp.ox + sp.W]) for (const y of [sp.oy, sp.oy + sp.H]) { const [X, Y] = at(x, y); xs.push(X); ys.push(Y); }
   const x0 = Math.floor(Math.min(...xs)), y0 = Math.floor(Math.min(...ys)), w = Math.ceil(Math.max(...xs)) - x0, h = Math.ceil(Math.max(...ys)) - y0;
@@ -375,7 +386,7 @@ function baked(sp, U, d, dpr) {
   const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
   const g = c.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
-  g.rotate(-d.a); g.scale(1, ky);
+  g.transform(1, 0, sx, sy, 0, 0);
   g.drawImage(sp.sil, sp.ox, sp.oy, sp.W, sp.H);
   b = { c, x: x0, y: y0, w, h };
   if (sp.sh.size > 6) sp.sh.delete(sp.sh.keys().next().value);

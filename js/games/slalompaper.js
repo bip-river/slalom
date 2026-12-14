@@ -401,6 +401,11 @@ export function lifeStep(S, near, on = null) {
     }
   }
 }
+// Snow blown off a tree's boughs in a gust: a few crumbs from (x, y), high up, drifting dir-ward.
+export function shed(S, x, y, dir, n = 3) {
+  const bits = bitsOf(S).bits;
+  for (let i = 0; i < n; i++) bits.push({ x: x + (Math.random() - 0.5) * 3, y: y - 1 + (Math.random() - 0.5) * 2, vx: dir * (5 + Math.random() * 6), vy: (Math.random() - 0.3) * 2, z: 5 + Math.random() * 6, vz: -1 - Math.random() * 2, life: 0.8 + Math.random() * 0.6, r: 0.15 + Math.random() * 0.25 });
+}
 export function lifeDraw(g, u, sx, sy, S) {
   for (const b of bitsOf(S).bits) {
     // a crumb falling down a drop sinks (drawn lower, smaller) as it goes further down
