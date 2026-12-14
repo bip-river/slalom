@@ -10,7 +10,7 @@
 
 const VERSION = '0.1.0';
 const CACHE = 'slalom-' + VERSION;
-const AUDIO = 'slalom.audio.11';
+const AUDIO = 'slalom.audio.11-1';
 const WAIT_MS = 2500;
 
 const FILES = [

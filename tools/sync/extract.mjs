@@ -22,13 +22,13 @@ import { pathToFileURL } from 'node:url';
 
 const HERE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const ARCADE = path.resolve(process.argv[2] || '../arcade');
-if (!fs.existsSync(path.join(ARCADE, 'js/games/slalom.js'))) { console.error('No arcade checkout at ' + ARCADE); process.exit(1); }
+if (!fs.existsSync(path.join(ARCADE, 'js/core/sound.js')) || !fs.existsSync(path.join(ARCADE, 'js/games/registry.js'))) { console.error('No arcade checkout at ' + ARCADE); process.exit(1); }
 
 // This app's own files: never copied over from the arcade.
 const OWN = new Set([
   'index.html', 'manifest.webmanifest', 'sw.js', 'package.json', 'README.md', 'LICENSE', 'SYNC.md',
   'js/main.js', 'js/app.js', 'js/scores/index.js', 'js/guides/index.js',
-  'tests/app.test.mjs', 'tools/browser/app.mjs',
+  'tests/app.test.mjs', 'tools/browser/app.mjs', 'audio/own.json',
 ]);
 // The game: made here since it left the arcade.
 const GAME = /^(js\/games\/slalom\w*\.js|js\/guides\/slalom\.js|js\/scores\/crisp\.js|css\/slalom\.css|tests\/(slalom\w*|crisp)\.test\.mjs|tools\/browser\/(slalom[\w-]*|longslide)\.mjs)$/;
@@ -134,11 +134,14 @@ for (const S of Object.values(SCORES)) {
 // (only the game's own files and the Scores' endings: core/sound.js names every Score's banks)
 const code = [...seen].filter(f => /^js\/(games\/slalom\w*|scores\/(crisp|endings))\.js$/.test(f)).map(f => read(HERE, f)).join('\n');
 for (const name of Object.keys(manifest.banks)) if (new RegExp(`['"]${name}['"]`).test(code)) banks.add(name);
-const kept = Object.fromEntries(Object.entries(manifest.banks).filter(([name]) => banks.has(name)));
-fs.rmSync(path.join(HERE, 'audio'), { recursive: true, force: true });
+// this app's own recordings (audio/own.json: the ones only Crisp plays) stay as they are
+const own = JSON.parse(read(HERE, 'audio/own.json'));
+const kept = Object.fromEntries(Object.entries(manifest.banks).filter(([name]) => banks.has(name) && !own.banks[name]));
+for (const d of fs.readdirSync(path.join(HERE, 'audio'))) if (!own.banks[d] && d !== 'own.json') fs.rmSync(path.join(HERE, 'audio', d), { recursive: true, force: true });
 copy('audio/README.md', 'static');
 for (const notes of Object.values(kept)) for (const n of notes) copy('audio/' + n.file, 'audio');
-put('audio/manifest.json', JSON.stringify({ ...manifest, banks: kept }));
+for (const notes of Object.values(own.banks)) for (const n of notes) if (!fs.existsSync(path.join(HERE, 'audio', n.file))) throw new Error('audio/own.json lists a missing file: ' + n.file);
+put('audio/manifest.json', JSON.stringify({ ...manifest, banks: { ...kept, ...own.banks } }));
 copied.set('audio/manifest.json', 'audio');
 
 // ---- delete what the last sync brought and this one didn't ----
@@ -158,9 +161,9 @@ const sw = read(HERE, 'sw.js');
 const block = /(\/\/ FILES:start[^\n]*\n)[\s\S]*?([ \t]*\/\/ FILES:end)/;
 if (!block.test(sw)) throw new Error('sw.js has no FILES:start / FILES:end markers');
 put('sw.js', sw.replace(block, (m, a, b) => a + list.map(f => `  '${f}',\n`).join('') + b));
-const packLine = /const AUDIO = 'slalom\.audio\.\d+';/;
+const packLine = /const AUDIO = 'slalom\.audio\.[\w.-]+';/;
 if (!packLine.test(sw)) throw new Error('sw.js has no AUDIO line');
-put('sw.js', read(HERE, 'sw.js').replace(packLine, `const AUDIO = 'slalom.audio.${manifest.pack}';`));
+put('sw.js', read(HERE, 'sw.js').replace(packLine, `const AUDIO = 'slalom.audio.${manifest.pack}-${own.version}';`));
 
 // ---- the record ----
 const sha = execSync('git rev-parse HEAD', { cwd: ARCADE }).toString().trim();
@@ -168,6 +171,6 @@ const version = (/export const VERSION = '([^']+)'/.exec(read(ARCADE, 'js/main.j
 const files = [...copied.keys()].sort();
 fs.writeFileSync(SOURCE, JSON.stringify({ arcade: sha, arcadeVersion: version, synced: new Date().toISOString().slice(0, 10), patched: Object.keys(PATCHES), files }, null, 1) + '\n');
 const bytes = files.reduce((n, f) => n + fs.statSync(path.join(HERE, f)).size, 0);
-console.log(`From arcade ${sha.slice(0, 7)} (${version}): ${files.length} files, ${(bytes / 1e6).toFixed(1)} MB; ${Object.keys(kept).length} recorded instruments: ${Object.keys(kept).join(' ')}`);
+console.log(`From arcade ${sha.slice(0, 7)} (${version}): ${files.length} files, ${(bytes / 1e6).toFixed(1)} MB; ${Object.keys(kept).length} recorded instruments: ${Object.keys(kept).join(' ')}; this app's own: ${Object.keys(own.banks).join(' ')}`);
 if (gone.length) console.log('Deleted (no longer used):', gone.join(', '));
 if (skipped.length) console.log('Tests and checks left out:\n  ' + skipped.join('\n  '));

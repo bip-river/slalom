@@ -9,7 +9,7 @@ engine, saves, vibration, settings, backup, the real-time loop), and this repo k
 | Files | What they are |
 | --- | --- |
 | `js/games/slalom*.js`, `css/slalom.css` | the game |
-| `js/scores/crisp.js`, `tools/audition/slalom/` | Slalom's own Score, and the tools that render it |
+| `js/scores/crisp.js`, `tools/audition/slalom/`, `audio/own.json` with `audio/sleigh/`, `audio/xylo/` | Slalom's own Score, the tools that render it, and the recordings only it plays |
 | `js/guides/slalom.js` | How to play and the strategy guide |
 | `tests/slalom*.test.mjs`, `tests/crisp.test.mjs`, `tools/browser/slalom*.mjs`, `tools/browser/longslide.mjs` | the game's tests and browser checks |
 | `index.html`, `js/main.js`, `js/app.js` | the page and shell: began as the arcade's `js/main.js` (0.61.0) with the game list taken out |

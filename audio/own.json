@@ -1,0 +1,52 @@
+{
+ "note": "Recordings only Slalom's own Score (Crisp) plays. This app's own: the sync keeps them and adds them to audio/manifest.json. Raise version when they change.",
+ "version": 1,
+ "banks": {
+  "sleigh": [
+   {
+    "file": "sleigh/0.m4a",
+    "hz": 1736.23,
+    "gain": 26.135,
+    "seconds": 1.1
+   },
+   {
+    "file": "sleigh/1.m4a",
+    "hz": 6927.88,
+    "gain": 25.538,
+    "seconds": 1.1
+   }
+  ],
+  "xylo": [
+   {
+    "file": "xylo/0.m4a",
+    "hz": 392,
+    "gain": 21.527,
+    "seconds": 0.9
+   },
+   {
+    "file": "xylo/1.m4a",
+    "hz": 523.25,
+    "gain": 7.504,
+    "seconds": 1.31
+   },
+   {
+    "file": "xylo/2.m4a",
+    "hz": 783.99,
+    "gain": 9.675,
+    "seconds": 1.2
+   },
+   {
+    "file": "xylo/3.m4a",
+    "hz": 1046.5,
+    "gain": 9.502,
+    "seconds": 0.97
+   },
+   {
+    "file": "xylo/4.m4a",
+    "hz": 1567.98,
+    "gain": 13.159,
+    "seconds": 0.9
+   }
+  ]
+ }
+}
