@@ -63,20 +63,42 @@ test('map: a sign shows its medal, best and goals once finished; a closed run sa
   assert.ok(s.best && s.here);
   const black = M.mapSigns().find(q => q.id === 13);
   assert.equal(black.open, M.runOpen(2));
-  if (!black.open) assert.equal(black.why, 'Finish Blue to open');
+  if (!black.open) assert.match(black.why, /^Bronze on (every|\d+ more) Blue course/);
   const fresh = M.mapSigns().find(q => q.id === 2);
   assert.equal(fresh.goals, null);
 });
 
-test('map: next course follows the run, stops at the summit, waits for a closed run', () => {
+test('map: next course follows the run, goes on past the summit, waits for a closed run', () => {
   assert.equal(M.nextCourse(1), 2);
-  assert.equal(M.nextCourse(24), null);
   if (!M.runOpen(1)) assert.equal(M.nextCourse(6), null);
   for (let n = 1; n <= 6; n++) win(n);
   assert.ok(M.runOpen(1));
   assert.equal(M.nextCourse(6), 7);
-  const bc = M.coursesOf(M.RUNS.length);
-  assert.equal(M.nextCourse(bc[bc.length - 1]), null);
+  const bc = M.coursesOf(M.RUNS.length), sp = M.coursesOf(M.RUNS.length + 1);
+  // Jack (2026-12-14): Next after The Summit goes on to Backcountry, then Spring, then the map
+  for (let n = 7; n <= 12; n++) win(n);
+  assert.equal(M.nextCourse(24), bc[0]);
+  assert.equal(M.nextCourse(bc[bc.length - 1]), sp[0]);
+  assert.equal(M.nextCourse(sp[sp.length - 1]), null);
+  M.UNLOCK.chain = false;
+  try { assert.equal(M.nextCourse(24), null); } finally { M.UNLOCK.chain = true; }
+});
+
+// Jack (2026-12-14): "require player to obtain at least bronze on every course in a run before
+// the next run will unlock". Finishing without a medal no longer opens it; the lock says how many
+// bronzes are left.
+test('map: a run opens with bronze on every course of the run before', () => {
+  const get = m => n => (n <= 6 ? { won: 1, played: 1, medal: m[n] || 0 } : {});
+  const none = () => ({});
+  const all = { 1: 1, 2: 2, 3: 3, 4: 1, 5: 1, 6: 4 };
+  assert.ok(M.runOpen(1, get(all), none));
+  assert.ok(!M.runOpen(1, get({ ...all, 4: 0 }), none), 'finished without a medal');
+  assert.equal(M.lockWhy(1, get({ ...all, 4: 0, 5: 0 }), none), 'Bronze on 2 more Green courses to open');
+  assert.equal(M.lockWhy(1, get({ ...all, 4: 0 }), none), 'Bronze on 1 more Green course to open');
+  assert.equal(M.lockWhy(1, none, none), 'Bronze on every Green course to open');
+  assert.ok(M.runOpen(1, n => (n === 7 ? { played: 1 } : {}), none), 'a run already skied stays open');
+  M.UNLOCK.need = 0;
+  try { assert.ok(M.runOpen(1, get({}), none)); assert.equal(M.lockWhy(1, none, none), 'Finish Green to open'); } finally { M.UNLOCK.need = 1; }
 });
 
 // Jack (2026-12-14): labels collided, then the map looked rushed. Close in (the map twice the

@@ -52,6 +52,10 @@ body { background: var(--snow); color: var(--ink); }
 .status { background: var(--snow); border-bottom: 2px solid var(--race); }
 .status span { color: var(--ink-soft); }
 .status b { color: var(--ink); }
+/* a missed gate: the Time shows "+3 s" in racing red for a moment (MISS.bar) */
+.status span.sl-miss b, html.sl-night .status span.sl-miss b { display: inline-block; color: #fff; background: var(--race); border-radius: 6px; padding: 0 .35em; margin-left: .35em; animation: sl-miss .35s ease-out; }
+@keyframes sl-miss { from { transform: scale(1.35); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .status span.sl-miss b { animation: none; } }
 .lesson { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
 .lesson-btn { color: var(--ink); border-color: #16263a40; }
 .lesson-btn.primary { color: #fff; }

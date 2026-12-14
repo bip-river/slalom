@@ -253,3 +253,19 @@
 .sm-back { flex: none; min-height: 40px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #c8322a; font: inherit; font-size: 16px; white-space: nowrap; }
 .sm-back:active { background: #16263a12; }
 .sm-back + .sm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* the medal ladder on the finish card (CARDS.ladder) */
+.sl-ladder { display: flex; flex-direction: column; gap: 2px; width: min(100%, 300px); padding: 8px 8px; border-radius: 14px; background: #16263a0d; }
+.sl-rung { display: grid; grid-template-columns: 18px 1fr auto; gap: 9px; align-items: center; padding: 6px 8px; border-radius: 9px; font-size: 14.5px; line-height: 1.2; text-align: left; }
+.sl-rung b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.sl-rung small { display: block; font-size: 12px; opacity: .75; margin-top: 1px; }
+.sl-rung:not(.held):not(.you) .sl-ldisc { opacity: .45; }
+.sl-rung.next { box-shadow: inset 0 0 0 1.5px #c8322a; }
+.sl-rung.next small { color: #c8322a; opacity: 1; font-weight: 600; }
+.sl-rung.you { background: #16263a; color: #fff; }
+.sl-rung.you .sl-ldisc { background: #fff; box-shadow: inset 0 0 0 3px #c8322a; }
+.sl-ldisc { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 -1.5px 0 #0003; }
+.sl-ldisc.m1 { background: radial-gradient(circle at 35% 30%, #e7b48a, #a8683a); }
+.sl-ldisc.m2 { background: radial-gradient(circle at 35% 30%, #f3f5f7, #9aa3ab); }
+.sl-ldisc.m3 { background: radial-gradient(circle at 35% 30%, #f6dd94, #c39a3e); }
+.sl-ldisc.m4 { background: radial-gradient(circle at 35% 30%, #ffffff, #7fcbe3); }
+@media (prefers-color-scheme: dark) { .sl-ladder { background: #ffffff12; } .sl-rung.you { background: #f7f9fb; color: #16263a; } }

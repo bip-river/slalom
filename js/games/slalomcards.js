@@ -482,6 +482,29 @@ export function bigTime(time, prev, medal, fresh, fmt, cer = null) {
   return box;
 }
 
+// The medal ladder (CARDS.ladder; Jack, 2026-12-14: "should we show what's required to obtain the
+// next medal?"): Diamond at the top down to bronze, each with its time, the ones you hold here
+// filled, your run as a dark row in its place between them, and the next medal you don't hold
+// ringed in red with what it takes ("0.6 s faster", "the same, clean"). rungs: [{ m, time, held,
+// next, need, note }] top first; you: { time, note, at } (at: the index it stands above).
+export function ladder(rungs, you, fmt) {
+  const box = el('div', 'sl-ladder');
+  const row = (cls, disc, name, small, time) => {
+    const r = el('div', 'sl-rung ' + cls);
+    const d = el('span', 'sl-ldisc'); if (disc) d.classList.add('m' + disc);
+    const t = el('span', 'sl-lname', name);
+    if (small) t.append(el('small', null, small));
+    r.append(d, t, el('b', null, fmt(time)));
+    return r;
+  };
+  rungs.forEach((q, i) => {
+    if (you && you.at === i) box.append(row('you', 0, 'Your run', you.note, you.time));
+    box.append(row((q.held ? 'held' : '') + (q.next ? ' next' : ''), q.m, MEDALS[q.m] + (q.held ? ' ✓' : ''), q.next ? q.need : q.note, q.time));
+  });
+  if (you && you.at >= rungs.length) box.append(row('you', 0, 'Your run', you.note, you.time));
+  return box;
+}
+
 // Gate by gate against the pace you raced: red bars up where you lost time, green down where you
 // gained, and a line naming the stretch where you lost the most.
 export function splits(sp, against, w = 280, h = 60) {
