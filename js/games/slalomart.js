@@ -5,6 +5,7 @@ import * as P from './slalompaper.js';
 import * as E from './slalomedges.js';
 import * as C from './slalomcrest.js';
 import * as N from './slalomsnow.js';
+import * as T from './slalomterrain.js';
 export { GROUND, GROUND_V1, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -978,6 +979,19 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
 // steps of the rules), trail: where it has been, line: the hint line or null, ghost: where
 // the kept best run is now ({ x, y, lean, tail, show }) or null, gap: the last gate's gap to
 // the ghost ({ v: seconds, fade }) or null.
+// The painted water of a course is painted once, ahead of time, between frames (see slalomterrain).
+const WARMED = new WeakMap();
+function warmWater(S, view, sr) {
+  const { w, dpr, unit: u } = view, sig = `${w}|${u}|${dpr}`;
+  if (WARMED.get(S) === sig) return;
+  WARMED.set(S, sig);
+  const jobs = [];
+  for (const p of S.patches || []) if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') jobs.push(() => T.prep.ice(u, p, dpr));
+  if (T.TERRAIN.slush === 'paint') for (const r of sr) jobs.push(() => T.prep.slush(u, w, (r.y1 - r.y0) * u, r, dpr));
+  if (T.TERRAIN.creek === 'paint') for (const c of S.creeks || []) jobs.push(() => T.prep.creek(u, c, w, x => creekY(c, x), dpr));
+  if (T.TERRAIN.pond === 'paint' && POND.look !== 'plain') for (const q of S.ponds || []) jobs.push(() => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
+  T.warm(jobs);
+}
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * SKIER_AT) / u;             // the distance down the hill at the top of the screen
@@ -1004,6 +1018,7 @@ export function drawScene(g, view, S, o) {
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
     g.translate(sx(p.x), sy(p.y));
+    if (p.kind === 'ice' && T.TERRAIN.ice === 'paint') { g.restore(); T.drawIce(g, u, p, sx, sy, S.time || 0, dpr); continue; }
     if (p.kind === 'moguls') moguls(g, u, p); else if (p.kind === 'camber') camber(g, u, p, p.x * 7 + p.y); else if (p.kind === 'berm') (BERM.look === 'wall' ? bermWall : berm)(g, u, p); else patch(g, u, p, p.x * 7 + p.y);
     g.restore();
   }
@@ -1021,11 +1036,13 @@ export function drawScene(g, view, S, o) {
   for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
   const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
   for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
-  for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) slushStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  warmWater(S, view, sr);
+  for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) (T.TERRAIN.slush === 'paint' ? T.drawSlush(g, u, view.w, sy(r.y0), sy(r.y1), r, dpr) : slushStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0));
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
     if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
-    E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
+    if (T.TERRAIN.creek === 'paint') T.drawCreek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0, dpr);
+    else E.creek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0);
   }
   for (const r of S.ramps || []) {
     if (r.zone && r.zone.y + r.zone.ry > top && r.zone.y - r.zone.ry < bottom) {
@@ -1064,7 +1081,8 @@ export function drawScene(g, view, S, o) {
   // ponds over the tracks (the skis leave none on water), with the wake of a skier skimming
   for (const w of S.ponds || []) {
     if (w.y1 + 4 < top || w.y0 - 4 > bottom) continue;
-    pondWater(g, u, view.w, sy(w.y0), sy(w.y1), w.y0 + (w.ph || 0), S.time || 0);
+    if (T.TERRAIN.pond === 'paint' && POND.look !== 'plain') T.drawPond(g, u, view.w, sy(w.y0), sy(w.y1), w, S.time || 0, dpr);
+    else pondWater(g, u, view.w, sy(w.y0), sy(w.y1), w.y0 + (w.ph || 0), S.time || 0);
     pondWake(g, u, S, o.trail, sx, sy, w);
     if (S.pondHelp > 0 && w.y1 > S.y && !w.sunk) pondLane(g, u, S, w, sx, sy);
   }
