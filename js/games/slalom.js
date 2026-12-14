@@ -2090,7 +2090,9 @@ export const CEREMONY = { ...CEREMONY_READ };
 // you're on, the lodge, the summit); text: the signs' name size in px.
 export const MAP_V1 = { on: false, first: 'list', locked: 'rope', marks: 'full', tap: 'card', next: false, open: 'here', text: 13 };
 export const MAP_READ = { on: true, first: 'map', locked: 'rope', marks: 'full', tap: 'card', next: true, open: 'here', text: 13 };
-export const MAP = { ...MAP_READ };   // Jack's picks (page, 2026-12-14): all my read
+// Jack's picks (page, 2026-12-14): all my read; then (polish page, 2026-12-14) the panorama, with
+// runs not open yet under cloud instead of roped off
+export const MAP = { ...MAP_READ, locked: 'cloud' };
 export const setCeremony = o => Object.assign(CEREMONY, o);
 // when (seconds after the card opens) the medal lands and the first goal chip rings, and the
 // time between chips: the drawing and the music both keep to these
@@ -2305,6 +2307,18 @@ export function ghostTimeAt(G, y) {
 }
 const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
 
+// The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
+// line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
+// still starts the run, as before; the button only shows where to tap.
+export function goButton(node) {
+  const i = node && node.querySelector('i');
+  if (!i || i.classList.contains('sl-go')) return i;
+  i.className = 'sl-go';
+  i.setAttribute('aria-label', 'Go');
+  i.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg><span>GO</span>';
+  return i;
+}
+
 export default class Slalom {
   constructor(ctx) {
     this.ctx = ctx;
@@ -2337,6 +2351,7 @@ export default class Slalom {
       onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(VIBE.iphone === 'drag'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
+    goButton(this.banner.node);
 
     this.wrap.addEventListener('pointerdown', e => this.down(e));
     this.wrap.addEventListener('pointermove', e => this.move(e));
