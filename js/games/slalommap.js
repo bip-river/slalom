@@ -11,17 +11,22 @@
 // mountain (Frozen Lake's lake, Twin Pines' two tall pines, Big Air's kicker, Lift Line under
 // the base chair...).
 //
-// Two distances only. The map opens on the whole mountain, fitted to the screen, with each run's
-// name and a small mark for each course, then glides in to where you are. Close in (twice the size) every course is an enamel
-// sign with its name on a flag, and you drag to move about. A button, a pinch or a double tap
-// steps back out; a tap on the whole mountain steps in there. A run that isn't open yet lies
-// under paper cloud with a chip saying how to open it.
+// Zoom (Jack, 2026-12-14, after trying two fixed sizes: a pinch must follow the fingers, any size
+// between the ends, on every iPhone and iPad). The map opens on the whole mountain, fitted to the
+// screen, with each run's name and a small mark for each course, then glides in to where you are.
+// A pinch scales the map live under the fingers and settles where they lift; it stops at twice a
+// phone's width ("not too much"). A tap steps in a little where you tapped; a two-finger tap or
+// "Whole mountain" steps out. A little way in, each course's name shows beside its sign wherever
+// there is room, more of them the closer you come. A run that isn't open yet lies under mist with
+// a chip saying how to open it.
 //
 // List shows the same signs run by run. The map knows nothing of the rules: the game hands it a
 // list of signs.
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 export const VW = 400, VH = 620, ZOOM = 2;
+const STEP = 1.6;                   // a tap steps in this much
+const NAMES_AT = 0.3;               // the courses' names show once you are this far in
 const ART_EDGE = 80;                // how far the art runs on past the page's edges
 // Each run's trail from its top to its foot, in map units.
 export const TRAILS = [
@@ -119,8 +124,8 @@ export function place(items, W, H, fixed = []) {
         if (k < cost) { cost = k; pick = { dx, dy, b }; }
       });
       at[i] = { dx: pick.dx, dy: pick.dy };
-      boxes.push(pick.b);
-      if (cost >= 100) fails.push(i);
+      if (cost >= 100) fails.push(i);                 // no room: it is left out, and blocks no one
+      else boxes.push(pick.b);
     }
     if (!best || fails.length < best.fails.length) best = { at, fails };
     if (!fails.length) break;
@@ -288,7 +293,7 @@ export function artSvg(open = [true, true, true, true, true, true]) {
   const signPts = TRAILS.flatMap((_, rr) => { const n = [6, 6, 6, 6, 5, 3][rr]; return Array.from({ length: n }, (_, k) => sp(rr, k, n)); });
   let y = 268;
   while (y < 598) {
-    const t = Math.max(0, Math.min(1, (y - 280) / 290)), sz = 1.5 + t * 1.5, dx = sz * 2.7, dy = sz * 2.3;
+    const t = Math.max(0, Math.min(1, (y - 280) / 290)), sz = 1.6 + t * 1.5, dx = sz * 3.3, dy = sz * 2.9;   // (Jack: too busy; fewer trees, in stands)
     let dark = '', lit = '', dark2 = '', lit2 = '', cap = '';
     for (let x = -M + (Math.round(y / dy) % 2) * dx / 2; x < W + M; x += dx) {
       const px = x + (r() - .5) * dx * .5, py = y + (r() - .5) * dy * .4, p = [px, py];
@@ -296,16 +301,16 @@ export function artSvg(open = [true, true, true, true, true, true]) {
       if (py < tl - 30) continue;
       if (py < tl + 30 && r() > 0.12 + 0.88 * Math.max(0, (py - tl + 30) / 60) ** 1.6) continue;   // thinning out towards the treeline
       if (py < ridgeY(px) + 22) continue;
-      const g = gl(px / 46, py / 34) * 0.62 + gl(px / 17 + 7, py / 13 + 3) * 0.38;
-      if (g > 0.6 && py > tl + 8) continue;                                // glades
-      if (py > 548 && r() > 0.35) continue;                                 // the valley floor is open
+      const g = gl(px / 58, py / 40) * 0.8 + gl(px / 22 + 7, py / 17 + 3) * 0.2;
+      if (g > 0.5 && py > tl + 8) continue;                                // wide clearings between the stands
+      if (py > 548 && r() > 0.12) continue;                                 // the valley floor is open
       if (nearTrail(p, 5.2 + t * 2.2) || nearLift(p, 2.4) || inMeadow(p) || keep.some(k => Math.hypot(px - k[0], (py - k[1]) * 1.6) < k[2])) continue;
       if (signPts.some(q => Math.hypot(q[0] - px, q[1] - py) < 6.5)) continue;
       const ss = sz * (0.8 + r() * 0.45);
-      if (gl(px / 9 + 3, py / 9) > 0.62) { dark2 += pineD(px, py, ss); lit2 += pineLit(px, py, ss); } else { dark += pineD(px, py, ss); lit += pineLit(px, py, ss); }
-      if (r() < 0.75) cap += pineCap(px, py, ss);
+      if (gl(px / 30 + 3, py / 24) > 0.7) { dark2 += pineD(px, py, ss); lit2 += pineLit(px, py, ss); } else { dark += pineD(px, py, ss); lit += pineLit(px, py, ss); }
+      if (r() < 0.25) cap += pineCap(px, py, ss);
     }
-    if (dark || dark2) s.push(`<path d="${dark}" fill="${C.fDark}"/><path d="${lit}" fill="${C.fMid}"/><path d="${dark2}" fill="${C.fMid}"/><path d="${lit2}" fill="${C.fLit}"/><path d="${cap}" fill="#fff" opacity=".85"/>`);
+    if (dark || dark2) s.push(`<path d="${dark}" fill="${C.fDark}"/><path d="${lit}" fill="${C.fMid}"/><path d="${dark2}" fill="${C.fMid}"/><path d="${lit2}" fill="${C.fLit}"/><path d="${cap}" fill="#fff" opacity=".7"/>`);
     y += dy;
   }
   // the runs: a groomed white ribbon, its edge in soft shade, the run's colour down the middle
@@ -476,14 +481,20 @@ function mapView(signs, look, pick) {
   }
   return page;
 }
-// Puts every flag beside its plate, clear of the others, for the close-in size (W px wide).
+// Puts every flag beside its plate, clear of the others, for a page W px wide; a flag with no
+// room at that size waits (hidden) until you come closer.
 export function placeFlags(page, W) {
   const H = W * VH / VW, px = n => ({ x: n.dataset.x / VW * W, y: n.dataset.y / VH * H });
   const signs = [...page.querySelectorAll('.sm-sign')], chips = [...page.querySelectorAll('.sm-lock')];
   const items = signs.map(b => { const f = b.querySelector('.sm-flag'), p = px(b); return { x: p.x, y: p.y, w: f ? f.offsetWidth : 0, h: f ? f.offsetHeight : 0 }; });
   for (const c of chips) { const p = px(c); items.push({ x: p.x, y: p.y, w: c.offsetWidth, h: c.offsetHeight, chip: true }); }
-  const { at } = place(items, W, H);
-  signs.forEach((b, i) => { const f = b.querySelector('.sm-flag'); if (f && at[i]) { f.style.left = (at[i].dx + 12).toFixed(1) + 'px'; f.style.top = (at[i].dy + 12).toFixed(1) + 'px'; } });
+  const { at, hits } = place(items, W, H);
+  signs.forEach((b, i) => {
+    const f = b.querySelector('.sm-flag');
+    if (!f) return;
+    f.classList.toggle('sm-off', hits.includes(i) || !at[i]);         // no room yet at this size: it shows closer in
+    if (at[i]) { f.style.left = (at[i].dx + 12).toFixed(1) + 'px'; f.style.top = (at[i].dy + 12).toFixed(1) + 'px'; }
+  });
   chips.forEach((c, j) => { const q = at[signs.length + j]; if (q) { c.style.marginLeft = q.dx.toFixed(1) + 'px'; c.style.marginTop = q.dy.toFixed(1) + 'px'; } });
 }
 
@@ -562,60 +573,118 @@ export function trailMap(signs, opts = {}) {
   root.append(bar, scroll, out, tip);
   const pick = s => opts.onPick && opts.onPick(s);
 
-  let page = null, zoom = 1, busy = 0;
-  // the two sizes: the whole mountain fitted to the screen, and twice a phone's width
+  let page = null, cur = 0, lv = 0, busy = 0;      // cur: the page's width now (px); lv: how far in, 0 to 1
+  // the two ends: the whole mountain fitted to the screen, and close in
   // (on a wide screen the whole mountain is a card with room round it: the art stops ART_EDGE past the page)
   const widths = () => {
     const cw = scroll.clientWidth, ch = scroll.clientHeight;
-    let far = Math.max(Math.min(cw, 240), Math.min(cw, ch * VW / VH, 520));   // (a phone on its side scrolls it)
+    let far = Math.max(Math.min(cw, 240), Math.min(cw, ch * VW / VH, 900));   // (a phone on its side scrolls it)
     const card = (cw - far) / 2 > ART_EDGE / VW * far;
     if (card) far = Math.max(Math.min(cw, 240), Math.min(far, (ch - 28) * VW / VH));
-    return [far, ZOOM * Math.min(cw, 520), card];
+    // close in: twice a phone's width; on an iPad, at least the screen's width and 1.6 times the whole mountain
+    return [far, Math.max(ZOOM * Math.min(cw, 520), cw, far * 1.6), card];
   };
-  const fit = () => {
-    const [w1, w2] = widths(), h1 = w1 * VH / VW;
-    placeFlags(page, w2);
-    // the names keep clear of the tip at the top
-    const tipEnd = 10 + 34 - Math.max(0, (scroll.clientHeight - h1) / 2);
+  const levelOf = w => { const [a, b] = widths(); return b > a ? Math.max(0, Math.min(1, (w - a) / (b - a))) : 1; };
+  const widthAt = t => { const [a, b] = widths(); return a + (b - a) * t; };
+  // the names: each run's on the whole mountain; each course's once you are a little way in,
+  // wherever there is room for it (more of them as you come closer)
+  let placedAt = 0;
+  const label = w => {
+    const far = levelOf(w) < NAMES_AT;
+    page.classList.toggle('far', far);
+    if (!far && Math.abs(w - placedAt) > 1) { placeFlags(page, w); placedAt = w; }
+  };
+  const fitRuns0 = () => {
+    const [w1] = widths(), h1 = w1 * VH / VW;
+    const tipEnd = 10 + 34 - Math.max(0, (scroll.clientHeight - h1) / 2);   // the names keep clear of the tip at the top
     fitRuns(page, w1, Math.max(0, tipEnd));
+    placedAt = 0;
   };
-  // Step to distance z (1 the whole mountain, 2 close in), keeping map point (fx, fy) where it is
-  // on the screen as far as the edges allow (or bringing it to the middle, if `centre`).
-  const setZoom = (z, fx = VW / 2, fy = VH / 2, { animate = true, centre = true } = {}) => {
+  const sr = () => scroll.getBoundingClientRect();
+  // Set the page w px wide with map point (fx, fy) at (vx, vy) on the screen (the middle, unless
+  // given), as far as the edges allow. It moves there from where it is now (or from `from`, a
+  // rect on the screen), unless animate is false.
+  const setWidth = (w, fx, fy, { animate = true, vx = null, vy = null, dur = .35, from = null } = {}) => {
     if (!page) return;
-    const [w1, w2, card] = widths(), w = z === 1 ? w1 : w2, sr = scroll.getBoundingClientRect();
-    const r0 = page.getBoundingClientRect();
-    const vx = centre ? sr.width / 2 : Math.max(0, Math.min(sr.width, r0.left - sr.left + fx / VW * r0.width)), vy = centre ? sr.height / 2 : Math.max(0, Math.min(sr.height, r0.top - sr.top + fy / VH * r0.height));
-    zoom = z;
+    const [w1, w2, card] = widths(), s = sr();
+    w = Math.max(w1, Math.min(w2, w));
+    const r0 = from || page.getBoundingClientRect();
+    if (vx == null) vx = s.width / 2;
+    if (vy == null) vy = s.height / 2;
+    cur = w; lv = levelOf(w);
+    const whole = w <= w1 + 0.5, h = w * VH / VW;
+    page.style.transition = 'none'; page.style.transform = 'none'; page.style.setProperty('--sm-ik', '1');
     page.style.width = w + 'px';
-    page.classList.toggle('far', z === 1);
-    scroll.classList.toggle('sm-pan', z !== 1); scroll.classList.toggle('sm-far', z === 1);
-    page.classList.toggle('sm-card', z === 1 && card);
-    page.classList.remove('sm-clip');      // the art runs on past the page's edges; close in, that is cut off once the move is over
-    out.hidden = z === 1; tip.hidden = z !== 1;
-    const h = w * VH / VW;
-    // centre the page when it is smaller than the screen; otherwise scroll the point into place
-    page.style.marginLeft = Math.max(0, (sr.width - w) / 2) + 'px';
-    page.style.marginTop = Math.max(0, (sr.height - h) / 2) + 'px';
-    page.style.marginBottom = z === 1 ? '0' : '64px';          // close in, the foot of the map can come up clear of the button
-    scroll.scrollLeft = Math.max(0, fx / VW * w - vx);
-    scroll.scrollTop = Math.max(0, fy / VH * h - vy);
+    page.classList.toggle('sm-card', whole && card);
+    page.classList.remove('sm-clip');      // the art runs on past the page's edges; once the page fills the screen, that is cut off
+    scroll.classList.toggle('sm-pan', !whole);
+    out.hidden = lv < 0.02; tip.hidden = lv >= 0.02;
+    const ml = Math.max(0, (s.width - w) / 2), mt = Math.max(0, (s.height - h) / 2);
+    page.style.marginLeft = ml + 'px'; page.style.marginTop = mt + 'px';
+    page.style.marginBottom = whole ? '0' : '64px';          // the foot of the map can come up clear of the button
+    scroll.scrollLeft = Math.max(0, ml + fx / VW * w - vx);
+    scroll.scrollTop = Math.max(0, mt + fy / VH * h - vy);
+    label(w);
+    const clip = () => page.classList.toggle('sm-clip', w >= s.width - 0.5);
     const mine = ++busy;
-    if (!animate || reducedMotion()) { page.style.transition = 'none'; page.style.transform = 'none'; page.classList.toggle('sm-clip', z !== 1); return; }
     const r1 = page.getBoundingClientRect();
-    page.style.transition = 'none';
+    const still = Math.abs(r0.left - r1.left) < 0.5 && Math.abs(r0.top - r1.top) < 0.5 && Math.abs(r0.width - r1.width) < 0.5;
+    if (!animate || still || reducedMotion()) { clip(); return; }
     page.style.transformOrigin = '0 0';
     page.style.transform = `translate(${(r0.left - r1.left).toFixed(1)}px, ${(r0.top - r1.top).toFixed(1)}px) scale(${(r0.width / r1.width).toFixed(4)})`;
     page.getBoundingClientRect();          // settle the start before the move
-    page.style.transition = 'transform .55s cubic-bezier(.3, .1, .2, 1)';
+    page.style.transition = `transform ${dur}s cubic-bezier(.25, .1, .25, 1)`;
     page.style.transform = 'none';
-    setTimeout(() => { if (busy === mine && page) { page.style.transition = 'none'; page.classList.toggle('sm-clip', zoom !== 1); } }, 600);
+    setTimeout(() => { if (busy === mine && page) { page.style.transition = 'none'; clip(); } }, dur * 1000 + 40);
   };
   const pointOf = e => { const r = page.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VW, (e.clientY - r.top) / r.height * VH]; };
+  // step in (k > 1) or out, keeping the point under (cx, cy) on the screen where it is
+  const step = (k, cx, cy, dur = .3) => {
+    if (!page) return;
+    const s = sr(), [x, y] = pointOf({ clientX: cx, clientY: cy });
+    setWidth(cur * k, x, y, { vx: cx - s.left, vy: cy - s.top, dur });
+  };
 
+  // A pinch, live: the page follows the fingers (scaled on the screen; the signs and names keep
+  // their size), then settles at that size when they lift. A little give past either end.
+  let g = null;
+  const gBegin = (mx, my) => {
+    if (!page || g) return;
+    busy++;
+    const rv = page.getBoundingClientRect();              // where it shows now (perhaps part way through a move)
+    page.style.transition = 'none'; page.style.transform = 'none';
+    const rl = page.getBoundingClientRect();              // where it is laid out
+    page.style.transformOrigin = '0 0';
+    page.classList.remove('sm-clip');
+    scroll.classList.add('sm-hold');                       // no scrolling under the fingers
+    tip.hidden = true;
+    g = { rv, rl, m0: [mx, my], wv: rv.width };
+    gMove(1, mx, my);
+  };
+  const gMove = (sc, mx, my) => {
+    if (!g) return;
+    const [w1, w2] = widths();
+    let w = g.wv * sc;
+    if (w < w1) w = w1 - (w1 - w) * 0.25; else if (w > w2) w = w2 + (w - w2) * 0.25;
+    const k = w / g.wv, left = mx - (g.m0[0] - g.rv.left) * k, top = my - (g.m0[1] - g.rv.top) * k;
+    g.w = w; g.m = [mx, my];
+    page.style.transform = `translate(${(left - g.rl.left).toFixed(1)}px, ${(top - g.rl.top).toFixed(1)}px) scale(${(w / cur).toFixed(4)})`;
+    page.style.setProperty('--sm-ik', (cur / w).toFixed(4));
+    const far = levelOf(w) < NAMES_AT;
+    page.classList.toggle('far', far);
+    page.classList.toggle('sm-stale', !far && Math.abs(w - placedAt) / Math.max(1, placedAt) > 0.12);   // names placed for another size wait for the fingers to lift
+  };
+  const gEnd = () => {
+    if (!g) return;
+    const rv = page.getBoundingClientRect(), [mx, my] = g.m, s = sr();
+    g = null;
+    scroll.classList.remove('sm-hold'); page.classList.remove('sm-stale');
+    const fx = (mx - rv.left) / rv.width * VW, fy = (my - rv.top) / rv.height * VH;
+    setWidth(rv.width, fx, fy, { vx: mx - s.left, vy: my - s.top, from: rv, dur: .25 });
+  };
   const show = (view, arrive) => {
     bMap.setAttribute('aria-pressed', String(view === 'map')); bList.setAttribute('aria-pressed', String(view === 'list'));
-    page = null; out.hidden = true; tip.hidden = true; scroll.classList.remove('sm-pan', 'sm-far');
+    page = null; g = null; out.hidden = true; tip.hidden = true; scroll.classList.remove('sm-pan', 'sm-hold');
     if (view === 'list') {
       const list = listView(signs, look, pick, opts.runs || []);
       scroll.replaceChildren(list);
@@ -624,52 +693,84 @@ export function trailMap(signs, opts = {}) {
     }
     const pg = mapView(signs, look, pick);
     scroll.replaceChildren(pg);
-    // far off, a tap steps in where you tapped (a run's name steps in to that run)
+    // a tap steps in a little where you tapped; a run's name steps in to that run; a sign, once
+    // its name shows, opens its course (its own handler)
     pg.addEventListener('click', e => {
-      if (zoom !== 1) return;
+      if (!page) return;
       const chip = e.target.closest && e.target.closest('.sm-run'), sign = e.target.closest && e.target.closest('.sm-sign');
-      if (sign && !e.detail) return;                       // a keyboard or screen reader press picks the course
-      const [x, y] = chip ? [+chip.dataset.x, +chip.dataset.y] : sign ? [+sign.dataset.x, +sign.dataset.y] : pointOf(e);
-      setZoom(2, x, y);
+      if (sign && (!e.detail || !pg.classList.contains('far'))) return;   // a keyboard or screen reader press, or a named sign: picks the course
+      if (chip) { setWidth(Math.max(cur * STEP, widthAt(0.75)), +chip.dataset.x, +chip.dataset.y, { dur: .4 }); return; }
+      if (sign) { const s = sr(); setWidth(Math.max(cur * STEP, widthAt(NAMES_AT + 0.25)), +sign.dataset.x, +sign.dataset.y, { vx: e.clientX - s.left, vy: e.clientY - s.top }); return; }
+      if (lv < 1) step(STEP, e.clientX, e.clientY);
     });
-    pg.addEventListener('dblclick', e => { if (zoom !== 1 && !(e.target.closest && e.target.closest('.sm-sign'))) { const [x, y] = pointOf(e); setZoom(1, x, y); } });
     requestAnimationFrame(() => {
       page = pg;
-      fit();
+      fitRuns0();
       const here = signs.find(s => s.here), p = here ? posOf(here) : null;
-      setZoom(1, VW / 2, VH / 2, { animate: false });
+      setWidth(0, VW / 2, VH / 2, { animate: false });
       if (!p || look.open !== 'here') return;
       // the whole mountain for a moment, then glide in to where you are
-      if (!arrive || reducedMotion()) setZoom(2, p.x, p.y, { animate: false });
-      else setTimeout(() => { if (page === pg && zoom === 1 && pg.isConnected) setZoom(2, p.x, p.y); }, 650);
+      const [, w2] = widths();
+      if (!arrive || reducedMotion()) setWidth(w2, p.x, p.y, { animate: false });
+      else setTimeout(() => { if (page === pg && lv === 0 && !g && pg.isConnected) setWidth(w2, p.x, p.y, { dur: .55 }); }, 600);
     });
   };
-  out.addEventListener('click', () => { const sr = scroll.getBoundingClientRect(); const [x, y] = pointOf({ clientX: sr.left + sr.width / 2, clientY: sr.top + sr.height / 2 }); setZoom(1, x, y); });
-  // a pinch steps in or out (Safari's gesture events; two pointers elsewhere; ctrl + wheel on a desktop)
-  const pinch = (ratio, e) => { if (!page) return; const [x, y] = pointOf(e); if (ratio > 1.15 && zoom === 1) setZoom(2, x, y); else if (ratio < 0.87 && zoom !== 1) setZoom(1, x, y); };
-  scroll.addEventListener('gesturestart', e => e.preventDefault());
-  scroll.addEventListener('gesturechange', e => e.preventDefault());
-  scroll.addEventListener('gestureend', e => { e.preventDefault(); pinch(e.scale, e); });
-  const pts = new Map(); let d0 = 0;
-  const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
-  scroll.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, e); if (pts.size === 2) d0 = spread(); });
-  scroll.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0 > 0) { const k = spread() / d0; if (k > 1.25 || k < 0.8) { const [a, b] = [...pts.values()]; pinch(k, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }); d0 = 0; } } });
-  for (const t of ['pointerup', 'pointercancel']) scroll.addEventListener(t, e => { pts.delete(e.pointerId); d0 = 0; });
-  scroll.addEventListener('wheel', e => { if (!e.ctrlKey || !page) return; e.preventDefault(); pinch(e.deltaY < 0 ? 1.3 : 0.7, e); }, { passive: false });
+  out.addEventListener('click', () => { const s = sr(), [x, y] = pointOf({ clientX: s.left + s.width / 2, clientY: s.top + s.height / 2 }); setWidth(0, x, y, { dur: .4 }); });
 
+  // Fingers: two on the map pinch (a quick two-finger tap steps out). Touch events work the same
+  // on every iPhone and iPad; Safari's gesture events are kept from zooming the whole page.
+  let tp = null;
+  const two = e => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  scroll.addEventListener('touchstart', e => {
+    if (!page || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const q = two(e);
+    tp = { d0: Math.max(10, q.d), t: performance.now(), moved: false, x: q.x, y: q.y };
+    gBegin(q.x, q.y);
+  }, { passive: false });
+  scroll.addEventListener('touchmove', e => {
+    if (!tp || e.touches.length < 2) return;
+    if (e.cancelable) e.preventDefault();
+    const q = two(e), sc = q.d / tp.d0;
+    if (Math.abs(sc - 1) > 0.04 || Math.hypot(q.x - tp.x, q.y - tp.y) > 8) tp.moved = true;
+    gMove(sc, q.x, q.y);
+  }, { passive: false });
+  const lift = e => {
+    if (!tp || e.touches.length >= 2) return;
+    const tap = !tp.moved && performance.now() - tp.t < 300, { x, y } = tp;
+    tp = null;
+    gEnd();
+    if (tap) step(1 / STEP, x, y);
+  };
+  scroll.addEventListener('touchend', lift);
+  scroll.addEventListener('touchcancel', lift);
+  // a trackpad pinch: Safari's gesture events (no touches), or ctrl + wheel elsewhere
+  let gs = null;
+  scroll.addEventListener('gesturestart', e => { e.preventDefault(); if (tp || !page) return; const s = sr(); gs = { x: e.clientX || s.left + s.width / 2, y: e.clientY || s.top + s.height / 2 }; gBegin(gs.x, gs.y); });
+  scroll.addEventListener('gesturechange', e => { e.preventDefault(); if (gs) gMove(e.scale, gs.x, gs.y); });
+  scroll.addEventListener('gestureend', e => { e.preventDefault(); if (gs) { gs = null; gEnd(); } });
+  let wheel = null;
+  scroll.addEventListener('wheel', e => {
+    if (!e.ctrlKey || !page) return;
+    e.preventDefault();
+    if (!wheel) { wheel = { sc: 1, x: e.clientX, y: e.clientY }; gBegin(e.clientX, e.clientY); }
+    wheel.sc *= Math.exp(-e.deltaY * 0.01);
+    gMove(wheel.sc, wheel.x, wheel.y);
+    clearTimeout(wheel.t); wheel.t = setTimeout(() => { wheel = null; gEnd(); }, 160);
+  }, { passive: false });
   bMap.addEventListener('click', () => { show('map', false); opts.onView && opts.onView('map'); });
   bList.addEventListener('click', () => { show('list'); opts.onView && opts.onView('list'); });
   show(opts.view === 'list' ? 'list' : 'map', true);
-  // a turned phone or a resized window: fit both sizes again
+  // a turned phone or a resized window: fit the ends again, as far in as before
   if (typeof ResizeObserver === 'function') {
     let w = 0, h = 0;
     new ResizeObserver(() => {
       if (!page || (scroll.clientWidth === w && scroll.clientHeight === h)) return;
       const first = !w; w = scroll.clientWidth; h = scroll.clientHeight;
       if (first) return;
-      fit();
-      const sr = scroll.getBoundingClientRect(), [x, y] = pointOf({ clientX: sr.left + sr.width / 2, clientY: sr.top + sr.height / 2 });
-      setZoom(zoom, x, y, { animate: false });
+      const s = sr(), [x, y] = pointOf({ clientX: s.left + s.width / 2, clientY: s.top + s.height / 2 }), t = lv;
+      fitRuns0();
+      setWidth(widthAt(t), x, y, { animate: false });
     }).observe(scroll);
   }
   return root;

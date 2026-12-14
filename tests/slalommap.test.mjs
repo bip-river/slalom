@@ -132,3 +132,21 @@ test('map: the art draws every open run, and none under cloud', async () => {
   // the lifts, the village and a landmark for the courses are part of the picture
   for (const part of ['sm-lift', 'sm-village', 'sm-marks']) assert.ok(all.includes(`class="${part}"`), part);
 });
+
+// Jack (2026-12-14): the pinch must zoom gradually, not jump between two sizes. Part of the way
+// in, the names that fit show and the rest wait: the ones shown never touch each other or a sign.
+test('map: part of the way in, the names shown never touch', async () => {
+  const { place, flagSize, VW: W0, VH: H0, spot: at, LODGE: lo, SUMMIT: su, PLATE } = await import('../js/games/slalommap.js');
+  const signs = M.mapSigns();
+  for (const W of [420, 480, 560, 640]) {
+    const H = W * H0 / W0;
+    const items = signs.map(s => { const p = s.run === 'daily' ? lo : s.run === 'open' ? su : at(s.run, s.k, s.n); return { x: p.x / W0 * W, y: p.y / H0 * H, ...flagSize(s.name, 13) }; });
+    const { at: pos, hits } = place(items, W, H);
+    const shown = items.map((q, i) => ({ ...q, i })).filter(q => !hits.includes(q.i)).map(q => ({ x0: q.x + pos[q.i].dx, y0: q.y + pos[q.i].dy, x1: q.x + pos[q.i].dx + q.w, y1: q.y + pos[q.i].dy + q.h, i: q.i }));
+    for (const a of shown) {
+      for (const b of shown) if (a.i < b.i) assert.ok(!(a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0), `${signs[a.i].name} touches ${signs[b.i].name} at ${W} px`);
+      for (const q of items) assert.ok(q === items[a.i] || !(a.x0 < q.x + PLATE && a.x1 > q.x - PLATE && a.y0 < q.y + PLATE && a.y1 > q.y - PLATE), `${signs[a.i].name} covers a sign at ${W} px`);
+    }
+    assert.ok(shown.length >= signs.length / 2, `${shown.length} of ${signs.length} names at ${W} px`);
+  }
+});
