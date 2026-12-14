@@ -32,7 +32,8 @@ const OWN = new Set([
 ]);
 // The game: made here since it left the arcade.
 const GAME = /^(js\/games\/slalom\w*\.js|js\/guides\/slalom\.js|js\/scores\/crisp\.js|css\/slalom\.css|tests\/(slalom\w*|crisp)\.test\.mjs|tools\/browser\/(slalom[\w-]*|longslide)\.mjs)$/;
-const isOwn = f => OWN.has(f) || GAME.test(f) || f.startsWith('tools/sync/') || f.startsWith('tools/audition/slalom/') || f.startsWith('assets/icons/');
+const THEME = /^(css\/theme\.css|assets\/fonts\/(jost-[\w-]+\.woff2|OFL-Jost\.txt))$/;
+const isOwn = f => OWN.has(f) || GAME.test(f) || THEME.test(f) || f.startsWith('tools/sync/') || f.startsWith('tools/audition/slalom/') || f.startsWith('assets/icons/');
 
 // Arcade files that need a small change to run as their own app. Each must match, or the
 // sync stops: the arcade changed under it and the patch needs a look.
@@ -153,7 +154,7 @@ for (const f of gone) fs.rmSync(path.join(HERE, f), { force: true });
 // ---- the offline list in sw.js: every file the app needs but the recordings ----
 const appFiles = [...new Set([...OWN].filter(f => /^(index\.html|manifest\.webmanifest|js\/.+\.js)$/.test(f) && fs.existsSync(path.join(HERE, f))))];
 const walkHere = d => fs.readdirSync(path.join(HERE, d), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walkHere(d + '/' + e.name) : [d + '/' + e.name]));
-const ownApp = [...walkHere('js'), ...walkHere('css')].filter(isOwn);
+const ownApp = [...walkHere('js'), ...walkHere('css'), ...walkHere('assets/fonts')].filter(isOwn);
 const offline = ['./', ...appFiles, ...ownApp, ...[...copied.keys()].filter(f => /^(js|css|assets)\//.test(f)),
   ...fs.readdirSync(path.join(HERE, 'assets/icons')).map(f => 'assets/icons/' + f)];
 const list = [...new Set(offline)].sort((a, b) => (a === './' ? -1 : b === './' ? 1 : a.localeCompare(b)));

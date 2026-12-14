@@ -2581,6 +2581,8 @@ export default class Slalom {
 
   refresh() {
     const S = this.S;
+    // dusk and night courses darken the frame too (css/theme.css), so the lamp stays the brightest thing
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', !!S && /^(dusk|night|nightfall)$/.test(S.light || ''));
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
     this.hintState();

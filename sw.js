@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. AUDIO follows the arcade's recordings pack number.
 
-const VERSION = '0.1.1';
+const VERSION = '0.2.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.11-1';
 const WAIT_MS = 2500;
@@ -16,12 +16,16 @@ const WAIT_MS = 2500;
 const FILES = [
   // FILES:start (written by tools/sync/extract.mjs)
   './',
+  'assets/fonts/OFL-Jost.txt',
+  'assets/fonts/OFL.txt',
   'assets/fonts/im-fell-english-latin-400-italic.woff2',
   'assets/fonts/im-fell-english-latin-400-normal.woff2',
+  'assets/fonts/jost-latin-400-normal.woff2',
+  'assets/fonts/jost-latin-500-normal.woff2',
+  'assets/fonts/jost-latin-700-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
   'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
-  'assets/fonts/OFL.txt',
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon.svg',
   'assets/icons/icon-192.png',
@@ -32,6 +36,7 @@ const FILES = [
   'css/app.css',
   'css/guides.css',
   'css/slalom.css',
+  'css/theme.css',
   'index.html',
   'js/app.js',
   'js/core/backup.js',
@@ -56,6 +61,7 @@ const FILES = [
   'js/games/slalom.js',
   'js/games/slalomart.js',
   'js/games/slalomcards.js',
+  'js/games/slalomclip.js',
   'js/games/slalomcrest.js',
   'js/games/slalomedges.js',
   'js/games/slalommap.js',

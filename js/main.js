@@ -19,7 +19,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 // The arcade release this copy of the game came from (tools/sync/source.json has the commit).
 export const FROM_ARCADE = '0.61.0';
 
@@ -273,7 +273,7 @@ function swipeToClose(box, close) {
 
 // Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
 function tipList(tips) {
-  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
+  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.node ? t.node() : t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
 }
 
 // A list of buttons that act without closing the dialog.
@@ -312,7 +312,7 @@ function dialog(opts) {
     box.append(dl);
   };
   // Pictures, each under a short heading: How to play, a rule at a time.
-  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), makeFigure(p.fig).node])));
+  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), p.node ? p.node() : makeFigure(p.fig).node])));
   if (opts.tips) box.append(tipList(opts.tips));
   // A guide in levels: a tab for each (dots and a name), and under it that level's tips and
   // puzzles. Beginner opens first.
@@ -333,7 +333,7 @@ function dialog(opts) {
     };
     opts.levels.forEach((L, i) => {
       const b = el('button', { class: 'level-tab' + (L.locked ? ' locked' : ''), type: 'button', role: 'tab' },
-        el('span', { class: 'level-dots', 'aria-hidden': 'true', text: '●'.repeat(i + 1) + '○'.repeat(opts.levels.length - i - 1) }),
+        el('span', { class: 'level-dots', 'aria-hidden': 'true', text: L.mark || '●'.repeat(i + 1) + '○'.repeat(Math.max(0, (opts.marked || opts.levels.length) - i - 1)) }),
         el('span', { class: 'level-name', text: L.name }));
       b.addEventListener('click', () => show(i));
       tabs.append(b);
@@ -525,8 +525,9 @@ async function openGuide(id) {
       title: guide.title,
       // Card games and Mines play lessons on real deals; the board games, puzzles.
       sub: lessonCount(id) ? 'Lessons' : 'Puzzles',
+      marked: guide.levels.filter(L => !L.mark).length,
       levels: guide.levels.map((L, i) => ({
-        name: L.name, tips: L.tips, locked: isLocked(id, i),
+        name: L.name, mark: L.mark, tips: L.tips, locked: isLocked(id, i),
         buttons: L.puzzles.map(P => ({ label: `${lessonCount(id) ? 'Lesson' : 'Puzzle'} ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
       })),
       fine: guide.fine,

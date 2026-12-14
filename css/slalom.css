@@ -191,3 +191,25 @@
 .sm-row.diamond .sm-medal { background: radial-gradient(circle at 35% 30%, #fff, #7fcbe3) !important; }
 .sm-row.diamond .sm-medal::after { content: ''; position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px; background: conic-gradient(from 45deg, #fff0 0 20%, #fff 25%, #fff0 30% 45%, #fff 50%, #fff0 55% 70%, #fff 75%, #fff0 80% 95%, #fff 100%); border-radius: 50%; animation: sm-twinkle 2.6s ease-in-out infinite; mix-blend-mode: screen; }
 @media (prefers-reduced-motion: reduce) { .sm-row.here .sm-dot::after, .sm-row.diamond .sm-medal::after { animation: none; } .sm-row.diamond .sm-medal::after { opacity: .8; } }
+
+/* Guide pictures filmed by the game (js/games/slalomclip.js): one picture, its caption under it in
+   a space as tall as the tallest line; a good line beside a bad one; the four medals. */
+.slc-fig, .slc-pair, .slc-medals { margin: 8px 0 4px; }
+.slc { display: flex; justify-content: center; }
+.slc-cv { display: block; max-width: 100%; height: auto; border-radius: 12px; background: #f4f6f7; box-shadow: 0 0 0 1px #16263a14; }
+.slc-say { display: grid; margin: 6px 0 0; text-align: center; font-size: 16.5px; line-height: 1.3; font-weight: 500; }
+.slc-line { grid-area: 1 / 1; visibility: hidden; }
+.slc-line.on { visibility: visible; }
+.slc-both { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.slc-side .slc-cv { width: 100% !important; }
+.slc-res { margin: 5px 0 0 !important; text-align: center !important; font-size: 13.5px !important; line-height: 1.3 !important; display: flex; flex-direction: column; }
+.slc-res b { font-weight: 600; text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
+.slc-side.good .slc-res b { color: #2f7a4e; }
+.slc-side.bad .slc-res b { color: var(--red); }
+.slc-t { font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.slc-res.win .slc-t::before { content: "✓ "; color: #2f7a4e; font-weight: 700; }
+.slc-mrow { display: flex; justify-content: space-around; align-items: flex-end; padding: 6px 0 2px; }
+.slc-medal { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.slc-medal .sl-msvg { width: 46px; height: auto; }
+.slc-locked { display: grid; place-items: center; height: 150px; border-radius: 12px; background: repeating-linear-gradient(135deg, #16263a08 0 10px, #16263a12 10px 20px); color: var(--ink-soft); font-size: 15px; text-align: center; padding: 0 20px; }
+.dialog .tips li > .slc-fig, .dialog .tips li > .slc-pair, .dialog .tips li > .slc-locked { margin-left: -1.4em; }

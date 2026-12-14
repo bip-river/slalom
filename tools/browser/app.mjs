@@ -20,7 +20,7 @@ ok(await G(() => !document.querySelector('#home') && !document.querySelector('#b
 await page.click('#btn-settings');
 await page.waitForTimeout(300);
 const settingsText = await G(() => document.querySelector('#overlay').innerText);
-ok(/Settings/.test(settingsText) && /Music for Slalom/.test(settingsText), 'the gear opens Settings with "Music for Slalom"');
+ok(/settings/i.test(settingsText) && /Music for Slalom/.test(settingsText), 'the gear opens Settings with "Music for Slalom"');
 await page.screenshot({ path: `${SHOTS}/app-settings.png` });
 await page.locator('text=Music for Slalom').first().click();
 await page.waitForTimeout(300);
