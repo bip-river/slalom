@@ -11,6 +11,7 @@ import { ICONS, EMBLEMS, svg } from './soundart.js';
 import { PLAY_SUGGESTED } from '../scores/suggested.js';
 import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
+import { switches } from './switches.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 // The single instruments the menu offers: a chosen few where sound.js names them.
@@ -32,7 +33,8 @@ const ART = {
 const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
 
 export function soundSummary() {
-  return `${sound.volume ? `Volume ${sound.volume}` : 'Off'}, ${sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name}`;
+  const name = sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name;
+  return switches.music && switches.sounds ? name : switches.music ? `${name}, sounds off` : switches.sounds ? 'Music off' : 'Sound off';
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
@@ -91,20 +93,14 @@ export function openSettings(ctx, page = 'home') {
     return b;
   };
 
-  // The front page holds six things (Jack's sorting, 2026-12-10): Volume, Music, Play when
+  // The front page (Jack's sorting, 2026-12-10; Volume became two switches, Music and
+  // Sounds, 2026-12-14, since the device's buttons set how loud): Music, Sounds, Play when
   // silenced, Vibration, Backup, About. The lead instrument, "You and the band" and
   // the single instruments are tucked into Music; the tilt test and Restart sound into
   // About, under Fixing problems. The Pond slider, the list of every game sound and the
   // list of every guide are gone.
   const pages = {
     home() {
-      // Volume: one slider; all the way left is Off. Letting go plays a little of the music.
-      const vol = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'Volume' });
-      vol.value = String(sound.volume);
-      const volSays = el('small');
-      marks.push(() => { volSays.textContent = sound.volume ? '' : 'Off'; vol.setAttribute('aria-valuetext', sound.volume ? `${sound.volume} percent` : 'Off'); });
-      vol.addEventListener('input', () => { sound.setVolume(vol.value); sound.unlock(); redraw(); });
-      vol.addEventListener('change', hear(() => {}));
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
         const w = sound.waiting;
@@ -114,12 +110,15 @@ export function openSettings(ctx, page = 'home') {
       });
       return ['Settings', [
         ...group('Sound',
-          el('label', { class: 'set-row' }, pic('sound'), el('span', { class: 'set-what' }, 'Volume', volSays), vol),
-          row(ctx.game ? `Music for ${ctx.game.name}` : 'Music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
+          // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
+          toggle('Music', 'The band', () => switches.music, hear(() => switches.setMusic(!switches.music)), 'music'),
+          toggle('Sounds', 'Skis, gates and the notes you play', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
+          row(ctx.game ? `Music for ${ctx.game.name}` : 'Choose the music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),
         state,
+        note('How loud: the volume buttons on your iPhone or iPad.'),
         // A tick under the finger, offered only where the device can give one.
         ...(haptics.available ? group('Feel', (() => {
           const b = toggle('Vibration', 'A light tick when a piece lands or you pass a gate', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
@@ -172,7 +171,7 @@ export function openSettings(ctx, page = 'home') {
       range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
       const band = el('label', { class: 'set-row' }, el('span', { class: 'set-what' }, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
       const tuneLabel = el('h3', { class: 'set-label' }), tune = el('div', { class: 'set-group' }, lead, band);
-      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
+      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; band.hidden = !switches.music; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
 
       // In a game: its keepers first, the rest behind a "More" row, and the Scores that work
       // against the game (scores/fits.js) not offered at all. From the game list, every

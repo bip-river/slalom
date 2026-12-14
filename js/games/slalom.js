@@ -572,7 +572,11 @@ export function gustAt(S, y = S.y) {
 //     is quicker; gold stays at the hint line's time plus its margin).
 export const SETTER_V1 = { gap: null, closed: false, stack: 14, h: 9, o: 5, look: 0.16, lean: 0.6, pondset: false, pondswing: 1.3, sink: null, diamond: 'line', after: 0, pondgap: 1 };
 export const SETTER_READ = { gap: 1.5, closed: true, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondset: true, pondswing: 1.2, sink: null, diamond: 'fastest', after: 1.3, pondgap: 0.75 };
-export const SETTER = { ...SETTER_READ };   // Jack's picks, 2026-12-13 (all my read)
+// Diamond (Jack, 2026-12-14: "darn near impossible... still challenging (more than gold), but
+// obtainable"; his picks, all my read): 'half' sets it halfway (dpos) from gold to the fastest
+// line the game finds, about 0.7 s under gold; and dclean asks for a clean run too (every
+// gate, no falls).
+export const SETTER = { ...SETTER_READ, diamond: 'half', dpos: 0.5, dclean: true };   // Jack's picks, 2026-12-13 (all my read), Diamond 2026-12-14
 // the words for hairpins follow the gates they describe
 const setterWords = () => {
   FEATURES.flush.how = SETTER.closed ? 'Sideways gates: both flags stand one above the other. Cross between them from one side to the other, weaving down the line.' : 'Two to four gates stacked almost straight down. Make quick, small turns.';
@@ -1891,6 +1895,7 @@ export function nextGoal(S, s) {
   const t = total(S), have = s.medal || 0, top = topMedal();
   if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
   if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
+  if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: the same, clean (every gate, no falls) for Diamond.';
   if (have < top) {
     const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
     if (gap > 0 && gap <= 3) return `Next: ${MEDALS[m].toLowerCase()}, ${gap.toFixed(1)} s faster.`;
@@ -1976,8 +1981,14 @@ const marginOf = (S, m) => {
   return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
 };
 export const topMedal = () => (SCORE.past != null ? 4 : 3);
-export const medalTime = (S, m) => Math.round(((m === 4 && SETTER.diamond === 'fastest' ? fastest(S) : par(S)) + marginOf(S, m)) * 100) / 100;
-export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal()).find(m => time <= medalTime(S, m)) || 0);
+const diamondAt = S => {
+  if (SETTER.diamond === 'half') { const gold = par(S) + marginOf(S, 3); return gold - (SETTER.dpos == null ? 0.5 : SETTER.dpos) * (gold - fastest(S)); }
+  return (SETTER.diamond === 'fastest' ? fastest(S) : par(S)) + marginOf(S, 4);
+};
+export const medalTime = (S, m) => Math.round((m === 4 ? diamondAt(S) : par(S) + marginOf(S, m)) * 100) / 100;
+// a missed gate or a fall rules Diamond out (SETTER.dclean); the other medals go by time alone
+const dirty = S => !!(SETTER.dclean && (S.missed || S.falls));
+export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && dirty(S))).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
@@ -2345,7 +2356,7 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Brushing a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal, and matching the fastest line the game can find earns Diamond.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve finished every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond asks for more: a time well under gold, with every gate and no falls.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time against the hint line, gate by gate.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the next medal to win with its time. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where that medal’s pace is now.' : '') + '\n' : '') +
