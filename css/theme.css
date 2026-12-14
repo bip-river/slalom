@@ -1,0 +1,143 @@
+/* Slalom's own look, "Race morning" (Jack's picks, 2026-12-14): snow-white bars and cards,
+   navy ink, one racing red; Jost in spaced capitals for titles. Only the frame around the slope
+   changes; the slope art is the game's own. This file is the app's own (tools/sync never touches
+   it) and loads after the shared app.css and guides.css, so it wins wherever they differ.
+   On dusk and night courses the frame goes dark too (html.sl-night, set by the game), and
+   sheets, Settings and guides follow the phone's dark mode. */
+
+@font-face { font-family: "Jost"; src: url("../assets/fonts/jost-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Jost"; src: url("../assets/fonts/jost-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Jost"; src: url("../assets/fonts/jost-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  --snow: #f7f9fb;
+  --snow-lo: #e3eaf0;
+  --slope: #e6ecf1;
+  --race: #c8322a;
+  --race-hi: #ff7a6e;
+  --night: #0f1a2b;
+  --felt: #16263a;
+  --felt-hi: #24384f;
+  --felt-lo: #0f1a2b;
+  --walnut: #16263a;
+  --walnut-hi: #24384f;
+  --ivory: #f7f9fb;
+  --ivory-lo: #dfe7ee;
+  --ink: #16263a;
+  --ink-soft: #5a6878;
+  --red: #c8322a;
+  --brass: #c8322a;
+  --navy: #2d5f86;
+  --serif: "Jost", "Avenir Next", "Avenir", "Helvetica Neue", system-ui, sans-serif;
+  --line: #16263a1f;
+}
+
+body { background: var(--snow); color: var(--ink); }
+.play { background: var(--slope); }
+
+/* Titles: spaced capitals, never the old italic. */
+.bar-title, .sheet-title, .dialog h2, .set-title, .rt-banner b {
+  font-style: normal; font-weight: 500; text-transform: uppercase; letter-spacing: .14em;
+}
+.bar-title { font-size: 17px; }
+.dialog h2 { font-size: 22px; line-height: 1.15; }
+.set-title { font-size: 18px; }
+.dialog h3 { font-style: normal; font-weight: 600; }
+.lesson-title, .dialog .tip-note, .deck-kind { font-style: normal; }
+
+/* Bars: snow, with a hairline toward the slope; the gate and time strip carries one red rule. */
+.bar, .standalone .bar, .standalone .rail { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
+.bar-btn { color: var(--ink); }
+.bar-btn:active { background: #16263a12; }
+.status { background: var(--snow); border-bottom: 2px solid var(--race); }
+.status span { color: var(--ink-soft); }
+.status b { color: var(--ink); }
+.lesson { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
+.lesson-btn { color: var(--ink); border-color: #16263a40; }
+.lesson-btn.primary { color: #fff; }
+.tools { background: var(--snow); border-top: 1px solid var(--line); }
+.tool { color: var(--ink); border-color: #16263a33; border-radius: 10px; }
+.tool:active { background: #16263a12; }
+.tool.primary { background: var(--race); border-color: var(--race); color: #fff; }
+.tool.primary:active { background: #a8271f; }
+.seg { border-color: #16263a33; }
+.seg button { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--snow); }
+
+/* The start card (the held game's banner): a snow card over the slope. */
+.rt-banner { background: #f7f9fbf5; color: var(--ink); border-radius: 14px; box-shadow: 0 10px 30px #16263a33, 0 0 0 1px #16263a12; }
+.rt-banner i { color: var(--race); font-style: normal; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
+
+/* Sheets, dialogs, toasts. */
+.sheet, .dialog { border-radius: 14px 14px 0 0; }
+.dialog { border-radius: 14px; box-shadow: 0 20px 50px -12px #0b1d33aa; }
+.sheet-item, .pick, .dialog .pick-list { border-color: var(--line); }
+.toast { background: var(--ink); color: var(--snow); border: 0; }
+.btn { border-color: #16263a55; border-radius: 10px; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--snow); }
+
+/* Settings: snow cards on a pale sky, the red switch. */
+.set { background: linear-gradient(#eef3f7, #e3eaf0); }
+.set-title { color: var(--ink); }
+.set-back { color: var(--race); }
+.set-label, .set-note { color: var(--ink-soft); }
+.set .set-group { background: #fff; box-shadow: 0 1px 3px #16263a1f; padding: 0; border-radius: 14px; }
+.set-row { border-top-color: var(--line); }
+.set-score[aria-checked="true"], .set .set-score[aria-checked="true"] { background: #eef3f7; }
+.set-tag { background: var(--navy); }
+.set-pick i, .set-switch::after { background: #fff; }
+.set-pick[aria-checked="true"] i { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--race); }
+[aria-checked="true"] > .set-switch { background: var(--race); }
+.set-row input[type="range"], .menu-vol input[type="range"] { accent-color: var(--race); }
+.set-art, .menu-act svg, .menu-vol svg { color: var(--race); }
+.set-row.chev .set-hint::after, .sheet-item .hint.chev::after, .menu-wide .hint.chev::after { color: #8a97a6; }
+
+/* The game menu: snow cards over a navy veil. */
+.scrim.felt { background: linear-gradient(#16263a40, #0f1a2bd9 45%); }
+.menu-act, .menu-wide { background: #fff; box-shadow: 0 4px 12px -4px #0b1d3366; }
+.menu-act:active, button.menu-wide:active { background: #eef3f7; }
+.menu-act[aria-checked="true"] { box-shadow: 0 4px 12px -4px #0b1d3366, inset 0 0 0 2px var(--race); }
+.menu-tick { border-top-color: var(--line); }
+.shelf-note { color: #dfe7eecc; }
+
+/* Guides: level tabs on pale snow, the chosen one in navy with red dots. */
+.dialog .levels { background: var(--snow-lo); box-shadow: 0 6px 8px -6px #16263a40; }
+.level-tab[aria-selected="true"] { background: var(--ink); color: var(--snow); }
+.level-tab[aria-selected="true"] .level-dots { color: var(--race-hi); }
+
+/* Dusk and night courses: the frame goes dark so the lamp stays the brightest thing. */
+html.sl-night body { background: var(--night); }
+html.sl-night .bar, html.sl-night .status, html.sl-night .tools, html.sl-night .lesson { background: var(--night); color: var(--snow); border-color: #f7f9fb1f; }
+html.sl-night .status { border-bottom-color: var(--race); }
+html.sl-night .bar-btn, html.sl-night .tool, html.sl-night .seg button, html.sl-night .lesson-btn { color: var(--snow); }
+html.sl-night .tool, html.sl-night .seg { border-color: #f7f9fb33; }
+html.sl-night .bar-btn:active, html.sl-night .tool:active { background: #ffffff1c; }
+html.sl-night .status span { color: #9fb0bd; }
+html.sl-night .status b { color: var(--snow); }
+html.sl-night .play { background: #1b2433; }
+html.sl-night .rt-banner { background: #0f1a2bd6; color: var(--snow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px #000a, 0 0 0 1px #f7f9fb1a; }
+html.sl-night .rt-banner i { color: var(--race-hi); }
+
+/* The phone in dark mode: sheets, dialogs, Settings and guides go dark (not the slope, the
+   trail map, or the bars over the slope). */
+@media (prefers-color-scheme: dark) {
+  .sheet, .dialog, .set { --ink: #e9eef2; --ink-soft: #9fb0bd; --line: #e9eef21f; }
+  .sheet, .dialog { background: #141c26; color: #e9eef2; }
+  .set { background: #0e141c; color: #e9eef2; }
+  .set .set-group { background: #1a2430; box-shadow: none; }
+  .set-score[aria-checked="true"], .set .set-score[aria-checked="true"] { background: #22303f; }
+  .set-pick i { background: #1a2430; }
+  .set-pick[aria-checked="true"] i { background: #e9eef2; color: #141c26; box-shadow: 0 0 0 2px #141c26, 0 0 0 3.5px var(--race-hi); }
+  button.set-row:active, .sheet-item:active, .pick:active, .btn:active { background: #ffffff12; }
+  .set-row, .sheet-item, .pick, .menu-tick, .dialog h3 { border-color: var(--line); }
+  .menu-act, .menu-wide { background: #1a2430; color: #e9eef2; }
+  .menu-act:active, button.menu-wide:active { background: #22303f; }
+  .btn { border-color: #e9eef255; }
+  .btn.primary { background: #e9eef2; border-color: #e9eef2; color: #141c26; }
+  .dialog input, .keypad-value { background: #0e141c; color: #e9eef2; }
+  .dialog .levels { background: #1a2430; box-shadow: 0 6px 8px -6px #000a; }
+  .level-tab[aria-selected="true"] { background: #e9eef2; color: #141c26; }
+  .level-tab[aria-selected="true"] .level-dots { color: var(--race); }
+  .set-back, .set-art, .menu-act svg, .menu-vol svg { color: var(--race-hi); }
+  .dialog .fig-say b { color: var(--race-hi); }
+}
