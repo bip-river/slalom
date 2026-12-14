@@ -567,6 +567,13 @@ function windStreaks(g, u, S) {
 // peaks. Grey-blue under each white streak, so it reads on white snow (GUST.look 'drift').
 function gustDrift(g, u, w, S, b, sy) {
   const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round(14 + (y1 - y0) / u * 0.9), t = S.time || 0;
+  // the squall's haze: blowing snow thickening the air, a soft veil heaviest where it peaks
+  const pk = Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1);
+  if (pk > 0.05) {
+    const hz = g.createLinearGradient(0, y0, 0, y1);
+    hz.addColorStop(0, 'rgba(232,240,248,0)'); hz.addColorStop(0.5, `rgba(232,240,248,${(0.4 * Math.min(1, pk)).toFixed(3)})`); hz.addColorStop(1, 'rgba(232,240,248,0)');
+    g.fillStyle = hz; g.fillRect(0, y0, w, y1 - y0);
+  }
   g.lineCap = 'round';
   for (let i = 0; i < n; i++) {
     const hy = b.y0 + (b.y1 - b.y0) * hash(i * 5 + b.y0), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
@@ -575,12 +582,17 @@ function gustDrift(g, u, w, S, b, sy) {
     const x = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, y = sy(hy);
     const len = (5 + 11 * k) * u * (0.7 + 0.6 * hash(i + 7)), a = k * Math.sin(Math.PI * ph);
     const wob = (q) => Math.sin(q * 6 + t * 5 + i) * 0.5 * u;
-    for (const [col, dy, lw] of [['rgba(96,124,152,', 0.45, 0.42], ['rgba(255,255,255,', 0, 0.34]]) {
-      g.strokeStyle = col + (a * (col[5] === '9' ? 0.4 : 0.95)).toFixed(3) + ')'; g.lineWidth = lw * u;
-      g.beginPath();
-      for (let j = 0; j <= 4; j++) { const q = j / 4, px = x - b.dir * len * q; j ? g.lineTo(px, y + dy * u + wob(q)) : g.moveTo(px, y + dy * u + wob(q)); }
-      g.stroke();
+    // a ribbon of blown snow: a faint grey-blue shadow under it, bright at its head, thinning
+    // and fading toward its tail, with loose flakes tumbling ahead of it
+    for (let j = 0; j < 2; j++) {
+      const q0 = j / 2, q1 = (j + 1) / 2, f = 1 - q0 * 0.8;
+      for (const [col, dy, lw, al] of [['96,124,152', 0.45, 0.5, 0.32], ['255,255,255', 0, 0.42, 0.95]]) {
+        g.strokeStyle = `rgba(${col},${(a * al * f).toFixed(3)})`; g.lineWidth = lw * u * (0.45 + 0.55 * f);
+        g.beginPath(); g.moveTo(x - b.dir * len * q0, y + dy * u + wob(q0)); g.lineTo(x - b.dir * len * q1, y + dy * u + wob(q1)); g.stroke();
+      }
     }
+    g.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
+    for (let j = 0; j < 3; j++) { const d = (0.6 + 1.6 * hash(i * 7 + j)) * u, fy = y + Math.sin(t * 7 + i + j * 2) * 0.7 * u; g.beginPath(); g.arc(x + b.dir * d * (j + 1), fy, (0.14 + 0.1 * hash(i + j)) * u, 0, 7); g.fill(); }
   }
 }
 
@@ -766,8 +778,25 @@ function chuteFloor(g, u, S, sx, sy, top, bottom) {
     g.fillStyle = 'rgba(252,253,254,.55)';
     g.beginPath(); g.moveTo(sx((first.l + first.r) / 2 - 1), sy(first.y - 4));
     for (const p of run) g.lineTo(sx(p.l + 2.2), sy(p.y)); for (const p of [...run].reverse()) g.lineTo(sx(p.r - 2.2), sy(p.y)); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(150,172,193,.4)'; g.lineWidth = 0.32 * u;
-    for (const off of [-1.3, 1.3]) { g.beginPath(); g.moveTo(sx((first.l + first.r) / 2 + off), sy(first.y - 4)); for (const p of run) g.lineTo(sx((p.l + p.r) / 2 + off), sy(p.y)); g.lineTo(sx((last.l + last.r) / 2 + off), sy(last.y + 4)); g.stroke(); }
+    // dappled shade: each tree on the lane's left throws its shadow across the lane, down and
+    // to the right (the sun is upper left); fallen needles lie scattered on the packed snow
+    g.fillStyle = 'rgba(96,124,160,.13)'; g.beginPath();
+    for (const p of run) { const n = p.y * 3.1, x = sx(p.l - 0.5), y = sy(p.y), r = (2.2 + 1.2 * hash(n)) * u; g.moveTo(x + r * 0.9 + r * 1.3, y + r * 0.45); g.ellipse(x + r * 0.9, y + r * 0.45, r * 1.3, r * 0.42, 0.42, 0, 7); }
+    g.fill();
+    g.strokeStyle = 'rgba(110,92,66,.35)'; g.lineWidth = 0.09 * u; g.beginPath();
+    for (const p of run) for (let j = 0; j < 3; j++) {
+      const n = p.y * 3.1, fx = sx(p.l + (p.r - p.l) * hash(n + j * 1.7)), fy = sy(p.y) + (hash(n + j * 2.9) - 0.5) * 4 * u, a = hash(n + j) * 3;
+      g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a) * 0.5 * u, fy + Math.sin(a) * 0.5 * u);
+    }
+    g.stroke();
+    // two old tracks down the middle, smooth, each a groove with a lit edge
+    for (const off of [-1.3, 1.3]) for (const [dx, col, lw] of [[0, 'rgba(140,164,188,.38)', 0.32], [-0.15, 'rgba(255,255,255,.8)', 0.12]]) {
+      g.strokeStyle = col; g.lineWidth = lw * u; g.beginPath();
+      const P0 = [[sx((first.l + first.r) / 2 + off + dx), sy(first.y - 4)], ...run.map(p => [sx((p.l + p.r) / 2 + off + dx), sy(p.y)]), [sx((last.l + last.r) / 2 + off + dx), sy(last.y + 4)]];
+      g.moveTo(P0[0][0], P0[0][1]);
+      for (let i = 1; i < P0.length - 1; i++) g.quadraticCurveTo(P0[i][0], P0[i][1], (P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2);
+      g.lineTo(P0[P0.length - 1][0], P0[P0.length - 1][1]); g.stroke();
+    }
     g.restore();
   };
   for (let i = 1; i < pts.length; i++) { if (pts[i].y - pts[i - 1].y > 8) { flush(); run = []; } run.push(pts[i]); }
@@ -1064,7 +1093,7 @@ export function drawScene(g, view, S, o) {
   // flats: likewise, back to back they are one long one
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
   for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
-  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0);
+  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) (T.TERRAIN.flat === 'paint' && FLATS.look === 'level' ? T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr) : flatStretch(g, u, view.w, sy(r.y0), sy(r.y1), r.y0));
   const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
   for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
   warmWater(S, view, sr);

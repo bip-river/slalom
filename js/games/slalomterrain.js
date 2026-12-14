@@ -11,7 +11,7 @@
 // comes on screen; every frame after that only copies it and draws the few things that move
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
-export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint', camber: 'paint', cornice: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
+export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint', camber: 'paint', cornice: 'paint', flat: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
 export const setTerrain = o => Object.assign(TERRAIN, o);
 
 // ---------- small tools ----------
@@ -1050,6 +1050,69 @@ export function drawCornice(g, u, c, sx, sy, w, hgt, dpr) {
   if (nt) g.restore();
 }
 
+// ---------- flats ----------
+// The hill levels out and the snow, lying full in the sun, has gone warm and soft: a cream band
+// with a cool bend where the slope eases into it, soft warmer and cooler patches, a few gentle
+// level lines, sparkles of surface hoar, and the skate marks of earlier skiers who had to push
+// across it (the one cue that says "flat: skate"). A bright rollover where the slope picks up.
+function paintFlat(g, u, w, h, pad, n) {
+  const y0 = pad, y1 = pad + h, X0 = -2 * u, X1 = w + 2 * u;
+  const warm = g.createLinearGradient(0, y0 - 2 * u, 0, y1 + 2 * u);
+  warm.addColorStop(0, 'rgba(255,236,196,0)'); warm.addColorStop(0.14, 'rgba(255,236,196,.46)'); warm.addColorStop(0.86, 'rgba(255,236,196,.46)'); warm.addColorStop(1, 'rgba(255,236,196,0)');
+  g.fillStyle = warm; g.fillRect(X0, y0 - 2 * u, X1 - X0, h + 4 * u);
+  // warmer and cooler patches
+  for (let i = 0; i < w * h / (90 * u * u); i++) {
+    const x = hash(n + i * 1.3) * w, y = y0 + (0.15 + 0.7 * hash(n + i * 2.7)) * h, r = (4 + 6 * hash(n + i * 3.1)) * u, hot = hash(n + i * 4.9) < 0.55;
+    const c = hot ? '255,226,176' : '236,242,248', gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${c},${hot ? 0.35 : 0.4})`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, 7); g.fill();
+  }
+  // the bend into the flat: a cool band, fading down
+  const bend = g.createLinearGradient(0, y0 - 2 * u, 0, y0 + 4 * u);
+  bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.28)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
+  g.fillStyle = bend; g.fillRect(X0, y0 - 2 * u, X1 - X0, 6 * u);
+  // a few gentle level lines, broken
+  g.lineCap = 'round';
+  for (let y = y0 + 6 * u, i = 0; y < y1 - 3 * u; y += 8 * u, i++) {
+    for (const [dy, col, lw] of [[0, 'rgba(184,158,118,.22)', 0.26], [-0.22 * u, 'rgba(255,252,242,.8)', 0.12]]) {
+      g.strokeStyle = col; g.lineWidth = lw * u; g.beginPath(); let on = false;
+      for (let x = X0; x <= X1; x += u) { if (fbm(x / (5 * u), n + i * 3) < -0.25) { on = false; continue; } const yy = y + dy + Math.sin(x / (9 * u) + n + i * 1.7) * 0.6 * u; on ? g.lineTo(x, yy) : g.moveTo(x, yy); on = true; }
+      g.stroke();
+    }
+  }
+  // skate marks: earlier skiers pushing across, each stride a short slanted pair, left and right
+  const sets = Math.max(1, Math.round(w / (30 * u)));
+  for (let k = 0; k < sets; k++) {
+    let x = (k + 0.3 + 0.4 * hash(n + k * 7)) * w / sets;
+    for (let y = y0 + 1.5 * u, j = 0; y < y1 - 1.5 * u; y += 2.6 * u, j++) {
+      const sd = j % 2 ? 1 : -1, l = 2.2 * u;
+      x += (hash(n + k * 13 + j) - 0.5) * 0.6 * u;
+      for (const [dx, col, lw] of [[0.12 * u, 'rgba(170,146,108,.3)', 0.22], [0, 'rgba(255,253,246,.85)', 0.1]]) {
+        g.strokeStyle = col; g.lineWidth = lw * u;
+        g.beginPath(); g.moveTo(x + sd * 0.4 * u + dx, y); g.quadraticCurveTo(x + sd * 1.2 * u + dx, y + l * 0.5, x + sd * 2 * u + dx, y + l); g.stroke();
+      }
+    }
+  }
+  // sparkles of surface hoar
+  for (let i = 0; i < w * h / (30 * u * u); i++) {
+    const x = hash(n + i * 6.1) * w, y = y0 + hash(n + i * 7.3) * h, r = (0.15 + 0.2 * hash(n + i)) * u;
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(x - r * 2, y); g.lineTo(x, y - r * 0.4); g.lineTo(x + r * 2, y); g.lineTo(x, y + r * 0.4); g.closePath(); g.fill();
+  }
+  // where the slope picks up again below: a bright rollover
+  const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
+  roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = roll; g.fillRect(X0, y1 - 1.5 * u, X1 - X0, 3.5 * u);
+}
+function flatSprite(u, w, h, y0, dpr) {
+  const pad = 3 * u, n = y0 * 0.83 + 9;
+  const paint = sg => paintFlat(sg, u, w, h, pad, n);
+  return { pad, paint, c: sprite(`flat:${y0}:${Math.round(h)}`, `${w}|${u}|${dpr}`, w, h + 2 * pad, dpr, paint) };
+}
+export function drawFlat(g, u, w, y0px, y1px, y0, dpr) {
+  const h = y1px - y0px, { pad, paint, c } = flatSprite(u, w, h, y0, dpr);
+  blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
+}
+
 // Paint a course's water ahead of time, a piece at a time between frames, so nothing stalls the
 // run when it comes into view. jobs: functions that each paint one piece (into the cache).
 let queue = [], timer = 0;
@@ -1070,4 +1133,5 @@ export const prep = {
   wall: (u, w, h, y0, dpr) => wallSprite(u, w, h, y0, dpr),
   camber: (u, p, dpr) => camberSprite(u, p, dpr),
   cornice: (u, c, w, hgt, dpr) => corniceSprite(u, c, w, hgt, dpr),
+  flat: (u, w, h, y0, dpr) => flatSprite(u, w, h, y0, dpr),
 };
