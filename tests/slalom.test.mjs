@@ -449,6 +449,6 @@ test('every course shows its own trail name, never a number (Jack, 2026-12-14)',
   for (let n = 1; n <= 32; n++) names.push(M.courseName(n));
   assert.equal(new Set(names).size, 32, 'names are all different: ' + names.join(', '));
   for (const nm of names) assert.ok(nm && !/course|\d/i.test(nm), nm);
-  assert.equal(M.courseName(7), 'Pennant Run');
+  assert.equal(M.courseName(7), 'Flag Alley');
   assert.equal(M.courseName(32), 'Squall');
 });

@@ -31,3 +31,8 @@ test('gaps: going from ahead to behind shows, but not right after the last one',
 test('gaps: a short course shows only its last gate', () => {
   assert.deepEqual([0, 1, 2].map(i => M.gapShows(i, 3, 0.2, -1, null)), [false, false, true]);
 });
+
+test('home tip: plain words, and the course once called Pennant Run is Flag Alley', () => {
+  assert.match(M.HOME_TIP, /Home Screen/);
+  assert.equal(M.courseName(7), 'Flag Alley');
+});

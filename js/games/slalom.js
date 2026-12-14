@@ -399,7 +399,7 @@ export const SIGS = {
   lift: { name: 'Lift Line', how: 'Chairlift towers stand down the middle. Swing round them.' },
   giant: { name: 'Giant Slalom', how: 'Fewer gates, far apart, and more speed. Make long, round turns.' },
   narrowing: { name: 'The Funnel', how: 'Each gate is a little narrower than the last.' },
-  single: { name: 'Pennant Run', how: FEATURES.single.how },
+  single: { name: 'Flag Alley', how: FEATURES.single.how },
   deep: { name: 'Powder Bowl', how: FEATURES.deep.how },
   lake: { name: 'Frozen Lake', how: 'One long crossing of ice, with gates on it. Your skis slide wide, so turn early.' },
   tight: { name: 'Twin Pines', how: FEATURES.tight.how },
@@ -2459,6 +2459,9 @@ const GHOST_TAIL = 0.7;            // seconds of tail behind it
 // the slope while you ski (and P, Space or Escape on a keyboard).
 export const PAUSE_V1 = { button: false };
 export const PAUSE = { button: true };
+// In Safari on an iPhone or iPad: once, after the first finish, a small line on the finish card
+// (Safari's bars take about 190 px of the slope). Replaces the toast at every launch.
+export const HOME_TIP = 'Tip: add Slalom to your Home Screen for a bigger slope. Tap Share, then Add to Home Screen.';
 export const FINISH_V1 = { bar: false };
 export const FINISH = { bar: true };
 // How often the gap to the pace ghost shows (Jack, 2026-12-14: "too frequent"). 'every' = after
@@ -2653,6 +2656,12 @@ export default class Slalom {
     else store.set('save:slalom', S);
   }
   pause() { this.loop.hold('away'); this.save(); }
+  // the Home Screen tip, once ever (HOME_TIP)
+  homeTip() {
+    if (!this.shell || !this.shell.iosTab || store.get('tip:slalom:home', false)) return false;
+    store.set('tip:slalom:home', true);
+    return true;
+  }
   resume() { this.showBanner(); }
 
   // ----- starting and holding -----
@@ -2916,6 +2925,7 @@ export default class Slalom {
             ],
             // (FINISH: Close is a ✕ in the corner, Retry and Next side by side, kept in sight)
             ...(FINISH.bar ? { shut: true, stick: true } : {}),
+            ...(this.homeTip() ? { fine: HOME_TIP } : {}),
             actions: [
               ...(FINISH.bar ? [] : [{ label: 'Close' }]),
               { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
@@ -3095,7 +3105,7 @@ export default class Slalom {
     else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
     else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
     else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
-    else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its pennant points to. Stay close to it.`;
+    else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its flag points to. Stay close to it.`;
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
     else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
     else say = 'The next two gates line up. Go through the middle and keep your speed.';

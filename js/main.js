@@ -596,6 +596,13 @@ function patchTool(id, patch) {
 
 // Opened from the Home Screen (or, later, as an App Store app) rather than in a Safari tab.
 const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+// In Safari on an iPhone or iPad, not yet on the Home Screen: the game offers the tip once, after
+// its first finish (Jack, 2026-12-14), not as a toast at every launch.
+const iosTab = (() => {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return ios && !standalone;
+})();
 
 // ---------- strategy guides and lessons ----------
 
@@ -663,7 +670,7 @@ const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
-  sheet, dialog, toast, change,
+  sheet, dialog, toast, change, iosTab,
   lesson: lessonBar,
   guide: openGuide,
   howto: openHowto,
@@ -917,15 +924,6 @@ document.addEventListener('dblclick', e => e.preventDefault());
 haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
-// In Safari on an iPhone, once: how to put the app on the Home Screen.
-{
-  const ua = navigator.userAgent || '';
-  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios && !standalone && !sessionStorage.getItem('slalom:tip')) {
-    sessionStorage.setItem('slalom:tip', '1');
-    setTimeout(() => toast('To play full screen, tap Share, then Add to Home Screen.'), 1500);
-  }
-}
 
 // Scores that use recordings: the chosen one's are fetched now, so they are ready by the
 // first touch; all the others a while later, so every Score then works offline.
