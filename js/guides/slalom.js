@@ -33,10 +33,10 @@ const tip = (head, shot, bad, badName, o = {}) => ({ head, node: () => pair(shot
 
 // The field guide: each new thing, on the course that brings it in, with its start card's shot.
 const FIELD = [
-  ['single', 'single', ['One flag. Its pennant points.', 'Pass on the side it points.']],
+  ['single', 'single', ['One flag, pointing one way.', 'Pass on the side it points.']],
   ['deep', 'deep', ['Deep snow slows you. Go around.']],
   ['lake', 'ice', ['Turn early. Skis slide on ice.']],
-  ['tight', 'tight', ['Two gates close: one line.']],
+  ['tight', 'tight', ['Two close gates: one line through both.']],
   ['jump', 'jump', ['Hit the ramp. Clear the log.']],
   ['field', 'moguls', ['Turn in the dips, not bumps.']],
   ['alley', 'flush', ['Come in above the first flag.', 'Cross between the two flags.', 'Out below, on to the next.']],
@@ -45,7 +45,7 @@ const FIELD = [
   ['gully', 'berm', ['Ride the bank, low and round.']],
   ['cornice', 'cornice', ['Line up before the edge.']],
   ['narrows', 'chute', ['Stay mid-lane through the trees.', 'It closes in. Small moves.']],
-  ['kickers', 'landing', ['Keep speed. Land in the zone.', 'Turned ramp? Go its way.']],
+  ['kickers', 'landing', ['Keep speed. Land in the zone.', 'Angled ramp? Ski off the way it points.']],
   ['ridge', 'ridge', ['Small moves. Stay on top.']],
   ['delay', 'delay', ['The next gate is far across.', 'Start the turn early.']],
   ['bridge', 'bridge', ['A creek crosses the hill.', 'Cross on the narrow bridge.']],
@@ -64,7 +64,7 @@ const fieldTips = () => FIELD.map(([sig, f, say]) => ({ sig, f, say, n: courseOf
   .sort((a, b) => a.n - b.n)
   .map(e => ({
     head: cap(FEATURES[e.f].name),
-    node: () => (met(e.n) ? fieldClip(e.n, e.sig, e.say, { alt: FEATURES[e.f].how }) : el('div', 'slc-locked', `Meet it on ${courseName(e.n)}.`)),
+    node: () => (met(e.n) ? fieldClip(e.n, e.sig, e.say, { alt: FEATURES[e.f].how }) : el('div', 'slc-locked', `You’ll see this on ${courseName(e.n)}.`)),
   }));
 
 // Three levels (Jack's pick 14a) and the field guide as a fourth tab. No puzzles.

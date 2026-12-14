@@ -1466,7 +1466,7 @@ export function drawScene(g, view, S, o) {
       g.beginPath(); g.ellipse(x, y, (3 + a * 22) * u, (2 + a * 13) * u, 0, 0, 7); g.stroke(); g.restore();
     }
     if (!LANDED.chip) continue;
-    const text = l.how === 'in' ? `−${BONUS} s` : l.how === 'short' ? 'Short' : l.how === 'wide' ? 'Wide' : 'Long';
+    const text = l.how === 'in' ? `In the zone −${BONUS} s` : l.how === 'short' ? 'Landed short' : l.how === 'wide' ? 'Landed wide' : 'Landed long';
     g.save();
     g.globalAlpha = Math.min(1, (1.5 - a) / 0.3);
     g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
@@ -1500,7 +1500,8 @@ export function drawScene(g, view, S, o) {
   }
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
   if (o.gap) {
-    const v = o.gap.v, even = Math.abs(v) < 0.05, text = (even ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' s';
+    // with what it's against ("0.4 s behind silver", "0.2 s ahead of your best"), so a bare number never leaves you guessing
+    const v = o.gap.v, even = Math.abs(v) < 0.05, vs = o.gap.vs || 'the ghost', text = even ? `Level with ${vs}` : `${Math.abs(v).toFixed(1)} s ${v < 0 ? 'ahead of' : 'behind'} ${vs}`;
     g.save();
     g.globalAlpha = o.gap.fade;
     g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
