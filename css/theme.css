@@ -207,3 +207,24 @@ html.sl-night .bar-name:active { background: #ffffff1c; }
   .menu-sw { background: #1a2430; color: #e9eef2; }
   .menu-sw svg { color: var(--race-hi); }
 }
+
+/* QUICK: the count-in after Retry (3, 2, 1), over the slope below the skier. Taps go through
+   to the snow (a tap starts the run at once). */
+.sl-count {
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+  z-index: 60; pointer-events: none;
+  min-width: 84px; padding: 14px 26px; border-radius: 999px;
+  background: rgba(22, 38, 58, .88); color: #fff;
+  font: 600 40px/1 Jost, system-ui, sans-serif; text-align: center;
+  box-shadow: 0 8px 26px rgba(11, 29, 51, .25);
+}
+.sl-count[hidden] { display: none; }
+.sl-count.sl-tick { animation: sl-tick .3s ease-out; }
+@keyframes sl-tick { from { transform: translate(-50%, -50%) scale(1.25); opacity: .4; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sl-count.sl-tick { animation: none; } }
+
+/* ASSIST: Game speed in Settings, four sizes in a row */
+.set-speed { display: flex; gap: 6px; margin-left: auto; flex: none; }
+.set-speed button { font: 500 14px/1 Jost, system-ui, sans-serif; min-width: 48px; min-height: 36px; border-radius: 999px; border: 1px solid rgba(22, 38, 58, .2); background: transparent; color: inherit; cursor: pointer; }
+.set-speed button[aria-checked="true"] { background: #16263a; color: #fff; border-color: #16263a; }
+html.sl-night .set-speed button[aria-checked="true"], .dark .set-speed button[aria-checked="true"] { background: #f7f9fb; color: #16263a; }

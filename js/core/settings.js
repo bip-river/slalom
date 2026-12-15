@@ -12,6 +12,7 @@ import { PLAY_SUGGESTED } from '../scores/suggested.js';
 import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
 import { switches } from './switches.js';
+import { store } from './store.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 // The single instruments the menu offers: a chosen few where sound.js names them.
@@ -129,6 +130,18 @@ export function openSettings(ctx, page = 'home') {
           haptics.cover(b);
           return b;
         })()) : []),
+        // Game speed (Jack's pick, 2026-12-15, from Celeste's Assist Mode): a slower game for
+        // anyone who wants it, from the next run. Diamond needs full speed.
+        ...group('Play', (() => {
+          const KEY = 'opt:slalom:speed', now = () => { const v = +store.get(KEY, 1); return [1, 0.9, 0.8, 0.7].includes(v) ? v : 1; };
+          const seg = el('span', { class: 'set-speed', role: 'radiogroup', 'aria-label': 'Game speed' }, [1, 0.9, 0.8, 0.7].map(v => {
+            const b = el('button', { type: 'button', role: 'radio', text: Math.round(v * 100) + '%' });
+            marks.push(() => b.setAttribute('aria-checked', String(now() === v)));
+            b.addEventListener('click', () => { store.set(KEY, v); redraw(); });
+            return b;
+          }));
+          return el('div', { class: 'set-row' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: 'Slower, from your next run. Diamond needs 100%.' })), seg);
+        })()),
         ...group('More',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),
           row('About', ctx.version, () => go('about'), { art: 'info' })),

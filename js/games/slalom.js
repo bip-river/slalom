@@ -2035,6 +2035,7 @@ export function nextGoal(S, s, ladder = false) {
   const t = total(S), have = s.medal || 0, top = topMedal();
   if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
   if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
+  if (have === 3 && top === 4 && slowed(S) && !dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough: now at full game speed (Settings).';
   if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough, so do it again with every gate and no falls.';
   if (have < top) {
     const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
@@ -2132,7 +2133,7 @@ const diamondAt = S => {
 export const medalTime = (S, m) => Math.round((m === 4 ? diamondAt(S) : par(S) + marginOf(S, m)) * 100) / 100;
 // a missed gate or a fall rules Diamond out (SETTER.dclean); the other medals go by time alone
 const dirty = S => !!(SETTER.dclean && (S.missed || S.falls));
-export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && dirty(S))).find(m => time <= medalTime(S, m)) || 0);
+export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S)))).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
@@ -2217,6 +2218,7 @@ export function ladderOf(S, s) {
   const gap = m => Math.max(0.01, Math.round((t - medalTime(S, m)) * 100) / 100);
   const need = m => {
     const slow = t > medalTime(S, m), clean = m === 4 && dirty(S);
+    if (!slow && m === 4 && !clean && slowed(S)) return 'Fast enough: now at full game speed';
     if (!slow) return clean ? 'Fast enough: now every gate, no falls' : '';
     return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : '');
   };
@@ -2467,6 +2469,31 @@ export const FINISH = { bar: true };
 // How often the gap to the pace ghost shows (Jack, 2026-12-14: "too frequent"). 'every' = after
 // each gate (V1); 'splits' = at about a quarter, half and three quarters of the way down, and
 // when you go from ahead to behind (or back), no closer than flip gates after the last one.
+// Lessons from the most-loved games (Jack's picks, 2026-12-15: "quick wins first"). Each _V1
+// keeps the old way.
+// QUICK (Super Meat Boy, Trials, Trackmania: back in play at once): once you've skied a course
+// this session, Retry skips its start card and counts you in. count: seconds of 3, 2, 1.
+export const QUICK_V1 = { on: false, count: 0.9 };
+export const QUICK = { on: true, count: 0.9 };
+// TRIES (Lonely Mountains: Snow Riders leaves your earlier tracks in the snow): your last few
+// tries at this course this session, as faint lines on the snow, with a scuff where you fell.
+// count: how many (0 = none); alpha: how strong the newest is (older ones fainter).
+export const TRIES_V1 = { count: 0, alpha: 0.3 };
+export const TRIES = { count: 3, alpha: 0.3 };
+// ASSIST (Celeste's Assist Mode): the game runs slower, picked in Settings. The clock counts the
+// run's own time, so medals up to gold count as ever; Diamond needs full speed.
+export const ASSIST = { speeds: [1, 0.9, 0.8, 0.7] };
+export const assistSpeed = () => { const v = +store.get('opt:slalom:speed', 1); return ASSIST.speeds.includes(v) ? v : 1; };
+export const slowed = S => (S.assist || 1) < 1;
+// VIEW (racing games show more road the faster you go): near the course's top speed the skier
+// rides higher on the screen, so more slope shows ahead. ahead: how much higher, as a share of
+// the screen (.06 = about 8% more slope ahead); from: the share of top speed where it starts;
+// ease: seconds to settle; streaks: faint lines rushing past at the very top (0 = none).
+export const VIEW_V1 = { ahead: 0, from: 0.7, ease: 0.6, streaks: 0 };
+export const VIEW = { ahead: 0.06, from: 0.7, ease: 0.6, streaks: 0.6 };
+export const setView = o => Object.assign(VIEW, o);
+// How near the course's top speed the skier is now, 0 to 1 (for the view and the streaks).
+export const speedShare = S => { const gr = S && S.gates && S.gates.length ? grade(S, Math.min(passed(S), S.gates.length - 1)) : null; return gr && gr.speed ? clamp(S.speed / gr.speed, 0, 1.2) : 0; };
 export const GAPS_V1 = { when: 'every', flip: 0, hold: 1.4 };
 export const GAPS = { when: 'splits', flip: 3, hold: 2.2 };
 // Which gates show the gap: i is the gate's place (0 first) of n; last = the gate it last showed
@@ -2531,6 +2558,8 @@ export function ghostTimeAt(G, y) {
   }
   return null;
 }
+// One course (or one day's course): what QUICK and TRIES keep things by.
+export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
 const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
@@ -2564,6 +2593,10 @@ export default class Slalom {
     this.prev = { x: WIDE / 2, y: 0 };
     this.ghost = null;             // the kept run for this course, if there is one
     this.tape = null;              // this run, being kept as it goes
+    this.seen = new Set();         // courses started this session (QUICK: their card shows once)
+    this.tries = new Map();        // this session's last tries at each course, newest first (TRIES)
+    this.falls = [];               // where this run fell (for TRIES)
+    this.lift = 0;                 // how far up the screen the skier rides now (VIEW), 0 to 1
 
     this.wrap = el('div', { class: 'sl-wrap' });
     this.canvas = el('canvas', { class: 'sl-canvas' });
@@ -2607,7 +2640,7 @@ export default class Slalom {
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
-      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once.\n' +
+      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time, gate by gate, against a good clean run.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' : '') + '\n' : '') +
       'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
@@ -2670,8 +2703,17 @@ export default class Slalom {
     const old = this.S;
     if (old && old.started && !old.ended) this.record(old);
     clearTimeout(this.endTimer);
+    // TRIES: the run just left joins this session's tries at its course
+    if (TRIES.count && old && old.started && timed(old) && this.tape && this.tape.x.length > 4) {
+      const k = runKey(old), list = this.tries.get(k) || [];
+      list.unshift({ x: this.tape.x, y: this.tape.y, falls: this.falls.slice() });
+      this.tries.set(k, list.slice(0, TRIES.count));
+    }
     this.loop.hold();
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
+    this.S.assist = assistSpeed();
+    // QUICK: the same course again, already started this session: counted in, no card
+    this.quickNext = !!(QUICK.on && old && timed(this.S) && runKey(old) === runKey(this.S) && this.seen.has(runKey(this.S)));
     this.tape = timed(this.S) ? { x: [], y: [] } : null;
     store.del('save:slalom');
     sound.play('deal');
@@ -2688,6 +2730,8 @@ export default class Slalom {
     this.gapLast = -1; this.gapWas = null;   // where it last showed (GAPS)
     this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
     this.gaps = [];                // each gate's gap to the hint line's own pace (the finish card's splits)
+    this.falls = [];
+    this.lift = 0;
     this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
     if (timed(S)) {
       const kept = store.get(ghostKey(S));
@@ -2703,7 +2747,7 @@ export default class Slalom {
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
     if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode));
     this.draw(0);
-    this.showBanner();
+    if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
     sound.progress(progress(S));
     // a gentle start: on your first run of the first two courses the hint line shows itself
     if (SCORE.gentle && S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) this.showHint(true);
@@ -2765,7 +2809,35 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (VIBE.start) haptics.tick();
+    if (timed(S)) this.seen.add(runKey(S));
+    if (this.counter) this.counter.hidden = true;
+    clearTimeout(this.countT);
     this.loop.go();
+  }
+
+  // QUICK: 3, 2, 1 over the slope, then the run starts (a tap on the snow starts it at once).
+  // Anything that takes the slope away meanwhile (the map, a menu, leaving the app) brings
+  // back the start card instead.
+  countIn() {
+    const S = this.S;
+    if (!this.counter) { this.counter = el('div', { class: 'sl-count', 'aria-hidden': 'true' }); this.counter.hidden = true; this.wrap.append(this.counter); }
+    this.banner.hide();
+    this.hintState();
+    clearTimeout(this.countT);
+    let k = 3;
+    const each = Math.max(100, QUICK.count * 1000 / 3);
+    const next = () => {
+      if (this.dead || this.S !== S || S.started) { this.counter.hidden = true; return; }
+      const away = this.mapEl || (typeof document !== 'undefined' && (document.hidden || document.querySelector('.scrim')));
+      if (away) { this.counter.hidden = true; this.showBanner(); return; }
+      if (k === 0) { this.counter.hidden = true; this.go(); return; }
+      this.counter.textContent = String(k);
+      this.counter.hidden = false;
+      this.counter.classList.remove('sl-tick'); void this.counter.offsetWidth; this.counter.classList.add('sl-tick');
+      k--;
+      this.countT = setTimeout(next, each);
+    };
+    next();
   }
 
   // ----- steering -----
@@ -2795,6 +2867,7 @@ export default class Slalom {
 
   tick(dt) {
     const S = this.S;
+    dt *= S.assist || 1;           // ASSIST: a slower game, on its own clock
     if (this.keys && !(JUMPS.commit && S.air > 0)) steer(S, S.tx + this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
@@ -2836,7 +2909,7 @@ export default class Slalom {
       if (e.jump) { sound.play('skijump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
       if (e.land && e.zone) sound.play('zone');
       if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
-      if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
+      if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10 }); }
       if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
       if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
       if (e.edge) sound.play('brush', { side: e.side });
@@ -3054,8 +3127,18 @@ export default class Slalom {
     const moving = !this.loop.held && S.down === 0;
     const x = moving ? this.prev.x + (S.x - this.prev.x) * alpha : S.x;
     const y = moving ? this.prev.y + (S.y - this.prev.y) * alpha : S.y;
+    // VIEW: near top speed the skier rides higher, eased so the slope never jumps
+    const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0, dtv = Math.min(0.1, Math.max(0, now - (this.viewT || now)));
+    this.viewT = now;
+    const share = S.started && !S.ended && S.down === 0 ? speedShare(S) : 0;
+    const want = VIEW.ahead ? clamp((share - VIEW.from) / Math.max(0.05, 1 - VIEW.from), 0, 1) : 0;
+    this.lift += (want - this.lift) * (VIEW.ease > 0 ? Math.min(1, dtv / VIEW.ease) : 1);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
+      at: VIEW.ahead ? this.lift * VIEW.ahead : 0,
+      rush: VIEW.streaks && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
+      tries: TRIES.count && timed(S) ? (this.tries.get(runKey(S)) || []).slice(0, TRIES.count) : null,
+      triesAlpha: TRIES.alpha,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
