@@ -15,6 +15,7 @@ import { EMBLEMS, svg } from './core/soundart.js';
 import { fitsOf } from './scores/fits.js';
 import { openSettings } from './core/settings.js';
 import { switches } from './core/switches.js';
+import { meter, describe as frameWords } from './core/framemeter.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
 export const VERSION = '0.7.0';
@@ -591,6 +592,7 @@ function details() {
       ['Screen', size(screen.width, screen.height)],
       ['Edges T / R / B / L', edges],
       ['Pixel ratio', window.devicePixelRatio || 1],
+      ...(meter.on || meter.last ? [['Last run, frames', frameWords(meter.last)]] : []),
     ],
     fine: navigator.userAgent,
     actions: [{ label: 'Close', primary: true }],

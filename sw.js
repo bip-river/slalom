@@ -37,6 +37,7 @@ const FILES = [
   'js/core/backup.js',
   'js/core/dragtick.js',
   'js/core/feel.js',
+  'js/core/framemeter.js',
   'js/core/haptics.js',
   'js/core/instruments.js',
   'js/core/realtime.js',

@@ -38,6 +38,7 @@
 //
 // The clock is separate from the screen (Clock, below) so rules can be tested without one.
 
+import { meter } from './framemeter.js';
 export const STEP = 1 / 60;
 export const MAX_FRAME = 0.1;
 
@@ -101,7 +102,9 @@ export function realtime(opts = {}) {
     last = t;
     clock.advance(real, opts.tick, opts.beat);
     if (dead || held) return;                    // a tick may end the game or hold it
+    const t0 = performance.now();
     if (opts.draw) opts.draw(clock.alpha, clock.time);
+    meter.frame(real * 1000, performance.now() - t0);
     raf = requestAnimationFrame(frame);
   };
   const away = () => { if (typeof document === 'undefined' || document.hidden) loop.hold('away'); };
@@ -117,6 +120,7 @@ export function realtime(opts = {}) {
       held = false;
       last = 0;
       clock.left = 0;
+      meter.start();
       if (opts.onGo) opts.onGo();
       if (!held && !raf) raf = requestAnimationFrame(frame);
     },
@@ -125,12 +129,14 @@ export function realtime(opts = {}) {
       held = true;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      meter.stop();
       if (opts.onHold) opts.onHold(why);
     },
     stop() {
       if (dead) return;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      if (!held) meter.stop();
       held = true;
       dead = true;
       document.removeEventListener('visibilitychange', away);

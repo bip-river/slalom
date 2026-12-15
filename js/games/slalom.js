@@ -564,7 +564,7 @@ export default class Slalom {
       ],
       shut: true, stick: true,
       actions: [
-                { label: 'Full run', onTap: () => { this.practiceAt = 0; this.newRun(); } },
+        { label: 'Full run', onTap: () => { this.practiceAt = 0; this.newRun(); } },
         { label: 'Again', primary: true, onTap: () => this.newRun() },
       ],
     });
