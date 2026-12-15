@@ -159,7 +159,8 @@ export function vignette(make, opts = {}) {
     if (!og) return;
     drawScene(og, view, S, { x: S.x, y: S.y, trail });
     // the camera: centred on the skier, easing after them, never past the hill's edges
-    const want = S.x * view.unit - w / 2;
+    const sxv = x => (S.mirror ? ow - x * view.unit : x * view.unit);   // a mirrored remix is drawn flipped
+    const want = sxv(S.x) - w / 2;
     camx = camx == null ? want : camx + (want - camx) * Math.min(1, dt * 3);
     const cx = Math.max(0, Math.min(ow - w, camx));
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -168,7 +169,7 @@ export function vignette(make, opts = {}) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (sh.mode === 'slow' && sh.slow && rateNow() < 1) tag(g, 'Slow motion');
     if (held > 0 && sh.mode === 'steps' && i < P.run.n) tag(g, '❚❚ ' + k + ' of ' + steps.length);
-    if (sh.thumb) thumbMark(g, w, h, thumbs.map(x => x * view.unit - cx));
+    if (sh.thumb) thumbMark(g, w, h, thumbs.map(x => sxv(x) - cx));
   };
   requestAnimationFrame(frame);
   return box;

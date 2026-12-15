@@ -1049,7 +1049,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     for (const [x, py] of xs) { lamps.push([sx(x), sy(py) - 6 * u]); hole(sx(x), sy(py) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
   }
   d.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
+  g.save(); if (S.mirror) g.setTransform(-1, 0, 0, 1, shade.width, 0); else g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
   for (const [x, y] of lamps) {
     const gr = g.createRadialGradient(x, y, 0, x, y, 3 * u);
@@ -1086,12 +1086,34 @@ function warmWater(S, view, sr) {
   if (T.TERRAIN.pond === 'paint' && POND.look !== 'plain') for (const q of S.ponds || []) jobs.push(() => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
   T.warm(jobs);
 }
+// A mirrored remix (REMIX.mirror in slalom.js) is the same hill seen in a mirror: the world is
+// drawn flipped, words on it are flipped back so they read, and the strip and chips across the
+// top stay as they are.
+function mirrorText(t, x, y, mw) {
+  this.save(); this.translate(x, y); this.scale(-1, 1);
+  const a = this.textAlign;
+  this.textAlign = a === 'left' || a === 'start' ? 'right' : a === 'right' || a === 'end' ? 'left' : a;
+  if (mw == null) this._fillText(t, 0, 0); else this._fillText(t, 0, 0, mw);
+  this.restore();
+}
+function mirrorOn(g, w) {
+  g.save(); g.translate(w, 0); g.scale(-1, 1);
+  if (!g._fillText) g._fillText = g.fillText;
+  g.fillText = mirrorText;
+}
+function mirrorOff(g) { g.restore(); if (g._fillText) g.fillText = g._fillText; }
+
 export function drawScene(g, view, S, o) {
+  if (!S.mirror) return sceneOf(g, view, S, o);
+  try { return sceneOf(g, view, S, o); } finally { if (g._fillText) g.fillText = g._fillText; }
+}
+function sceneOf(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * (SKIER_AT - (o.at || 0))) / u;   // the distance down the hill at the top of the screen (o.at: VIEW lifts the skier near top speed)
   const sy = y => (y - top) * u, sx = x => x * u;
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.mirror) mirrorOn(g, w);
   P.setDpr(dpr);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
   // a gust shakes snow off the trees it crosses (TREES.look 'paint': a little motion, Jack's pick)
@@ -1462,6 +1484,7 @@ export function drawScene(g, view, S, o) {
     C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
+  if (S.mirror) mirrorOff(g);
 
   // the strip across the top (TOPBAR.strip): how far down, each gate made or missed, the pace
   const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;
@@ -1490,6 +1513,7 @@ export function drawScene(g, view, S, o) {
     g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
     g.restore();
   }
+  if (S.mirror) mirrorOn(g, w);   // the chips where you landed or missed sit on the hill
   // a landing's chip (LANDED.chip): "−0.3 s" in gold where you touched down in the zone, "Short"
   // "Long" or "Wide" where you missed it, rising a little and fading; and a gold ring bursting out
   for (const l of LANDED.chip || LANDED.flash ? S.landings || [] : []) {
@@ -1533,6 +1557,7 @@ export function drawScene(g, view, S, o) {
     g.fillStyle = '#ffffff'; g.fillText(text, 0, 0.5);
     g.restore();
   }
+  if (S.mirror) mirrorOff(g);
   // how far ahead (green, "−0.4 s") or behind (red, "+0.4 s") of the ghost the last gate was
   if (o.gap) {
     // with what it's against ("0.4 s behind silver", "0.2 s ahead of your best"), so a bare number never leaves you guessing

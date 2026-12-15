@@ -701,6 +701,33 @@ export const timed = S => S.mode !== 'open';
 export const FREE_V1 = { on: false, cap: 90 };
 export const FREE = { on: true, cap: 55 };
 export const freeOn = () => FREE.on && store.get('opt:slalom:free', false) === true;
+// Course remixes (Jack, 2026-12-15 "Let's get to work on course remixes"; lessons C7): each course
+// has one remix, the same course in a new costume, with its own medals, best and ghost.
+// on: remixes exist. unlock: what opens a course's remix ('bronze', 'gold' or 'diamond' on the
+// course itself; 'open' = always, for trying them). mirror: the hill seen in a mirror (drawn
+// flipped, steering flipped with it). light: the remix's light, by the course's own light ('day'
+// for none; 'same' keeps it). wide: gate-width factor. fast: extra speed. layout: 'same' (the
+// course you know) or 'new' (a fresh layout of the same idea). REMIX_V1 = no remixes.
+export const REMIX_V1 = { on: false, unlock: 'gold', mirror: true, light: { day: 'night', dawn: 'dusk', dusk: 'dawn', night: 'dawn', nightfall: 'dawn' }, wide: 0.9, fast: 3, layout: 'same' };
+export const REMIX = { ...REMIX_V1, on: true };
+export const setRemix = o => Object.assign(REMIX, o);
+const REMIX_AT = { bronze: 1, gold: 3, diamond: 4 };
+export const remixLight = light => { const v = (REMIX.light || {})[light || 'day']; return v === 'same' || v == null ? light || null : v === 'day' ? null : v; };
+export function remixSpec(n) {
+  const sp = specOf(n), light = remixLight(sp.light);
+  return { ...sp, wide: (sp.wide || 1) * REMIX.wide, fast: (sp.fast || 0) + REMIX.fast, light: light || undefined };
+}
+// what the remix changes, in plain words: "Mirrored, at night, gates a little tighter"
+export function remixWords(n) {
+  const sp = specOf(n), light = remixLight(sp.light), out = [];
+  if (REMIX.mirror) out.push('mirrored');
+  if (light !== (sp.light || null)) out.push(light === 'night' ? 'at night' : light === 'dusk' ? 'at dusk' : light === 'dawn' ? 'at first light' : light === 'nightfall' ? 'into the night' : 'by day');
+  if (REMIX.layout === 'new') out.push('new gates');
+  if (REMIX.wide < 0.97) out.push('tighter gates'); else if (REMIX.wide > 1.03) out.push('wider gates');
+  if (REMIX.fast > 0) out.push('a touch faster');
+  const t = listOf(out);
+  return t ? t[0].toUpperCase() + t.slice(1) + '.' : 'The same course.';
+}
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 
 // How hard the hill is, from 0 (course 1) to 1 (course 6); the open hill gets there by
@@ -1234,7 +1261,16 @@ export function newRun(mode, course, seed, spec = null) {
   return S;
 }
 // A set course is the same every time: its seed is its number.
-export const newCourse = n => newRun('course', n, 7919 * n + 101);
+export const newCourse = (n, remix = false) => {
+  if (!remix || !REMIX.on) return newRun('course', n, 7919 * n + 101);
+  const S = newRun('course', n, 7919 * n + 101 + (REMIX.layout === 'new' ? 4099 : 0), remixSpec(n));
+  S.remix = true;
+  if (REMIX.mirror) S.mirror = true;
+  return S;
+};
+// The same run again from the start (a remix stays a remix).
+export const again = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course, !!S.remix));
+const remixTag = S => (S && S.remix ? 'r' + JSON.stringify(REMIX) : '');
 
 // The course of the day: `day` is a date as a number, 20261208. How hard it is, how long,
 // and which two or three of the new things it has all come from the date.
@@ -2074,9 +2110,9 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 // The time the line above takes on a course: the yardstick for its medals.
 const pars = new Map();
 export function par(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED]);
   if (!pars.has(key)) {
-    const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
+    const T = again(S);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
     pars.set(key, total(T));
   }
@@ -2109,11 +2145,11 @@ export function stillAim(S) {
 // its edge, the string pulled tight. Only a clean run counts; else the line's own time.
 const fasts = new Map();
 export function fastest(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + JSON.stringify([COURSE, CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED]);
   if (!fasts.has(key)) {
     let best = par(S);
     for (const how of ['tight', ...STILLS]) {
-      const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
+      const T = again(S);
       if (how === 'tight') T.tight = true; else T.stillHow = how;
       for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); }
       if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
@@ -2395,9 +2431,9 @@ export function fmtRun(t) {
 // ---------- screen ----------
 
 export const courseKey = n => 'slalom-c' + n + layoutTag(n);
-export const keyOf = (mode, course) => (mode === 'course' ? courseKey(course) : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
+export const keyOf = (mode, course, remix = false) => (mode === 'course' ? courseKey(course) + (remix ? 'r' : '') : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
 export const courseName = course => SIGS[sigOf(course)].name;
-const nameOf = (mode, course) => (mode === 'course' ? courseName(course) : mode === 'daily' ? 'Today’s course' : 'Open hill');
+const nameOf = (mode, course, remix = false) => (mode === 'course' ? courseName(course) + (remix ? ' remix' : '') : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // "Every gate ✓  No falls ✓  Gold –"
 const goalLine = s => goalsMet(s).map((m, i) => (GOALS[i] || 'Challenge') + (m ? ' ✓' : ' –')).join('  ');
@@ -2408,7 +2444,9 @@ function dailyStats(day = dayOf()) {
   const s = stats.get('slalom-daily');
   return s.day === day ? s : { ...s, day, bestTime: null, medal: 0 };
 }
-const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course)));
+const statsOf = (mode, course, remix = false) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course, remix)));
+// a course's remix opens with REMIX.unlock on the course itself
+export const remixOpen = n => REMIX.on && (REMIX.unlock === 'open' || (statsOf('course', n).medal || 0) >= (REMIX_AT[REMIX.unlock] || 3));
 // A course's three goals (Jack's picks, 2026-12-11): every gate, no falls, gold. A clean run
 // from before there were goals counts for the first two.
 export const GOALS = ['Every gate', 'No falls', 'Gold'];
@@ -2559,9 +2597,9 @@ export const setGhosts = o => Object.assign(GHOSTS, o);
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
 export function paceGhost(S, m = 3) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m + JSON.stringify([COURSE, CTUNE[S.course] || 0]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + ':' + m + JSON.stringify([COURSE, CTUNE[S.course] || 0]);
   if (!paces.has(key)) {
-    const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course), xs = [], ys = [];
+    const T = again(S), xs = [], ys = [];
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }
     xs.push(T.x); ys.push(T.y);
     // its own clock runs the hint line's raw time stretched so that, with the same bonuses, it finishes on the medal time
@@ -2582,7 +2620,7 @@ export function paceGhost(S, m = 3) {
 export const PRACTICE_V1 = { on: false };
 export const PRACTICE = { on: true };
 export function practiceRun(S0, k) {
-  const T = S0.mode === 'daily' ? newDaily(S0.day) : newCourse(S0.course);
+  const T = again(S0);
   k = clamp(k | 0, 1, T.gates.length);
   for (let i = 0; i < 60 * 300 && T.next < k - 1 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
   // the clock starts again at 0, so every moment stamped on the way down moves back with it
@@ -2645,8 +2683,8 @@ export function ghostTimeAt(G, y) {
   return null;
 }
 // One course (or one day's course): what QUICK and TRIES keep things by.
-export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
-const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
+export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + (S.remix ? 'r' : '');
+const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course) + (S.remix ? 'r' : ''));
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -2670,6 +2708,7 @@ export default class Slalom {
     const mode = store.get('opt:slalom:mode', 'course');
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
+    this.remix = store.get('opt:slalom:remix', false) === true;   // REMIX: the course's remix is picked
     this.ghostMode = paceMode();
     this.practiceAt = 0;            // PRACTICE: the gate the runs start from, 0 for whole runs
     // who skies: was the player's pick in the menu (Woman / Man); Jack, 2026-12-14 7:25 PM MT:
@@ -2753,7 +2792,7 @@ export default class Slalom {
     if (valid(saved) && !saved.ended && (saved.mode !== 'daily' || saved.day === dayOf())) {
       this.S = saved;
       this.mode = saved.mode;
-      if (saved.mode === 'course') this.course = saved.course;
+      if (saved.mode === 'course') { this.course = saved.course; this.remix = !!saved.remix; }
       this.tape = null;            // a run picked up part way is not kept as a ghost
       this.build();
     } else this.newRun();
@@ -2799,7 +2838,7 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
-    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
+    this.S = this.mode === 'course' ? newCourse(this.course, this.remix && remixOpen(this.course)) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
     if (PRACTICE.on && this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
@@ -2828,12 +2867,12 @@ export default class Slalom {
     this.fit();
     this.refresh();
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
-    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode));
+    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course, S.remix), runMark(S.mode === 'course' ? runOf(S.course) : S.mode));
     this.draw(0);
     if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
     sound.progress(progress(S));
     // a gentle start: on your first run of the first two courses the hint line shows itself
-    if (SCORE.gentle && S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) this.showHint(true);
+    if (SCORE.gentle && S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course, S.remix).played > 0)) this.showHint(true);
   }
 
   askNew() {
@@ -2851,7 +2890,7 @@ export default class Slalom {
 
   // What the banner says before a run: the course, and what is new on it.
   intro() {
-    const S = this.S, s = statsOf(S.mode, S.course);
+    const S = this.S, s = statsOf(S.mode, S.course, S.remix);
     if (S.mode === 'open') {
       if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like.';
       if (SCORE.goals) return `${CHANCES} chances. Goals: ${openGoals(s.goalLevel || 0).map(g => g.text + ((s.goalDone || []).includes(g.id) ? ' ✓' : '')).join('; ')}.`;
@@ -2861,6 +2900,7 @@ export default class Slalom {
     const feat = S.feat || [];
     if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
     const sig = SIGS[sigOf(S.course)];
+    if (S.remix) return `${remixWords(S.course)} ${S.gates.length} gates.${best}`;
     const ch = challengeOf(S), chal = ch && !CARDS.chips ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
     return `${S.gates.length} gates. ${sig.how}${best}${chal}`;
   }
@@ -2870,7 +2910,7 @@ export default class Slalom {
     if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
     else if (S.practice) this.banner.show('Practice', 'Nothing counts here: no medal, no best time.');
-    else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    else this.banner.show(nameOf(S.mode, S.course, S.remix), this.intro(), this.introMore());
     this.hintState();
   }
   // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
@@ -2879,15 +2919,37 @@ export default class Slalom {
     if (S.mode === 'open' && FREE.on) return this.freeSwitch();
     if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
     const box = el('div', { class: 'sl-start' });
+    // REMIX: Course | Remix sits first, the picture giving up its room so the card still fits
+    const rx = S.mode === 'course' && remixOpen(S.course);
+    if (rx) box.append(this.remixSwitch());
     if (CARDS.start === 'picture') {
       // the course's own shot; once it has been finished, just its moment (Jack's pick 5a, 2026-12-14)
-      const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course).won > 0;
+      const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course, S.remix).won > 0;
       // as tall as the phone allows: 200 px, less on a short screen, so the whole card fits
-      const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
+      const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200)) - (rx ? 46 : 0);
       box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
     }
-    if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
+    if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course, S.remix))));
     return box;
+  }
+  // REMIX: Course | Remix, on a course's start card once its remix is open (taps here don't start the run).
+  remixSwitch() {
+    const row = el('div', { class: 'sl-free sl-remix set-speed', role: 'radiogroup', 'aria-label': 'Which way' });
+    for (const [rx, name] of [[false, 'Course'], [true, 'Remix']]) {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!this.S.remix === rx), text: name });
+      b.addEventListener('click', e => { e.stopPropagation(); this.setRemix(rx); });
+      row.append(b);
+    }
+    for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
+    return row;
+  }
+  setRemix(rx) {
+    this.remix = !!rx;
+    store.set('opt:slalom:remix', this.remix);
+    if (this.mode !== 'course' || !!(this.S && this.S.remix) === this.remix) return;
+    if (this.S && this.S.started && !this.S.ended && passed(this.S) >= 3) { this.draw(0); return; }
+    this.practiceAt = 0;
+    this.newRun();
   }
   // FREE: Scored | Free ride, on the Open hill's start card (taps here don't start the run).
   freeSwitch() {
@@ -2962,9 +3024,10 @@ export default class Slalom {
     d.at = e.clientX;
     // in the air with JUMPS.commit: the move counts for nothing; steering picks up from here on landing
     if (JUMPS.commit && this.S && this.S.air > 0 && STEER.mode !== 'point') { d.x0 = e.clientX; d.tx0 = this.S.tx; d.off = 0; return; }
-    if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
-    else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
-    else steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * STEER.ratio);
+    const m = this.S && this.S.mirror ? -1 : 1;   // a mirrored remix: the hill is drawn flipped, so the thumb is too
+    if (STEER.mode === 'point') { const r = this.canvas.getBoundingClientRect(); steer(this.S, (m > 0 ? e.clientX - r.left : r.right - e.clientX) / this.unit); }
+    else if (STEER.mode === 'hold') d.off = m * (e.clientX - d.x0) / this.unit;
+    else steer(this.S, d.tx0 + m * (e.clientX - d.x0) / this.unit * STEER.ratio);
   }
 
   // ----- the run -----
@@ -2972,7 +3035,7 @@ export default class Slalom {
   tick(dt) {
     const S = this.S;
     dt *= S.assist || 1;           // ASSIST: a slower game, on its own clock
-    if (this.keys && !(JUMPS.commit && S.air > 0)) steer(S, S.tx + this.keys * 95 * dt);
+    if (this.keys && !(JUMPS.commit && S.air > 0)) steer(S, S.tx + (S.mirror ? -1 : 1) * this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0, aloft = S.air > 0;
@@ -3030,7 +3093,7 @@ export default class Slalom {
 
   status() {
     const S = this.S;
-    return topItems(S, timed(S) ? statsOf(S.mode, S.course) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
+    return topItems(S, timed(S) ? statsOf(S.mode, S.course, S.remix) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
   }
 
   refresh() {
@@ -3137,9 +3200,11 @@ export default class Slalom {
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
-    const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
-    const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
+    const before = timed(S) ? statsOf(S.mode, S.course, S.remix).bestTime : null;   // your best before this run
+    const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course, S.remix)) : [];
+    const remixWas = S.mode === 'course' && !S.remix ? remixOpen(S.course) : true;
     const rec = this.record(S);
+    const remixNew = !remixWas && remixOpen(S.course) ? `Its remix is open: ${remixWords(S.course).replace(/^./, c => c.toLowerCase())}` : '';
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 && EXTRA.on ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
     const stillShut = shut && !opened && UNLOCK.need && coursesOf(runOf(S.course)).every(n => statsOf('course', n).won > 0) ? `${lockWhy(nextRun).replace(/ to open$/, '')} opens the ${RUNS[nextRun]} run.` : '';
@@ -3173,9 +3238,9 @@ export default class Slalom {
         if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at, ...cerSound() });
         if (CARDS.finish === 'clean') {
           this.shell.dialog({
-            title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course)} finished`,
+            title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course, S.remix)} finished`,
             node, nodeFirst: true,
-            text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, nextGoal(S, rec.stats, CARDS.ladder && S.mode !== 'open')].filter(Boolean).join(' '),
+            text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', remixNew, stillShut, nextGoal(S, rec.stats, CARDS.ladder && S.mode !== 'open')].filter(Boolean).join(' '),
             center: true,
             rows: [
               ...(S.missed && !(CARDS.ladder && S.mode !== 'open') ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
@@ -3188,6 +3253,7 @@ export default class Slalom {
             actions: [
               ...(FINISH.bar ? [] : [{ label: 'Close' }]),
               { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
+              ...(remixNew ? [{ label: 'Remix', onTap: () => this.setRun('course', S.course, true) }] : []),
               ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
               ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
             ],
@@ -3196,7 +3262,7 @@ export default class Slalom {
         }
         this.shell.dialog({
           node,
-          title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course)} finished`,
+          title: rec.best ? 'New best!' : clean ? 'Clean run!' : `${nameOf(S.mode, S.course, S.remix)} finished`,
           text: [rec.medal ? `${MEDALS[rec.medal]} medal!` : '', rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', nextGoal(S, rec.stats)].filter(Boolean).join(' '),
           center: true,
           rows: [
@@ -3235,7 +3301,7 @@ export default class Slalom {
   // Counts a finished or abandoned run, once. `medal` is set when this run earned a
   // better medal than the course had.
   record(S) {
-    const key = keyOf(S.mode, S.course);
+    const key = keyOf(S.mode, S.course, S.remix);
     const s = S.mode === 'daily' ? dailyStats(S.day) : stats.get(key);
     if (S.recorded || S.practice || S.free) { S.recorded = true; return { best: false, medal: 0, stats: s }; }
     S.recorded = true;
@@ -3303,7 +3369,7 @@ export default class Slalom {
     if (!S || !timed(S) || S.practice) return;
     const kept = store.get(ghostKey(S));
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
-    const won = statsOf(S.mode, S.course).medal || 0;
+    const won = statsOf(S.mode, S.course, S.remix).medal || 0;
     this.ghostVs = 'your best';
     if (this.ghostMode === 'best' && this.ghost) return;
     if (GHOSTS.target === 'gold' && won < 3) { this.ghost = paceGhost(S, 3); this.ghostVs = 'gold'; }
@@ -3393,12 +3459,15 @@ export default class Slalom {
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
     else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
     else say = 'The next two gates line up. Go through the middle and keep your speed.';
+    if (S.mirror) say = say.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));   // the hill as you see it
     this.shell.toast(say);
     if (this.loop.held) this.draw(0);
   }
 
-  setRun(mode, course = this.course) {
+  setRun(mode, course = this.course, remix = false) {
     this.practiceAt = 0;
+    this.remix = !!remix;
+    store.set('opt:slalom:remix', this.remix);
     this.mode = mode;
     this.course = course;
     store.set('opt:slalom:mode', mode);
@@ -3528,6 +3597,7 @@ export default class Slalom {
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
+      ...(REMIX.on && this.mode === 'course' && remixOpen(this.course) ? [{ label: courseName(this.course), seg: [[false, 'Course'], [true, 'Remix']].map(([rx, name]) => ({ label: name, checked: () => !!(this.S && this.S.remix) === rx, onTap: () => this.setRemix(rx) })) }] : []),
       ...(FREE.on && this.mode === 'open' ? [{ label: 'Open hill', seg: [[false, 'Scored'], [true, 'Free ride']].map(([free, name]) => ({ label: name, checked: () => freeOn() === free, onTap: () => this.setFree(free) })) }] : []),
       ...(SKIER_PICK.menu ? [{ label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) }] : []),
       PACE.menu
