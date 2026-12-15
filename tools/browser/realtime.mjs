@@ -6,7 +6,7 @@ const { page, errors } = await phone(browser);
 const fail = [];
 const ok = (cond, what) => { if (!cond) fail.push(what); };
 await page.goto(BASE);
-await page.waitForFunction(() => window.arcade);
+await page.waitForFunction(() => window.slalom && window.slalom.game);
 await page.evaluate(async () => {
   const { realtime, tapToGo } = await import('./js/core/realtime.js');
   const T = (window.T = { ticks: 0, draws: 0, beats: 0, holds: [], goes: 0 });
@@ -22,7 +22,7 @@ const a = await page.evaluate(() => ({ ticks: T.ticks, draws: T.draws, beats: T.
 console.log('2 s of play:', JSON.stringify(a));
 ok(a.ticks > 100 && a.ticks < 130 && a.draws > 30 && a.beats >= 4 && a.beats <= 5, 'steps, frames and beats: ' + JSON.stringify(a));
 // a sheet on top holds it
-await page.click('#btn-sound');
+await page.click('#btn-menu');
 await page.waitForTimeout(400);
 const b = await page.evaluate(() => ({ held: T.loop.held, holds: T.holds, ticks: T.ticks }));
 ok(b.held && b.holds[0] === 'menu', 'a sheet holds the loop: ' + JSON.stringify(b));
@@ -30,7 +30,7 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(500);
 ok(await page.evaluate(n => T.loop.held && T.ticks === n, b.ticks), 'it does not start again by itself');
 await page.evaluate(() => T.banner.show('Paused', 'Waiting.'));
-await page.locator('.rt-banner').click();
+await page.locator('body > .rt-banner').click();
 await page.waitForTimeout(500);
 ok(await page.evaluate(n => !T.loop.held && T.ticks > n && T.goes === 2 && !T.banner.shown, b.ticks), 'the banner starts it again');
 // leaving the app holds it

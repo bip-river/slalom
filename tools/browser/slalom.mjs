@@ -52,7 +52,7 @@ await page.click('#btn-menu');
 await page.waitForTimeout(300);
 ok(await G(() => window.arcade.game.loop.held), 'the menu holds the run');
 await page.screenshot({ path: `${SHOTS}/slalom-menu.png` });
-await page.click('.sheet-item >> text=Courses');
+await page.click('.menu-wide >> text=Courses');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/slalom-courses.png` });
 const nSigns = await G(() => document.querySelectorAll('.sm-sign').length), nCourses = await G(async () => (await import('./js/games/slalom.js')).mapSigns().length);
@@ -84,13 +84,14 @@ await page.screenshot({ path: `${SHOTS}/slalom-finish.png` });
 await page.waitForSelector('.dialog', { timeout: 5000 });
 await G(() => clearInterval(window.__auto));
 await page.waitForTimeout(300);
-const end = await G(() => ({ title: document.querySelector('.dialog h2').textContent, rows: document.querySelector('.dialog dl').textContent, best: window.arcade.game && JSON.parse(localStorage.getItem('arcade:stats:slalom-c1') || localStorage.getItem('stats:slalom-c1') || 'null') }));
+const end = await G(() => ({ title: document.querySelector('.dialog h2').textContent, rows: document.querySelector('.dialog .sl-finish').innerText.replace(/\s+/g, ' ').slice(0, 160), best: Object.keys(localStorage).find(k => /stats:slalom-c1/.test(k)) }));
 console.log('finished:', end.title, '|', end.rows);
 ok(/New best!|Clean run!|finished/.test(end.title), 'a finished course says so');
+ok(!!end.best, 'the finish is saved in the stats');
 await page.screenshot({ path: `${SHOTS}/slalom-end.png` });
 
 // the open hill
-await page.click('.btn >> text=Close');
+await page.click('.dialog-x');
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(400);
 // the Open hill's sign opens its card; Close leaves the map, and the course is set from the page

@@ -7,7 +7,13 @@ const { page, errors } = await phone(browser);
 const G = f => page.evaluate(f);
 await page.goto(BASE + '#/slalom'); await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
 await G(async () => { window.__m = await import('./js/games/slalom.js'); });
-for (const [n, what] of [[16, 'crest'], [15, 'fork'], [20, 'zone'], [17, 'berm']]) {
+// the first course that holds each thing (courses are relaid now and then, so look them up)
+const firstWith = await G(() => { const m = window.__m, has = {
+  crest: S => S.crests.length, fork: S => S.gates.some(g => g.alt), zone: S => S.ramps.some(r => r.zone), berm: S => S.patches.some(p => p.kind === 'berm') };
+  const out = {}; for (const k in has) for (let n = 1; n <= m.lastCourse() && !out[k]; n++) if (m.courseOn(n) && has[k](m.newCourse(n))) out[k] = n;
+  return out; });
+console.log('courses:', JSON.stringify(firstWith));
+for (const [what, n] of Object.entries(firstWith)) {
   await page.evaluate(n => window.arcade.game.setRun('course', n), n);
   await page.waitForTimeout(200);
   await page.locator('.rt-banner').click();
@@ -19,7 +25,10 @@ for (const [n, what] of [[16, 'crest'], [15, 'fork'], [20, 'zone'], [17, 'berm']
   if (what === 'crest') { await page.waitForTimeout(450); await page.screenshot({ path: `${SHOTS}/near-crest2.png` }); }
   await page.evaluate(() => clearInterval(window.__auto));
 }
-for (const n of [18, 24]) {
+// a dusk course and a night course
+const lit = await G(() => { const m = window.__m, L = n => m.lightOf(n) || ''; let dusk = 0, night = 0; for (let n = 1; n <= m.lastCourse(); n++) { if (!dusk && /dusk/.test(L(n))) dusk = n; if (!night && /night/.test(L(n))) night = n; } return [dusk, night].filter(Boolean); });
+console.log('lit courses:', lit.join(', '));
+for (const n of lit) {
   await page.evaluate(n => window.arcade.game.setRun('course', n), n);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/light-c${n}.png` });

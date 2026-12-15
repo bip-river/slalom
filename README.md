@@ -15,6 +15,17 @@ the arcade's games, and copies them over from the arcade.
     npm run serve          # http://localhost:8080
     npm test               # the rules, the Score, the shell's own checks
     node tools/browser/app.mjs   # in a browser at phone size (Playwright + Chrome; see tools/browser/lib.mjs)
+    npm run check          # every browser check, with the app served (tools/browser/all.mjs)
+
+### Plays the same, looks the same
+
+`tests/golden.test.mjs` skis every course, a week of Today's course and the open hill with four
+made-up players (the hint line, a smooth human, a wobbly thumb, no steering) and checks that the
+times, gates, falls, touches, medals, paths and course layouts match `tests/golden/runs.json`.
+`tools/browser/frames.mjs` draws three frames of every course and checks them against
+`tools/golden/frames.json`. A cleanup changes neither. A change that is meant to change play or
+the look records them again (`npm run golden`, `node tools/browser/frames.mjs --write`) and says
+in its pull request which runs or frames changed and why.
 
 ## Licence
 

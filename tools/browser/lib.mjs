@@ -4,6 +4,7 @@
 // Screenshots go to $SHOTS (default /tmp/shots).
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdirSync } from 'node:fs';
 const globalRoot = (() => { try { return execSync('npm root -g').toString().trim() + '/'; } catch { return '/usr/lib/node_modules/'; } })();
 const require = createRequire(globalRoot);
@@ -12,7 +13,9 @@ export const BASE = process.env.BASE || 'http://localhost:8080/';
 export const SHOTS = process.env.SHOTS || '/tmp/shots';
 mkdirSync(SHOTS, { recursive: true });
 export async function launch() {
-  return chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  // CHROME names a browser; else Google Chrome where it is installed; else Playwright's own.
+  const chrome = process.env.CHROME || (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
+  return chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 }
 export async function phone(browser, extra = {}) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], ...extra });
