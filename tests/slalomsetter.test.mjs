@@ -1,15 +1,15 @@
 // Slalom's course setter (2026-12-13, Jack: lined-up gates let a still thumb win Diamond):
 // gates that never line up, hairpins as sideways gates, a late turn into each pond, and
-// Diamond against the fastest line the game finds. Checked here with my read switched on.
+// Diamond against the fastest line the game finds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
 
-const withRead = fn => { const was = { ...M.SETTER }; M.setSetter(M.SETTER_READ); try { fn(); } finally { M.setSetter(was); } };
+const withRead = fn => fn();
 const ski = (T, aim = M.follow) => { for (let i = 0; i < 60 * 300 && !T.ended; i++) { M.steer(T, aim(T)); M.step(T, 1 / 60); } return T; };
 
 test('setter: Jack\'s picks are the default (all my read; Diamond halfway and clean, then tighter, 2026-12-14)', () => {
-  assert.deepEqual(M.SETTER, { ...M.SETTER_READ, diamond: 'half', dpos: 0.5, dclean: true, dshare: 0.015, dunder: 0.3, dfloor: 0.15 });
+  assert.deepEqual(M.SETTER, { gap: 1.5, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondswing: 1.2, sink: null, after: 1.3, pondgap: 0.75, dpos: 0.5, dshare: 0.015, dunder: 0.3, dfloor: 0.15 });
 });
 
 // Jack (2026-12-14 1:22 PM): Diamond "a little too easy to obtain on the less technical courses".
@@ -17,7 +17,6 @@ test('setter: Jack\'s picks are the default (all my read; Diamond halfway and cl
 // least 0.3 s under gold, never closer than 0.15 s to the line itself.
 test('setter: Diamond leaves about the same small room over the fastest line on every course', () => {
   for (let n = 1; n <= M.lastCourse(); n++) {
-    if (!M.courseOn(n)) continue;
     const S = M.newCourse(n), gold = M.medalTime(S, 3), d = M.medalTime(S, 4), f = M.fastest(S);
     assert.ok(d - f >= 0.149 && d - f <= f * 0.015 + 0.011, `course ${n}: Diamond ${d} vs fastest ${f}`);
     assert.ok(d <= gold - 0.29, `course ${n}: Diamond ${d} not well under gold ${gold}`);
@@ -27,10 +26,11 @@ test('setter: Diamond leaves about the same small room over the fastest line on 
 });
 
 // Jack (2026-12-14): Diamond was "darn near impossible"; it must stay harder than gold but be
-// within reach. Halfway from gold to the fastest line found, and a clean run.
+// within reach. Halfway from gold to the fastest line found, and a clean run. (Here with the
+// later caps lifted, to see the halfway point alone.)
 test('setter: Diamond sits halfway between gold and the fastest line, and asks for a clean run', () => {
   const was = { ...M.SETTER };
-  M.setSetter({ diamond: 'half', dpos: 0.5, dclean: true, dshare: null });
+  M.setSetter({ dpos: 0.5, dshare: Infinity, dunder: 0, dfloor: 0 });
   try {
     let sum = 0;
     for (let n = 1; n <= M.lastCourse(); n++) {
@@ -87,13 +87,9 @@ test('setter: the gate before a pond sits across, close above the water', () => 
   }
 }));
 
-test('setter: Diamond is the fastest line found, gold stays at the hint line', () => withRead(() => {
-  let under = 0;
+test('setter: the fastest line found is never slower than the hint line', () => withRead(() => {
   for (let n = 1; n <= M.lastCourse(); n++) {
     const S = M.newCourse(n);
     assert.ok(M.fastest(S) <= M.par(S) + 1e-9, `course ${n}`);
-    const gold = M.medalTime(S, 3); M.setSetter({ diamond: 'line' }); assert.equal(M.medalTime(S, 3), gold); M.setSetter({ diamond: 'fastest' });
-    if (M.medalTime(S, 4) < M.par(S) - 0.05) under++;
   }
-  assert.ok(under >= 20, `Diamond under the hint line on ${under} courses`);
 }));

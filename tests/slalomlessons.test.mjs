@@ -6,10 +6,9 @@ import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
 import { store } from '../js/core/store.js';
 
-test('lessons: the new ways are on, the old ones kept as V1', () => {
-  assert.equal(M.QUICK.on, true); assert.equal(M.QUICK_V1.on, false); assert.equal(M.QUICK.count, 0.9);
-  assert.equal(M.TRIES.count, 3); assert.equal(M.TRIES_V1.count, 0);
-  assert.equal(M.VIEW_V1.ahead, 0); assert.equal(M.VIEW_V1.streaks, 0);
+test('lessons: Jack\'s picks are the defaults', () => {
+  assert.equal(M.QUICK.count, 0.9);
+  assert.equal(M.TRIES.count, 3);
   assert.ok(M.VIEW.ahead > 0 && M.VIEW.ahead <= 0.08, 'the view eases a little, not a lot');
   assert.deepEqual(M.ASSIST.speeds, [1, 0.9, 0.8, 0.7]);
 });
@@ -52,16 +51,12 @@ test('runKey: one key per course, and one per day for Today’s course', () => {
 
 test('lessons round 2: gold and Diamond need every gate; misses still win bronze or silver', () => {
   assert.deepEqual({ ...M.CLEAN }, { gates: 3 });
-  assert.deepEqual({ ...M.CLEAN_V1 }, { gates: 5 });
   const S = M.newCourse(5), g = M.medalTime(S, 3);
   S.missed = 0; S.falls = 0;
   assert.equal(M.medal(S, g - 0.01), 3);
   S.missed = 1;
   assert.equal(M.medal(S, g - 0.01), 2, 'a miss keeps gold out');
   assert.equal(M.medal(S, M.medalTime(S, 1)), 1, 'and still wins bronze');
-  const was = { ...M.CLEAN };
-  Object.assign(M.CLEAN, M.CLEAN_V1);
-  try { assert.equal(M.medal(S, g - 0.01), 3, 'the old way: medals by time alone'); } finally { Object.assign(M.CLEAN, was); }
   S.ended = true; S.time = g - 3 - 0.5; S.bonus = 0;
   const L = M.ladderOf(S, { medal: 2 });
   assert.equal(L.rungs[1].need, 'Fast enough: now every gate');
@@ -69,8 +64,6 @@ test('lessons round 2: gold and Diamond need every gate; misses still win bronze
 });
 
 test('lessons round 2: the pace ghost menu picks Next medal, Your best or Off', () => {
-  assert.deepEqual({ ...M.PACE }, { menu: true });
-  assert.deepEqual({ ...M.PACE_V1 }, { menu: false });
   assert.deepEqual(M.PACE_MODES.map(m => m[0]), ['next', 'best', 'off']);
   const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), mem = new Map();
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: x => (mem.has(x) ? mem.get(x) : null), setItem: (x, v) => mem.set(x, String(v)), removeItem: x => mem.delete(x) } });
@@ -84,7 +77,6 @@ test('lessons round 2: the pace ghost menu picks Next medal, Your best or Off', 
 });
 
 test('practice: starts past gate k-1 at the line\'s speed, and nothing counts', () => {
-  assert.equal(M.PRACTICE.on, true); assert.equal(M.PRACTICE_V1.on, false);
   for (const n of [3, 12, 20]) {
     const S = M.newCourse(n), k = Math.min(7, S.gates.length);
     const P = M.practiceRun(S, k);
@@ -119,7 +111,6 @@ test('practice: named spots, a gate before the trouble; on a clean run the new t
 });
 
 test('free ride: no chances, nothing ends it, the hill settles at an easy pace', () => {
-  assert.equal(M.FREE.on, true); assert.equal(M.FREE_V1.on, false);
   const S = M.newRun('open', 0, 12345); S.free = true; S.started = true;
   S.missed = 5; S.falls = 2;
   for (let i = 0; i < 60 * 40; i++) M.step(S, 1 / 60);

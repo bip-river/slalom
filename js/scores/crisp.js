@@ -254,7 +254,7 @@ export const Crisp = {
     const m = L[Math.floor(L.length / 2)];
     x.add('run', x.t, m, 0.12, 0.5); x.add('run', x.t + 0.16, L[Math.max(0, L.indexOf(m) - 2)], 0.1, 0.8);
   },
-  // The medal moment (Slalom's CEREMONY sound 'tiers', 2026-12-13): timed with the finish card.
+  // The medal moment (Slalom's graded tiers, 2026-12-13): timed with the finish card.
   // The xylophone climbs as the medal falls; as it lands (o.at.medal) a timpani and the chord,
   // and a fanfare that grows with the medal: bronze a three-note call, silver the call answered
   // with sleigh bells, gold the whole call over a rolled timpani with bells and the band, Diamond

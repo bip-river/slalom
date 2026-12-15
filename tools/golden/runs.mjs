@@ -82,7 +82,6 @@ export function allRuns({ only } = {}) {
     }
   };
   for (let n = 1; n <= M.lastCourse(); n++) {
-    if (!M.courseOn(n)) continue;
     const S0 = M.newCourse(n);
     add(`course ${n}`, () => M.newCourse(n), ['hint', 'human', 'sloppy', 'still']);
     out[`course ${n} medals`] = [1, 2, 3, 4].map(m => M.medalTime(S0, m));

@@ -10,10 +10,6 @@
 import { sprite, baked } from './slalomtrees.js';
 import { placeOf } from './slalomtrees.js';
 
-// look: 'paint', or 'today' (the earlier rocks and logs).
-export const THINGS_V1 = { rocks: 'today', logs: 'today' };
-export const THINGS = { rocks: 'paint', logs: 'paint' };
-export const setThings = o => Object.assign(THINGS, o);
 
 const fract = v => v - Math.floor(v);
 const hash = n => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);

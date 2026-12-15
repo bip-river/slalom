@@ -11,11 +11,8 @@ import { stats } from '../js/core/store.js';
 
 const win = (n, medal = 1, extra = {}) => stats.put(M.courseKey(n), { ...stats.get(M.courseKey(n)), played: 1, won: 1, bestTime: 61.2, medal, allGates: true, noFalls: true, ...extra });
 
-test('map: Jack\'s picks are the default (all my read, then runs under cloud); the old lists stay as MAP_V1', () => {
-  assert.deepEqual(M.MAP, { ...M.MAP_READ, locked: 'cloud', tidy: true });
-  assert.equal(M.MAP.on, true);
-  assert.equal(M.MAP.first, 'map');
-  assert.equal(M.MAP_V1.on, false);
+test('map: the signs\' names are 13 px', () => {
+  assert.deepEqual(M.MAP, { text: 13 });
 });
 
 test('map: every course has a sign, on its own run, with Today\'s and the Open hill', () => {
@@ -80,8 +77,6 @@ test('map: next course follows the run, goes on past the summit, waits for a clo
   assert.equal(M.nextCourse(24), bc[0]);
   assert.equal(M.nextCourse(bc[bc.length - 1]), sp[0]);
   assert.equal(M.nextCourse(sp[sp.length - 1]), null);
-  M.UNLOCK.chain = false;
-  try { assert.equal(M.nextCourse(24), null); } finally { M.UNLOCK.chain = true; }
 });
 
 // Jack (2026-12-14): "require player to obtain at least bronze on every course in a run before
@@ -97,8 +92,6 @@ test('map: a run opens with bronze on every course of the run before', () => {
   assert.equal(M.lockWhy(1, get({ ...all, 4: 0 }), none), 'Bronze on 1 more Green course to open');
   assert.equal(M.lockWhy(1, none, none), 'Bronze on every Green course to open');
   assert.ok(M.runOpen(1, n => (n === 7 ? { played: 1 } : {}), none), 'a run already skied stays open');
-  M.UNLOCK.need = 0;
-  try { assert.ok(M.runOpen(1, get({}), none)); assert.equal(M.lockWhy(1, none, none), 'Finish Green to open'); } finally { M.UNLOCK.need = 1; }
 });
 
 // Jack (2026-12-14): labels collided, then the map looked rushed. Close in (the map twice the

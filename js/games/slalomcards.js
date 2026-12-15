@@ -25,7 +25,6 @@ const gateAt = (S, i) => (S.gates[Math.min(i, S.gates.length - 1)] || { y: 40 })
 const firstGate = (S, f) => { const i = S.gates.findIndex(f); return i < 0 ? null : S.gates[i].y; };
 const firstOf = (arr, f) => (arr && arr.length ? f(arr[0]) : null);
 const patchOf = (S, kind) => { const p = (S.patches || []).find(q => q.kind === kind); return p ? p.y - p.ry : null; };
-export const SHOT_V1 = { mode: 'old' };          // today's loop (1 to 2 s), for side by side
 export const SHOTS = {
   open: { at: S => gateAt(S, 2), mode: 'real', zoom: 1, after: 2 },
   birch: { at: S => gateAt(S, 2), mode: 'real', zoom: 1.5, after: 2 },
@@ -116,7 +115,6 @@ export function vignette(make, opts = {}) {
   box.append(c, cap);
   const g = c.getContext('2d');
   const sh0 = shotFor(sig);
-  if (sh0.mode === 'old') return oldLoop(box, c, g, make(), w, h, dpr);
   const P = planShot(make(), sig, short), sh = P.sh;
   const zoom = sh.zoom || 1, ow = w * zoom;
   const off = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -194,32 +192,6 @@ function thumbMark(g, w, h, xs) {
   g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = 'rgba(20,28,40,.55)'; g.lineWidth = 1.5;
   g.beginPath(); g.ellipse(x, y, 7, 8.5, 0, 0, 7); g.fill(); g.stroke();
 }
-// today's loop, kept for side by side on the options page (SHOT_V1)
-function oldLoop(box, c, g, S0, w, h, dpr) {
-  const at = thingY(S0) ?? (S0.gates[1] ? S0.gates[1].y - 30 : 40);
-  for (let i = 0; i < 60 * 40 && !S0.ended && S0.y < at - 16; i++) { steer(S0, follow(S0)); step(S0, 1 / 60); }
-  const start = structuredClone(S0);
-  let S = structuredClone(start), trail = [], last = 0, acc = 0, held = 0;
-  const view = { w, h, dpr, unit: w / WIDE };
-  const frame = ts => {
-    if (!c.isConnected && last) return;
-    requestAnimationFrame(frame);
-    if (c.isConnected && c.offsetParent === null) return;
-    const dt = Math.min(0.1, last ? (ts - last) / 1000 : 0); last = ts;
-    acc += dt;
-    while (acc >= 1 / 60) {
-      acc -= 1 / 60;
-      if (held > 0) { held -= 1 / 60; if (held <= 0) { S = structuredClone(start); trail = []; } continue; }
-      steer(S, follow(S)); step(S, 1 / 60);
-      const l = trail[trail.length - 1];
-      if (S.down === 0 && !(S.air > 0) && (!l || S.y - l.y > 1.4)) trail.push({ x: S.x, y: S.y });
-      if (S.y > at + 60 || S.ended || S.time - start.time > 3.2) held = 0.6;
-    }
-    drawScene(g, view, S, { x: S.x, y: S.y, trail });
-  };
-  requestAnimationFrame(frame);
-  return box;
-}
 
 // The goals as chips, ticked when done. long: a line under them for the challenge's own words.
 // fresh: which goals were won this run (the medal moment's 'ring'): those light up one by one
@@ -281,7 +253,7 @@ ${facets}
 </svg>`;
 }
 
-// Diamond as a jeweller would make it (CEREMONY.diamond 'velvet' or 'frost'): a platinum medal,
+// Diamond as a jeweller would make it: a platinum medal,
 // polished in bands, with a beaded (milgrain) edge, holding a round brilliant-cut stone seen from
 // above: an octagonal table, eight star facets, eight kites, sixteen upper girdle facets, each
 // its own shade of white and steel, a few carrying a breath of colour (the stone's fire) that
@@ -359,7 +331,7 @@ function glints(m, size, start) {
   return box;
 }
 
-// How big and how much each medal's moment is on the graded ladder (CEREMONY.ladder 'graded'):
+// How big and how much each medal's moment is, each a step up from the one below:
 // size of the medal, how strong the rays behind it, sparkles thrown, whether light sweeps across
 // it and how often, a glow, gold leaf drifting down after, the size of its name.
 const TIER = {
@@ -368,34 +340,33 @@ const TIER = {
   3: { size: 110, rays: 1, flecks: 40, shine: 2, halo: 1, leaf: 16, name: 25, spread: 1.25 },
   4: { size: 112, rays: 1, flecks: 46, shine: 2, halo: 1, leaf: 0, name: 22, spread: 1.3 },
 };
-const FLAT = m => ({ size: 104, rays: 1, flecks: 18 + 10 * m, shine: 2, halo: 0, leaf: 0, name: 22, spread: 1 + 0.15 * m });
 
 // The medal won this run as the card's centrepiece: it arrives (enter), sparkles and rays burst
 // out behind it as it lands (burst), and its name stands under it. A medal you already had is
-// smaller and still. On the graded ladder each medal is a step up from the one below, and Diamond
-// (velvet) arrives in its own case.
-export function medalHero(m, fresh, cer) {
-  const graded = cer.ladder === 'graded', jewel = m === 4 && (cer.diamond === 'velvet' || cer.diamond === 'frost');
-  const T = graded ? TIER[m] : FLAT(m), at = atOf(fresh ? m : 0).medal;
-  const big = fresh || cer.held !== 'small' ? T.size : 60;
-  const style = jewel ? ' dv-' + cer.diamond : '';
-  const pace = m === 4 && cer.dpace === 'still' && fresh ? 'enter-still' : 'enter-' + cer.enter;
-  const box = el('div', 'sl-hero m' + m + style + (graded ? ' graded' : '') + (fresh ? ' fresh ' + pace : ' held'));
+// smaller and still. Each medal is a step up from the one below, and Diamond arrives in its own
+// velvet case, descending slowly.
+export function medalHero(m, fresh) {
+  const jewel = m === 4;
+  const T = TIER[m], at = atOf(fresh ? m : 0).medal;
+  const big = fresh ? T.size : 60;
+  const style = jewel ? ' dv-velvet' : '';
+  const pace = m === 4 && fresh ? 'enter-still' : 'enter-drop';
+  const box = el('div', 'sl-hero m' + m + style + ' graded' + (fresh ? ' fresh ' + pace : ' held'));
   box.style.setProperty('--land', at + 's');
   const stage = el('div', 'sl-hstage');
-  if (fresh && cer.burst) {
+  if (fresh) {
     if (T.halo) stage.append(el('div', 'sl-halo' + (jewel ? ' cool' : '')));
     const rays = el('div', 'sl-rays'); rays.style.setProperty('--rays', T.rays); stage.append(rays);
-    if (graded && m >= 3) { const r2 = el('div', 'sl-rays sl-rays2'); r2.style.setProperty('--rays', T.rays * 0.7); stage.append(r2); }
-    stage.append(burst(m, big, T, jewel ? cer.diamond : null, at));
+    if (m >= 3) { const r2 = el('div', 'sl-rays sl-rays2'); r2.style.setProperty('--rays', T.rays * 0.7); stage.append(r2); }
+    stage.append(burst(m, big, T, jewel, at));
   }
   const hang = el('div', 'sl-hang');
   hang.innerHTML = jewel ? diamondSvg(big) : medalSvg(m, big);
-  if (fresh && graded && T.shine === 1) hang.classList.add('shine-once');
-  if (fresh && (graded || jewel)) { const gl = glints(m, big, at); if (gl) hang.append(gl); }
+  if (fresh && T.shine === 1) hang.classList.add('shine-once');
+  if (fresh) { const gl = glints(m, big, at); if (gl) hang.append(gl); }
   stage.append(hang);
   const name = el('div', 'sl-hname', MEDALS[m]);
-  if (graded && fresh) name.style.fontSize = T.name + 'px';
+  if (fresh) name.style.fontSize = T.name + 'px';
   box.append(stage, name);
   if (jewel && fresh) { const rule = el('div', 'sl-hrule'); rule.append(el('i')); box.append(rule); box.append(el('div', 'sl-hnew', 'Fast, with every gate and no falls')); }
   else if (fresh) box.append(el('div', 'sl-hnew', m === 4 ? 'Fast, with every gate and no falls!' : 'New medal!'));
@@ -404,9 +375,9 @@ export function medalHero(m, fresh, cer) {
 
 // Sparkles out of the medal as it lands: flecks and snowflakes thrown up and out, falling back and
 // fading, drawn on a canvas behind it. Gold also lets gold leaf drift down after; Diamond (jewel)
-// throws a fine spray of light and then silver dust that hangs and twinkles (velvet) or a glitter
-// fall (frost). Starts at `at`; skipped when the phone asks for less motion.
-function burst(m, size, T = FLAT(m), jewel = null, at = CEREMONY_AT.medal) {
+// throws a fine spray of light and then silver dust that hangs and twinkles. Starts at `at`;
+// skipped when the phone asks for less motion.
+function burst(m, size, T = TIER[m], jewel = false, at = CEREMONY_AT.medal) {
   const W = size * 2.6, H = size * 2.4, c = el('canvas', 'sl-burst');
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
   c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.width = W + 'px'; c.style.height = H + 'px';
@@ -420,7 +391,7 @@ function burst(m, size, T = FLAT(m), jewel = null, at = CEREMONY_AT.medal) {
     P.push({ vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: jewel ? 0.8 + rnd() * 1.4 : 1.5 + rnd() * 2.8, flake: !jewel && rnd() < 0.35, star: jewel && rnd() < 0.3, col: tint[rnd() < 0.6 ? 0 : 1], spin: rnd() * 6 });
   }
   for (let i = 0; i < T.leaf; i++) L.push({ x: (rnd() - 0.5) * W * 0.8, y: -rnd() * H * 0.3, w: 3 + rnd() * 4, h: 2 + rnd() * 3, ph: rnd() * 6, sp: 0.6 + rnd() * 0.6, start: 0.5 + rnd() * 0.9 });
-  if (jewel) for (let i = 0; i < (jewel === 'frost' ? 70 : 34); i++) D.push({ x: rnd() * W, y: jewel === 'frost' ? -rnd() * H : rnd() * H, r: 0.5 + rnd() * 1.1, ph: rnd() * 6, f: 1.5 + rnd() * 2.5, v: jewel === 'frost' ? 18 + rnd() * 30 : -3 - rnd() * 5 });
+  if (jewel) for (let i = 0; i < 34; i++) D.push({ x: rnd() * W, y: rnd() * H, r: 0.5 + rnd() * 1.1, ph: rnd() * 6, f: 1.5 + rnd() * 2.5, v: jewel === 'frost' ? 18 + rnd() * 30 : -3 - rnd() * 5 });
   const cx = W / 2, cy = H * 0.56, life = jewel ? 9 : T.leaf ? 4 : 1.8;
   const star = (x, y, d) => { g.beginPath(); g.moveTo(x, y - d); g.quadraticCurveTo(x, y, x + d, y); g.quadraticCurveTo(x, y, x, y + d); g.quadraticCurveTo(x, y, x - d, y); g.quadraticCurveTo(x, y, x, y - d); g.fill(); };
   let t0 = null;
@@ -452,7 +423,7 @@ function burst(m, size, T = FLAT(m), jewel = null, at = CEREMONY_AT.medal) {
     }
     for (const d of D) {                       // silver dust: hangs in the light, twinkling
       const u = t - 0.3; if (u < 0) continue;
-      let y = d.y + d.v * u; if (jewel === 'frost') y = y % (H + 10);
+      const y = d.y + d.v * u;
       const tw = 0.5 + 0.5 * Math.sin(u * d.f + d.ph), a = Math.min(1, u * 1.5) * Math.max(0, 1 - (u - (life - 2.3)) / 2) * (0.25 + 0.75 * tw * tw);
       g.globalAlpha = Math.max(0, a); g.fillStyle = '#ffffff';
       if (tw > 0.93) star(d.x, y, d.r * 4); else { g.beginPath(); g.arc(d.x, y, d.r, 0, 7); g.fill(); }
@@ -464,26 +435,20 @@ function burst(m, size, T = FLAT(m), jewel = null, at = CEREMONY_AT.medal) {
 }
 
 // The finish card's top: the time big, how it compares with your best before this run, and the
-// medal you hold here, as a badge ("New" if this run won it) or (CEREMONY) as the card's medal.
-export function bigTime(time, prev, medal, fresh, fmt, cer = null) {
+// medal you hold here as the card's medal.
+export function bigTime(time, prev, medal, fresh, fmt) {
   const box = el('div', 'sl-big');
-  const hero = cer && medal && (fresh ? cer.medal === 'hero' : cer.medal === 'hero' && cer.held === 'small');
-  if (hero) box.append(medalHero(medal, fresh, cer));
+  if (medal) box.append(medalHero(medal, fresh));
   box.append(el('div', 'sl-time', fmt(time)));
   if (prev == null) box.append(el('div', 'sl-vs', 'Your first time here'));
   else {
     const d = Math.round((time - prev) * 100) / 100;
     box.append(el('div', 'sl-vs ' + (d < 0 ? 'up' : d > 0 ? 'down' : ''), d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best'));
   }
-  if (medal && !hero) {
-    const b = el('div', 'sl-medal m' + medal);
-    b.append(el('span', 'sl-disc'), document.createTextNode(MEDALS[medal] + (fresh ? ' · new!' : '')));
-    box.append(b);
-  }
   return box;
 }
 
-// The medal ladder (CARDS.ladder; Jack, 2026-12-14: "should we show what's required to obtain the
+// The medal ladder (Jack, 2026-12-14: "should we show what's required to obtain the
 // next medal?"): Diamond at the top down to bronze, each with its time, the ones you hold here
 // filled, your run as a dark row in its place between them, and the next medal you don't hold
 // ringed in red with what it takes ("0.6 s faster", "the same, clean"). rungs: [{ m, time, held,
@@ -503,30 +468,5 @@ export function ladder(rungs, you, fmt) {
     box.append(row((q.held ? 'held' : '') + (q.next ? ' next' : ''), q.m, MEDALS[q.m] + (q.held ? ' ✓' : ''), q.next ? q.need : q.note, q.time));
   });
   if (you && you.at >= rungs.length) box.append(row('you', 0, 'Your run', you.note, you.time));
-  return box;
-}
-
-// Gate by gate against the pace you raced: red bars up where you lost time, green down where you
-// gained, and a line naming the stretch where you lost the most.
-export function splits(sp, against, w = 280, h = 60) {
-  const box = el('div', 'sl-splits');
-  const c = el('canvas');
-  const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
-  const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const n = sp.d.length, bw = w / Math.max(1, n), mid = h / 2;
-  const top = Math.max(0.25, ...sp.d.filter(v => v != null).map(Math.abs));   // the biggest gate fills half the height
-  g.fillStyle = 'rgba(28,25,23,.07)'; g.fillRect(0, 0, w, h);
-  if (sp.worst) { g.fillStyle = 'rgba(165,42,33,.1)'; g.fillRect((sp.worst.from - 1) * bw, 0, 3 * bw, h); }
-  sp.d.forEach((v, i) => {
-    if (v == null) return;
-    const k = Math.max(-1, Math.min(1, v / top)), bh = Math.max(1, Math.abs(k) * (mid - 3));
-    g.fillStyle = v > 0 ? '#a52a21' : '#2f7a4e';
-    g.fillRect(i * bw + bw * 0.18, v > 0 ? mid - bh : mid, bw * 0.64, bh);
-  });
-  g.fillStyle = '#1c1917'; g.fillRect(0, mid - 0.5, w, 1);
-  box.append(el('div', 'sl-split-h', 'Gate by gate against ' + against), c);
-  const t = sp.total;
-  box.append(el('p', 'sl-split-l', (sp.worst ? `Most lost: gates ${sp.worst.from} to ${sp.worst.to} (${sp.worst.lost.toFixed(1)} s). ` : '') + (Math.abs(t) < 0.05 ? 'Level with it at the finish.' : t < 0 ? `${(-t).toFixed(1)} s ahead at the last gate.` : `${t.toFixed(1)} s behind at the last gate.`)));
   return box;
 }
