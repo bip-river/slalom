@@ -2028,7 +2028,7 @@ export function nextGoal(S, s, ladder = false) {
   if (!SCORE.next || !timed(S)) return '';
   if (ladder) {                    // the ladder shows the medals: say only what it doesn't
     const c = challengeOf(S);
-    if (S.missed) return `Next: make every gate. You missed ${S.missed}.`;
+    if (S.missed && !CALM.on) return `Next: make every gate. You missed ${S.missed}.`;
     if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Challenge: ${c.text.toLowerCase()}.`;
     return (s.medal || 0) >= topMedal() ? 'Everything here is done. Beat your best.' : '';
   }
@@ -2218,6 +2218,12 @@ export const CARDS_V1 = { start: 'text', chips: false, finish: 'today', splits: 
 // were his pick too, then (same day): "the gate by gate against the hint line is not helpful in the
 // finish screen. Remove it."
 export const CARDS = { ...CARDS_V1, start: 'picture', chips: true, finish: 'clean', splits: false, ladder: true };
+// A calmer finish card (Jack, 2026-12-14 8:47 PM MT, "busy and unrefined"; my read, built on his
+// card pick): each thing said once (misses and falls only on Your run; no Falls row; no "Next:"
+// line the ladder already says), one line per medal, the goals as small quiet marks, Practice as
+// one quiet line that opens its own sheet, red only for what's next. CALM_V1 = the busy card.
+export const CALM_V1 = { on: false };
+export const CALM = { on: true };
 // The finish card's medal ladder (CARDS.ladder; Jack, 2026-12-14): every medal with its time, your
 // run in its place, the next medal you don't hold here ringed with what it takes. s: the course's
 // statistics after this run.
@@ -2231,8 +2237,10 @@ export function ladderOf(S, s) {
     return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : m >= CLEAN.gates && S.missed ? ', with every gate' : '');
   };
   const rungs = [];
-  for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: m === 4 && have < 4 ? 'and every gate, no falls' : m >= CLEAN.gates && have < m ? 'and every gate' : '' });
-  const slips = [S.missed ? `+${S.missed * PENALTY} s for ${S.missed} missed gate${S.missed === 1 ? '' : 's'}` : '', S.falls ? `${S.falls} fall${S.falls === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: CALM.on ? '' : m === 4 && have < 4 ? 'and every gate, no falls' : m >= CLEAN.gates && have < m ? 'and every gate' : '' });
+  const slips = (CALM.on
+    ? [S.missed ? `${S.missed} missed (+${S.missed * PENALTY} s)` : '', S.falls ? `${S.falls} fall${S.falls === 1 ? '' : 's'}` : '']
+    : [S.missed ? `+${S.missed * PENALTY} s for ${S.missed} missed gate${S.missed === 1 ? '' : 's'}` : '', S.falls ? `${S.falls} fall${S.falls === 1 ? '' : 's'}` : '']).filter(Boolean).join(', ');
   // rungs run fastest first: your run stands just above the first medal time it beats
   let at = rungs.findIndex(q => q.time >= t);
   if (at < 0) at = rungs.length;
@@ -3012,7 +3020,7 @@ export default class Slalom {
   // to drag to where you want to start.
   practicePick(S, falls = []) {
     const n = S.gates.length, spots = spotsOf(S, falls);
-    const start = k => { const sc = box.closest('.scrim'); if (sc) sc.remove(); this.practiceAt = k; this.newRun(); };
+    const start = k => { for (const sc of document.querySelectorAll('.scrim')) sc.remove(); this.practiceAt = k; this.newRun(); };
     const row = el('div', { class: 'sl-prac-spots' });
     for (const q of spots) {
       const b = el('button', { type: 'button', class: 'sl-prac-spot sl-why-' + q.why, text: q.label });
@@ -3043,6 +3051,27 @@ export default class Slalom {
     return box;
   }
 
+  // CALM: Practice as one quiet line ("Practice where you missed ›") that opens a sheet with every
+  // spot and the course strip, over the card. say: the line's words, else from the first spot.
+  practiceLine(S, falls = [], say = null) {
+    const first = spotsOf(S, falls)[0];
+    const words = say || (first ? 'Practice ' + first.label.charAt(0).toLowerCase() + first.label.slice(1) : 'Practice a part');
+    const b = el('button', { type: 'button', class: 'sl-prac-line' }, words, el('span', { class: 'sl-chev', 'aria-hidden': 'true', text: '›' }));
+    b.addEventListener('click', () => {
+      const pick = this.practicePick(S, falls);
+      pick.classList.add('sl-prac-sheet');
+      const strip = pick.querySelector('.sl-strip-box'), other = pick.querySelector('.sl-prac-other');
+      if (strip) strip.hidden = false;
+      if (other) other.remove();
+      const head = pick.querySelector('.sl-prac-say');
+      if (head) head.remove();
+      const say = pick.querySelector('.sl-strip-say');
+      if (say) say.textContent = 'Or drag to any spot';
+      this.shell.dialog({ title: 'Practice', text: 'Pick a part. You start just above it, already moving. No medal, nothing counts.', node: pick, center: true, ...(FINISH.bar ? { shut: true } : {}), actions: FINISH.bar ? [] : [{ label: 'Close' }] });
+    });
+    return b;
+  }
+
   // The end of a practice: how it went, practice again, or back to whole runs.
   practiceCard(S) {
     const from = S.practice, n = S.gates.length, of = n - from + 1, made = S.made - (from - 1);
@@ -3050,7 +3079,7 @@ export default class Slalom {
     this.shell.dialog({
       title: clean ? 'Every gate, no falls!' : 'Practice done',
       text: `${made} of ${of} gates made.`,
-      node: this.practicePick(S, this.falls), nodeFirst: false,
+      node: CALM.on ? this.practiceLine(S, this.falls, 'Practice another part') : this.practicePick(S, this.falls), nodeFirst: false,
       center: true,
       rows: [
         ['Time', fmtRun(total(S))],
@@ -3102,9 +3131,9 @@ export default class Slalom {
         if (CARDS.finish === 'clean') bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, CEREMONY));
         if (CARDS.finish === 'clean' && CARDS.ladder && S.mode !== 'open') { const L = ladderOf(S, rec.stats); bits.push(CARD.ladder(L.rungs, L.you, fmtRun)); }
         const at = atOf(rec.medal > 0 ? have : 0);
-        if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goals, false, CEREMONY.chips === 'ring' ? fresh : null, at));
+        if (CARDS.chips && S.mode === 'course') { const c = CARD.chips(CALM.on ? goals.map(q => (/^Gold /.test(q.text) ? { ...q, text: 'Gold' } : q)) : goals, false, CEREMONY.chips === 'ring' ? fresh : null, at); if (CALM.on) c.classList.add('sl-marks'); bits.push(c); }
         if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'a good clean run'));
-        if (PRACTICE.on && CARDS.finish === 'clean') bits.push(this.practicePick(S, this.falls));
+        if (PRACTICE.on && CARDS.finish === 'clean') bits.push(CALM.on ? this.practiceLine(S, this.falls) : this.practicePick(S, this.falls));
         const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
         const won = fresh.filter(Boolean).length;
         if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at, ...cerSound() });
@@ -3116,7 +3145,7 @@ export default class Slalom {
             center: true,
             rows: [
               ...(S.missed && !(CARDS.ladder && S.mode !== 'open') ? [['Missed gates', `${S.missed} (+${S.missed * PENALTY} s)`]] : []),
-              ...(S.falls ? [['Falls', S.falls]] : []),
+              ...(S.falls && !(CALM.on && CARDS.ladder && S.mode !== 'open') ? [['Falls', S.falls]] : []),
               ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
             ],
             // (FINISH: Close is a ✕ in the corner, Retry and Next side by side, kept in sight)

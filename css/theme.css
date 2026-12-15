@@ -282,3 +282,25 @@ html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef
   .sl-strip-line { stroke: #ffffff40; } .sl-strip-gate { stroke: #ffffff8c; } .sl-strip-thing { fill: #7fb0d8; }
   .sl-strip-miss { stroke: var(--race-hi); } .sl-strip-fall { fill: var(--race-hi); }
 }
+
+/* CALM: a quieter finish card (Jack, 2026-12-14 8:47 PM MT) */
+.sl-finish { gap: 10px; }
+.sl-finish .sl-rung { padding: 5px 8px; }
+/* the goals as small marks: no outlines, a dot or a gold tick */
+.sl-chips.sl-marks .sl-chiprow { gap: 4px 10px; }
+.sl-chips.sl-marks .sl-chip { border: 0; padding: 0; gap: 5px; font-size: 13px; opacity: .7; background: none; color: inherit; }
+.sl-chips.sl-marks .sl-chip i { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 0; }
+.sl-chips.sl-marks .sl-chip.done { opacity: 1; }
+.sl-chips.sl-marks .sl-chip.done i { background: #c9a55b; box-shadow: none; color: #1c1917; font-size: 10px; font-weight: 700; }
+/* Practice: one quiet line */
+.sl-prac-line { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--ink-soft); font: 500 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-line:active { background: #16263a12; }
+.sl-chev { font-size: 20px; line-height: 1; margin-top: -2px; }
+/* the practice sheet: spots and the strip, no box of its own */
+.sl-prac.sl-prac-sheet { margin: 4px 0 0; padding: 0; background: none; box-shadow: none; }
+.sl-prac-sheet .sl-prac-spots { justify-content: center; margin-top: 0; }
+.sl-prac-sheet .sl-strip-box { margin-top: 16px; }
+@media (prefers-color-scheme: dark) {
+  .sl-prac-line { color: #9fb0bd; }
+  .sl-prac-line:active { background: #ffffff12; }
+}
