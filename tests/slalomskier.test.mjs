@@ -256,8 +256,7 @@ test('courses: each run climbs, lengths are even, and Today\'s course is the sam
   assert.equal(courseKey(1), 'slalom-c1lq');
   for (let n = 1; n <= 24; n++) {
     const want = [25, 27, 27, 29][Math.floor((n - 1) / 6)] + (n % 6 === 0 ? 3 : 0), t = total(ski(newCourse(n)));
-    // (Hairpin Alley, course 14, runs about 3.4 s long: its closed gates)
-    assert.ok(Math.abs(t - want) < (n === 14 ? 3.5 : 2.5), `course ${n} lasts about ${want} s (${t})`);
+    assert.ok(Math.abs(t - want) < 2, `course ${n} lasts about ${want} s (${t})`);
     assert.equal(newCourse(n).gates.length, LENGTH[n]);
   }
   for (let d = 7; d <= 20; d++) {
@@ -339,7 +338,7 @@ test('snow bridges (course 26): clean on the hint line at every setting; a miss 
 test('off-camber turns (course 27): clean on the hint line at every setting, and the tilt slides the skier out', () => {
   const { CAMBER } = M;
   assert.deepEqual(CAMBER, { slip: 50, grip: 0.6, size: 1, width: 0.75 });
-  for (const slip of [0, 30, 50]) for (const grip of [0.6, 1]) for (const size of [0.8, 1.3]) for (const width of [0.75, 1]) withDials(CAMBER, { slip, grip, size, width }, () => {
+  for (const slip of [0, 30, 50]) for (const grip of [0.6, 1]) for (const size of [0.8, 1.3]) for (const width of [0.65, 1]) withDials(CAMBER, { slip, grip, size, width }, () => {
     const S = ski(newCourse(27));
     assert.ok(!S.falls && !S.missed, `course 27 clean (slip ${slip}, grip ${grip}, size ${size}, width ${width})`);
     assert.ok(S.patches.filter(p => p.kind === 'camber').length >= 8, 'tilts on course 27');

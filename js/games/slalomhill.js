@@ -544,7 +544,7 @@ export const CTUNE = {};
 const CLIMB = { 13: 17, 14: 14, 15: 16, 16: 13, 17: 15, 18: 18, 19: 23, 20: 19, 21: 20, 22: 21, 23: 22, 24: 24 };
 // Gates per course: about 25 s on Green, 27 on Blue and Black, 29 on Double black, 3 s more
 // on each run's last course (worked out by skiing the hint line).
-export const LENGTH = { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 43, 15: 24, 16: 24, 17: 27, 18: 31, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19, 30: 22, 31: 24, 32: 22 };
+export const LENGTH = { 1: 16, 2: 17, 3: 19, 4: 20, 5: 15, 6: 25, 7: 20, 8: 20, 9: 22, 10: 26, 11: 19, 12: 26, 13: 26, 14: 40, 15: 24, 16: 24, 17: 27, 18: 30, 19: 18, 20: 32, 21: 20, 22: 31, 23: 26, 24: 33, 25: 21, 26: 22, 27: 23, 28: 24, 29: 19, 30: 22, 31: 24, 32: 22 };
 export const sourceOf = course => CLIMB[course] || course;
 export function specOf(course) {
   const src = sourceOf(course);
@@ -802,6 +802,7 @@ export function addGate(S) {
   if (alt2) gate.alt2 = { x: alt2.x, w: alt2.w };
   const at = u => ({ x: G.x + (gate.x - G.x) * u, y: G.y + (gate.y - G.y) * u });
   const keep = [];                          // places nothing else may stand: [x, y, how near]
+  let slide = null;                         // and, below this gate, where a skier slides out (a sidehill)
   if (gate.kind === 'closed') {
     // the way through a closed gate swings either side of it: keep the whole swing clear
     for (let k = 0; k <= 8; k++) { const u = k / 8; keep.push([gate.in.x + (gate.out.x - gate.in.x) * u, gate.in.y + (gate.out.y - gate.in.y) * u, 9]); }
@@ -945,6 +946,8 @@ export function addGate(S) {
     const k = CAMBER.size;
     gate.w = r1(gate.w * CAMBER.width);
     S.patches.push({ kind: 'camber', x: r1(gate.x + G.side * 2), y: r1(gate.y - 4 * k), rx: r1(15 * k), ry: r1(12 * k), side: G.side });
+    // nothing just below it on the low side, where the skis slide out leaving the gate
+    slide = [[gate.x + G.side * 4, gate.y + 8, 10], [gate.x + G.side * 7, gate.y + 15, 10]];
   } else if (what === 'bridge') {
     // A creek across the whole slope halfway down, crossing the straight way at c. The narrow
     // bridge sits on the straight way; the wide ones stand off to the side, a longer way round.
@@ -1021,6 +1024,7 @@ export function addGate(S) {
     // nor hard by a flag of the last gate or this one (The Summit had a tree half a unit off a pole)
     if ([[G.x, G.y, G.w], [gate.x, gate.y, gate.w]].some(([gx, gy, gw]) => gw > 0 && Math.abs(oy - gy) < 6 && Math.abs(ox - gx) < gw / 2 + 7)) continue;
     if (keep.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
+    if (G.slide && G.slide.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear)) continue;          // where a cornice's flyers land
     if ((S.ridges || []).some(r => oy > r.y0 - 4 && oy < r.y1 + 4)) continue;           // beside a ridge is the drop
     if ((S.creeks || []).some(c => Math.abs(oy - creekY(c, ox)) < c.h + 4)) continue;     // nor in or on the edge of a creek
@@ -1032,6 +1036,7 @@ export function addGate(S) {
   if (what || S.sig === 'lift' || S.sig === 'open') S.obs.sort((p, q) => p.y - q.y);
   S.gates.push(gate);
   G.px = G.x; G.py = G.y; G.x = gate.x; G.y = gate.y; G.n++;
+  G.slide = slide;
   G.w = gate.w; G.single = gate.kind === 'single'; G.closed = gate.kind === 'closed'; G.out = gate.out || null;
   if (!G.pondNext) delete G.setup;
   if (what === 'pond') G.pond = true; else delete G.pond;
