@@ -628,7 +628,7 @@ export default class Slalom {
           shut: true, stick: true,
           ...(this.homeTip() ? { fine: HOME_TIP } : {}),
           actions: [
-                          { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
+            { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
             ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
             ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
           ],
