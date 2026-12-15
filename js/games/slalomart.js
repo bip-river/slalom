@@ -551,9 +551,41 @@ function skateCue(g, u, S) {
   g.globalAlpha = 1;
 }
 
+// TRIES: earlier tries at this course, newest first. Each is a thin grey line (the newest the
+// strongest, older ones fainter) with a soft scuff where it fell.
+function pastTries(g, u, tries, alpha, sx, sy, top, bottom) {
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  tries.forEach((t, i) => {
+    const a = alpha * Math.pow(0.6, i);
+    if (a < 0.02 || !t.y || t.y.length < 2) return;
+    g.globalAlpha = a;
+    g.strokeStyle = '#5f7e98';
+    g.lineWidth = Math.max(1, 0.45 * u);
+    g.beginPath();
+    let on = false;
+    for (let j = 0; j < t.y.length; j++) {
+      const y = t.y[j];
+      if (y < top - 4 || y > bottom + 4) { on = false; continue; }
+      if (on) g.lineTo(sx(t.x[j]), sy(y)); else { g.moveTo(sx(t.x[j]), sy(y)); on = true; }
+    }
+    g.stroke();
+    for (const f of t.falls || []) {
+      if (f.y < top - 4 || f.y > bottom + 4) continue;
+      g.fillStyle = '#5f7e98';
+      g.globalAlpha = a * 0.9;
+      g.beginPath(); g.ellipse(sx(f.x), sy(f.y) + 1.2 * u, 2.4 * u, 1.3 * u, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#5f7e98'; g.lineWidth = Math.max(1, 0.35 * u); g.globalAlpha = a * 1.2;
+      const c = sx(f.x), d = sy(f.y) + 1.2 * u, r = 1.1 * u;
+      g.beginPath(); g.moveTo(c - r, d - r * 0.6); g.lineTo(c + r, d + r * 0.6); g.moveTo(c + r, d - r * 0.6); g.lineTo(c - r, d + r * 0.6); g.stroke();
+    }
+  });
+  g.restore();
+}
+
 // Wind on a wall: thin streaks rushing up past the skier, more and longer the faster.
-function windStreaks(g, u, S) {
-  const k = Math.max(0, Math.min(1, (S.speed - 66) / 26)) * WALL.wind;
+function windStreaks(g, u, S, rush = 0) {
+  const k = rush || Math.max(0, Math.min(1, (S.speed - 66) / 26)) * WALL.wind;
   if (k <= 0) return;
   g.lineCap = 'round';
   for (let i = 0; i < 9; i++) {
@@ -1056,7 +1088,7 @@ function warmWater(S, view, sr) {
 }
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
-  const top = o.y - (h * SKIER_AT) / u;             // the distance down the hill at the top of the screen
+  const top = o.y - (h * (SKIER_AT - (o.at || 0))) / u;   // the distance down the hill at the top of the screen (o.at: VIEW lifts the skier near top speed)
   const sy = y => (y - top) * u, sx = x => x * u;
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1155,6 +1187,8 @@ export function drawScene(g, view, S, o) {
 
   // the tracks of the skis
   const surfAt = !SURF.marks ? null : (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
+  // TRIES: your last tries at this course, faint under today's tracks, a scuff where you fell
+  if (o.tries && o.tries.length) pastTries(g, u, o.tries, o.triesAlpha || 0.3, sx, sy, top, bottom);
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
   // where the skis slid sideways on ice (ICE.look 'glare'): a broad scraped smear, white on the
   // grey-blue, across the way the skier was going
@@ -1361,6 +1395,7 @@ export function drawScene(g, view, S, o) {
     } else if (it.me) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
+      else if (o.rush > 0 && S.down === 0 && S.air <= 0) windStreaks(g, u, S, o.rush);
       if (S.grabAt != null) slushSplat(g, u, S);
       if (ICE.look === 'glare' && S.down === 0 && Math.abs(S.slip || 0) > 1.5 && under(S) === 'ice') iceSpray(g, u, S);
       if (FLATS.cue && FLATS.skate && S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);

@@ -20,7 +20,7 @@ import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.
 import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
 import { makeFigure } from './guides/figure.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.6.0';
 // The arcade release this copy of the game came from (tools/sync/source.json has the commit).
 export const FROM_ARCADE = '0.61.0';
 

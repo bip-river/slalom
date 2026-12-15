@@ -115,7 +115,10 @@ body { background: var(--snow); color: var(--ink); }
 .set-row.chev .set-hint::after, .sheet-item .hint.chev::after, .menu-wide .hint.chev::after { color: #8a97a6; }
 
 /* The game menu: snow cards over a navy veil. */
-.scrim.felt { background: linear-gradient(#16263a40, #0f1a2bd9 45%); }
+.scrim.felt { background: linear-gradient(#0f1a2bb8, #0f1a2be0 40%); }
+/* the menu's title is white over the dimmed slope: on a short screen it reached the light top of
+   the backdrop and could not be read (Jack's iPhone screenshot, 2026-12-14 7:25 PM MT) */
+.menu-head .sheet-title { text-shadow: 0 1px 8px #0f1a2bcc; }
 .menu-act, .menu-wide { background: #fff; box-shadow: 0 4px 12px -4px #0b1d3366; }
 .menu-act:active, button.menu-wide:active { background: #eef3f7; }
 .menu-act[aria-checked="true"] { box-shadow: 0 4px 12px -4px #0b1d3366, inset 0 0 0 2px var(--race); }
@@ -207,3 +210,106 @@ html.sl-night .bar-name:active { background: #ffffff1c; }
   .menu-sw { background: #1a2430; color: #e9eef2; }
   .menu-sw svg { color: var(--race-hi); }
 }
+
+/* QUICK: the count-in after Retry (3, 2, 1), over the slope below the skier. Taps go through
+   to the snow (a tap starts the run at once). */
+.sl-count {
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+  z-index: 60; pointer-events: none;
+  min-width: 84px; padding: 14px 26px; border-radius: 999px;
+  background: rgba(22, 38, 58, .88); color: #fff;
+  font: 600 40px/1 Jost, system-ui, sans-serif; text-align: center;
+  box-shadow: 0 8px 26px rgba(11, 29, 51, .25);
+}
+.sl-count[hidden] { display: none; }
+.sl-count.sl-tick { animation: sl-tick .3s ease-out; }
+@keyframes sl-tick { from { transform: translate(-50%, -50%) scale(1.25); opacity: .4; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sl-count.sl-tick { animation: none; } }
+
+/* Choices side by side (menu Pace ghost, Settings Game speed): Jack, 2026-12-14, "not obvious
+   that those are selectable", and the pick vanished in dark mode. A tinted track that reads as one
+   control, each choice a button, the pick filled racing red with white text like a switch that's on. */
+.sheet-seg, .set-speed { display: flex; gap: 3px; padding: 3px; height: auto; border: 0; border-radius: 12px; background: #16263a14; box-shadow: inset 0 0 0 1px #16263a1f; overflow: visible; }
+.sheet-seg button, .set-speed button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 6px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: 500 16px/1 Jost, system-ui, sans-serif; cursor: pointer; transition: background .15s, color .15s; }
+.sheet-seg button + button { border-left: 0; }
+.sheet-seg button:not([aria-pressed="true"]):active, .set-speed button:not([aria-checked="true"]):active { background: #16263a1f; }
+.sheet-seg button[aria-pressed="true"], .set-speed button[aria-checked="true"] { background: var(--race); color: #fff; font-weight: 600; box-shadow: 0 1px 3px #0000002e; }
+.menu-wide .sheet-seg { height: auto; }
+.menu-wide .sheet-seg button { font-size: 16px; }
+/* Game speed: the words on top, the four speeds full width underneath */
+.set-row.sl-col { flex-direction: column; align-items: stretch; gap: 10px; }
+.set-row.sl-col .set-speed { margin: 0; }
+@media (prefers-color-scheme: dark) {
+  .sheet-seg, .set-speed { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f; }
+  .sheet-seg button, .set-speed button { color: #e9eef2; }
+  .sheet-seg button:not([aria-pressed="true"]):active, .set-speed button:not([aria-checked="true"]):active { background: #ffffff1f; }
+}
+html.sl-night .sheet-seg, html.sl-night .set-speed { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f; }
+html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef2; }
+.sheet-seg button[aria-pressed="true"], .set-speed button[aria-checked="true"], html.sl-night .sheet-seg button[aria-pressed="true"], html.sl-night .set-speed button[aria-checked="true"] { color: #fff; }
+
+/* PRACTICE: "Practice a part" with named spots, and Other spot… opening a strip of the course */
+.sl-prac { margin: 12px 0 2px; padding: 10px 12px 12px; border-radius: 14px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; text-align: left; }
+.sl-prac-say { font-size: 15px; font-weight: 500; line-height: 1.2; }
+.sl-prac-say small { display: inline; margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.sl-prac-spots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sl-prac-spot { min-height: 38px; padding: 0 12px; border: 1.5px solid var(--race); border-radius: 99px; background: transparent; color: var(--race); font: 600 14px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-spot:active { background: var(--race); color: #fff; }
+.sl-prac-other { border-color: #16263a40; color: var(--ink); font-weight: 500; }
+.sl-prac-other[aria-expanded="true"] { background: #16263a14; }
+.sl-strip-box { margin-top: 10px; }
+.sl-strip-box[hidden] { display: none; }
+.sl-strip-wrap { position: relative; height: 44px; }
+.sl-strip { position: absolute; inset: 5px 0; width: 100%; height: 34px; }
+.sl-strip-line { stroke: #16263a40; stroke-width: 2; }
+.sl-strip-gate { stroke: #16263a8c; stroke-width: 2; }
+.sl-strip-miss { stroke: var(--race); stroke-width: 3; }
+.sl-strip-fall { fill: var(--race); }
+.sl-strip-thing { fill: #2d5f86; }
+.sl-prac input.sl-strip-pick { position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; outline-offset: 2px; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.sl-strip-pick::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+.sl-strip-pick::-moz-range-track { height: 44px; background: transparent; }
+.sl-strip-pick::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: 8px; border-radius: 50%; background: #fff; border: 3px solid var(--race); box-shadow: 0 1px 4px #0000004d; }
+.sl-strip-pick::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--race); box-shadow: 0 1px 4px #0000004d; }
+.sl-strip-key { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
+.sl-strip-say { text-align: center; }
+.sl-strip-box .sl-prac-go { display: block; width: 100%; margin-top: 8px; min-height: 40px; border: 0; border-radius: 10px; background: var(--race); color: #fff; font: 600 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+@media (prefers-color-scheme: dark) {
+  .sl-prac { background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1a; }
+  .sl-prac-spot { border-color: var(--race-hi); color: var(--race-hi); }
+  .sl-prac-other { border-color: #ffffff40; color: #e9eef2; }
+  .sl-prac-other[aria-expanded="true"] { background: #ffffff14; }
+  .sl-strip-line { stroke: #ffffff40; } .sl-strip-gate { stroke: #ffffff8c; } .sl-strip-thing { fill: #7fb0d8; }
+  .sl-strip-miss { stroke: var(--race-hi); } .sl-strip-fall { fill: var(--race-hi); }
+}
+
+/* CALM: a quieter finish card (Jack, 2026-12-14 8:47 PM MT) */
+.sl-finish { gap: 10px; }
+.sl-finish .sl-rung { padding: 5px 8px; }
+/* the goals as small marks: no outlines, a dot or a gold tick */
+.sl-chips.sl-marks .sl-chiprow { gap: 4px 10px; }
+.sl-chips.sl-marks .sl-chip { border: 0; padding: 0; gap: 5px; font-size: 13px; opacity: .7; background: none; color: inherit; }
+.sl-chips.sl-marks .sl-chip i { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 0; }
+.sl-chips.sl-marks .sl-chip.done { opacity: 1; }
+.sl-chips.sl-marks .sl-chip.done i { background: #c9a55b; box-shadow: none; color: #1c1917; font-size: 10px; font-weight: 700; }
+/* Practice: one quiet line */
+.sl-prac-line { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--ink-soft); font: 500 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-line:active { background: #16263a12; }
+.sl-chev { font-size: 20px; line-height: 1; margin-top: -2px; }
+/* the practice sheet: spots and the strip, no box of its own */
+.sl-prac.sl-prac-sheet { margin: 4px 0 0; padding: 0; background: none; box-shadow: none; }
+.sl-prac-sheet .sl-prac-spots { justify-content: center; margin-top: 0; }
+.sl-prac-sheet .sl-strip-box { margin-top: 16px; }
+@media (prefers-color-scheme: dark) {
+  .sl-prac-line { color: #9fb0bd; }
+  .sl-prac-line:active { background: #ffffff12; }
+}
+
+/* FREE: Scored | Free ride on the Open hill's start card. The card stays light whatever the
+   phone's mode (dark only at night), so the switch follows the card, not the phone. */
+.rt-banner .sl-free { width: min(100%, 260px); margin: 2px auto 0; background: #16263a14; box-shadow: inset 0 0 0 1px #16263a1f; }
+.rt-banner .sl-free button { color: #16263a; white-space: nowrap; }
+.rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
+html.sl-night .rt-banner .sl-free { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
+html.sl-night .rt-banner .sl-free button { color: #e9eef2; }
+html.sl-night .rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
