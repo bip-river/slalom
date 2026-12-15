@@ -13,6 +13,7 @@ import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
 import { switches } from './switches.js';
 import { store } from './store.js';
+import { meter } from './framemeter.js';
 
 const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
 // The single instruments the menu offers: a chosen few where sound.js names them.
@@ -30,6 +31,7 @@ const ART = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
   tilt: '<rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/>',
   fix: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4.5 16.5l3 3 5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.500z"/>',
+  gauge: '<path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l4-5"/>',
 };
 const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
 
@@ -248,6 +250,8 @@ export function openSettings(ctx, page = 'home') {
         // Fixes, not settings: for the rare time something isn't working.
         ...group('Fixing problems',
           row('Restart sound', 'If you hear nothing', hear(() => sound.restart()), { chev: false, art: 'sound' }),
+          // The frame meter (cleanup, 2026-12-15): a readout of how smoothly the slope draws.
+          toggle('Frame meter', 'Shows how smoothly the slope draws', () => meter.on, () => { meter.setOn(!meter.on); redraw(); }, 'gauge'),
           row('Details', 'To send along', () => ctx.details(), { art: 'fix' })),
         // Only what this app uses (Jack, 2026-12-14: no voices, frog or Orrery here; Slalom is
         // steered by touch, so no tilt test either).
