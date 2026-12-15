@@ -98,15 +98,22 @@ test('practice: starts past gate k-1 at the line\'s speed, and nothing counts', 
     assert.ok(P.gates.every(g => g.at == null || g.at <= 0), 'gates passed on the way down are in the past');
   }
   const S = M.newCourse(5);
-  assert.equal(M.practiceRun(S, 1).practice, 2, 'gate 1 is a whole run: practice starts at 2 or later');
   assert.equal(M.practiceRun(S, 999).practice, S.gates.length);
 });
 
-test('practice: the suggested gate is the first trouble', () => {
-  const S = M.newCourse(5), n = S.gates.length;
-  assert.equal(M.troubleGate(S), Math.ceil(n / 2), 'a clean run: halfway');
+test('practice: named spots, a gate before the trouble; on a clean run the new thing and the last stretch', () => {
+  const S = M.newCourse(9), n = S.gates.length;   // Frozen Lake: the ice
+  let sp = M.spotsOf(S);
+  assert.deepEqual(sp.map(q => q.why), ['thing', 'last'], 'a clean run');
+  assert.equal(sp[0].label, 'The ice');
+  assert.equal(sp[1].k, n - M.SPOTS.last + 1 - M.SPOTS.before);
   S.gates[5].state = 2;
-  assert.equal(M.troubleGate(S), 6, 'the first gate missed');
-  S.gates[5].state = 1;
-  assert.equal(M.troubleGate(S, [{ x: 50, y: (S.gates[2].y + S.gates[3].y) / 2 }]), 4, 'the gate after the first fall');
+  sp = M.spotsOf(S, [{ x: 50, y: (S.gates[1].y + S.gates[2].y) / 2 }]);
+  assert.deepEqual(sp.map(q => q.why).slice(0, 2), ['miss', 'fall']);
+  assert.equal(sp[0].k, 6 - M.SPOTS.before, 'starts a gate above the missed one');
+  assert.equal(sp[1].k, 3 - M.SPOTS.before);
+  assert.ok(sp.length <= M.SPOTS.most);
+  assert.equal(M.troubleGate(S), sp[0].k);
+  assert.ok(M.spotsOf(M.newCourse(1)).every(q => q.why !== 'thing'), 'Wide Open has no new thing to name');
+  assert.equal(M.practiceRun(M.newCourse(1), 1).practice, 1, 'from the top');
 });

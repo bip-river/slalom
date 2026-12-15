@@ -2562,7 +2562,7 @@ export const PRACTICE_V1 = { on: false };
 export const PRACTICE = { on: true };
 export function practiceRun(S0, k) {
   const T = S0.mode === 'daily' ? newDaily(S0.day) : newCourse(S0.course);
-  k = clamp(k | 0, 2, T.gates.length);
+  k = clamp(k | 0, 1, T.gates.length);
   for (let i = 0; i < 60 * 300 && T.next < k - 1 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
   // the clock starts again at 0, so every moment stamped on the way down moves back with it
   const t0 = T.time, back = o => {
@@ -2577,13 +2577,26 @@ export function practiceRun(S0, k) {
   delete T.tally;
   return T;
 }
-// Where to suggest practicing: the first gate missed, else the first gate after a fall, else halfway.
-export function troubleGate(S, falls = []) {
-  const n = S.gates.length, miss = S.gates.findIndex(g => g.state === 2);
-  if (miss >= 0) return clamp(miss + 1, 2, n);
-  if (falls.length) { const i = S.gates.findIndex(g => g.y > falls[0].y); if (i >= 0) return clamp(i + 1, 2, n); }
-  return clamp(Math.ceil(n / 2), 2, n);
+// Where players practice, named the way they think of it (Jack, 2026-12-14 7:54 PM MT, my read D):
+// up to three spots that fit the run just skied, a gate before the trouble so you can line up
+// (Q2 a); on a clean run, the course's new thing and the last stretch (Q1 a). k: the gate the
+// practice starts before (1 = from the top).
+export const SPOT_THING = { single: 'single flags', deep: 'deep snow', lake: 'ice', jump: 'jump', field: 'moguls', fork3: 'forks', rollers: 'crests', gully: 'banks', cornice: 'cornice', kickers: 'jumps', ridge: 'ridge', delay: 'long way round', bridge: 'bridge', camber: 'sidehill', wall: 'wall', flat: 'flat', slush: 'slush', pond: 'pond', gust: 'wind', lift: 'towers' };
+export const SPOTS = { before: 1, last: 4, most: 3 };
+const gateIndexAt = (S, y) => { const i = S.gates.findIndex(g => g.y >= y); return i < 0 ? S.gates.length : i + 1; };
+export function spotsOf(S, falls = []) {
+  const n = S.gates.length, out = [], from = g => clamp(g - SPOTS.before, 1, n);
+  const add = (label, k, why) => { if (!out.some(q => q.k === k)) out.push({ label, k, why }); };
+  const miss = S.gates.findIndex(g => g.state === 2);
+  if (miss >= 0) add('Where you missed', from(miss + 1), 'miss');
+  if (falls.length) add('Where you fell', from(gateIndexAt(S, falls[0].y)), 'fall');
+  const sig = S.mode === 'course' ? sigOf(S.course) : null, ty = sig && SPOT_THING[sig] ? thingY(S) : null;
+  if (ty != null) add('The ' + SPOT_THING[sig], from(gateIndexAt(S, ty)), 'thing');
+  if (n > SPOTS.last + 2) add('The last stretch', from(n - SPOTS.last + 1), 'last');
+  return out.slice(0, SPOTS.most);
 }
+// Where to start the strip's pointer: the first spot, else halfway.
+export const troubleGate = (S, falls = []) => (spotsOf(S, falls)[0] || { k: clamp(Math.ceil(S.gates.length / 2), 1, S.gates.length) }).k;
 
 // Where a kept run was at `time` on its own clock: { x, y, lean }, or null once it has finished.
 export function ghostPlace(G, time) {
@@ -2695,7 +2708,7 @@ export default class Slalom {
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal` + (CLEAN.gates <= 3 ? ', and gold also needs every gate' : '') + `. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
-      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + (PRACTICE.on ? ' To practice a hard part, pick a gate on the finish card and tap Practice: the run starts there, and nothing counts. Retry practices again; Full run on the practice card goes back to the whole course.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
+      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + (PRACTICE.on ? ' To practice a hard part, tap a spot under Practice a part on the finish card (where you missed, where you fell, the course’s new thing, the last stretch), or Other spot to pick one on a strip of the course. The run starts just above it, already moving, and nothing counts. Retry practices again; Full run goes back to the whole course.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time, gate by gate, against a good clean run.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' : '') + '\n' : '') +
       'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
@@ -2833,7 +2846,7 @@ export default class Slalom {
     const S = this.S;
     if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
-    else if (S.practice) this.banner.show('Practice', `From gate ${S.practice} of ${S.gates.length}. No medal, no times kept.`);
+    else if (S.practice) this.banner.show('Practice', 'Nothing counts here: no medal, no best time.');
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
     this.hintState();
   }
@@ -2994,37 +3007,53 @@ export default class Slalom {
     this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || this.banner.shown });
   }
 
-  // PRACTICE: "Practice from gate − 7 +" with its button, for the finish and practice cards.
-  practicePick(S, at, own = true) {
-    const n = S.gates.length;
-    let k = clamp(at, 2, n);
-    const num = el('b', { class: 'sl-prac-n', 'aria-live': 'polite' });
-    const less = el('button', { type: 'button', class: 'sl-prac-step', 'aria-label': 'Earlier gate', text: '−' });
-    const more = el('button', { type: 'button', class: 'sl-prac-step', 'aria-label': 'Later gate', text: '+' });
-    const set = v => { k = clamp(v, 2, n); num.textContent = String(k); less.disabled = k <= 2; more.disabled = k >= n; };
-    less.addEventListener('click', () => set(k - 1));
-    more.addEventListener('click', () => set(k + 1));
-    set(k);
-    const go = own ? el('button', { type: 'button', class: 'sl-prac-go', text: 'Go' }) : null;
-    if (go) go.addEventListener('click', () => { const sc = go.closest('.scrim'); if (sc) sc.remove(); this.practiceAt = k; this.newRun(); });
-    const node = el('div', { class: 'sl-prac' },
-      el('span', { class: 'sl-prac-say' }, own ? 'Practice from gate' : 'From gate', el('small', { text: 'No medal' })),
-      el('span', { class: 'sl-prac-pick' }, less, num, more), ...(go ? [go] : []));
-    node.gate = () => k;
-    return node;
+  // PRACTICE: the named spots as buttons (one tap starts), and "Other spot…" opening a strip of the
+  // course (Start to Finish, a tick per gate, your misses and falls in red, the new thing marked)
+  // to drag to where you want to start.
+  practicePick(S, falls = []) {
+    const n = S.gates.length, spots = spotsOf(S, falls);
+    const start = k => { const sc = box.closest('.scrim'); if (sc) sc.remove(); this.practiceAt = k; this.newRun(); };
+    const row = el('div', { class: 'sl-prac-spots' });
+    for (const q of spots) {
+      const b = el('button', { type: 'button', class: 'sl-prac-spot sl-why-' + q.why, text: q.label });
+      b.addEventListener('click', () => start(q.k));
+      row.append(b);
+    }
+    const other = el('button', { type: 'button', class: 'sl-prac-spot sl-prac-other', 'aria-expanded': 'false', text: 'Other spot…' });
+    row.append(other);
+    // the strip
+    const W = 300, H = 34, pad = 14, xAt = f => pad + (W - 2 * pad) * f;
+    const fOf = i => (n > 1 ? (i - 1) / (n - 1) : 0);
+    const fY = y => { const i = gateIndexAt(S, y); const g = S.gates[i - 1], h = S.gates[i - 2]; if (!g) return 1; if (!h) return 0; return fOf(i - 1) + (fOf(i) - fOf(i - 1)) * clamp((y - h.y) / Math.max(1, g.y - h.y), 0, 1); };
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'sl-strip'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('preserveAspectRatio', 'none');
+    const draw = (tag, at) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); svg.append(e); return e; };
+    draw('line', { x1: xAt(0), y1: H / 2, x2: xAt(1), y2: H / 2, class: 'sl-strip-line' });
+    S.gates.forEach((g, i) => draw('line', { x1: xAt(fOf(i + 1)), x2: xAt(fOf(i + 1)), y1: H / 2 - 6, y2: H / 2 + 6, class: g.state === 2 ? 'sl-strip-miss' : 'sl-strip-gate' }));
+    for (const f of falls) draw('circle', { cx: xAt(fY(f.y)), cy: H / 2, r: 4, class: 'sl-strip-fall' });
+    const sig = S.mode === 'course' ? sigOf(S.course) : null, ty = sig && SPOT_THING[sig] ? thingY(S) : null;
+    if (ty != null) draw('path', { d: `M${xAt(fY(ty))} ${H / 2 - 13} l5 6 h-10 z`, class: 'sl-strip-thing' });
+    const range = el('input', { type: 'range', class: 'sl-strip-pick', min: '1', max: String(n), step: '1', value: String(troubleGate(S, falls)), 'aria-label': 'Where to start' });
+    const go = el('button', { type: 'button', class: 'sl-prac-go', text: 'Go' });
+    go.addEventListener('click', () => start(+range.value));
+    const key = el('div', { class: 'sl-strip-key' }, el('span', { text: 'Start' }), el('span', { class: 'sl-strip-say', text: 'Drag to where you want to start' }), el('span', { text: 'Finish' }));
+    const strip = el('div', { class: 'sl-strip-box', hidden: true }, el('div', { class: 'sl-strip-wrap' }, svg, range), key, go);
+    other.addEventListener('click', () => { strip.hidden = !strip.hidden; other.setAttribute('aria-expanded', String(!strip.hidden)); });
+    const box = el('div', { class: 'sl-prac' }, el('div', { class: 'sl-prac-say' }, 'Practice a part', el('small', { text: 'No medal, nothing counts' })), row, strip);
+    return box;
   }
 
   // The end of a practice: how it went, practice again, or back to whole runs.
   practiceCard(S) {
     const from = S.practice, n = S.gates.length, of = n - from + 1, made = S.made - (from - 1);
-    const clean = !S.missed && !S.falls, pick = this.practicePick(S, from, false);
+    const clean = !S.missed && !S.falls;
     this.shell.dialog({
       title: clean ? 'Every gate, no falls!' : 'Practice done',
-      text: `Gates ${from} to ${n}: ${made} of ${of} made.`,
-      node: pick, nodeFirst: false,
+      text: `${made} of ${of} gates made.`,
+      node: this.practicePick(S, this.falls), nodeFirst: false,
       center: true,
       rows: [
-        ['Time from gate ' + from, fmtRun(total(S))],
+        ['Time', fmtRun(total(S))],
         ...(S.missed ? [['Missed gates', S.missed]] : []),
         ...(S.falls ? [['Falls', S.falls]] : []),
       ],
@@ -3032,7 +3061,7 @@ export default class Slalom {
       actions: [
         ...(FINISH.bar ? [] : [{ label: 'Close' }]),
         { label: 'Full run', onTap: () => { this.practiceAt = 0; this.newRun(); } },
-        { label: 'Practice', primary: true, onTap: () => { this.practiceAt = pick.gate(); this.newRun(); } },
+        { label: 'Again', primary: true, onTap: () => this.newRun() },
       ],
     });
   }
@@ -3075,7 +3104,7 @@ export default class Slalom {
         const at = atOf(rec.medal > 0 ? have : 0);
         if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goals, false, CEREMONY.chips === 'ring' ? fresh : null, at));
         if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'a good clean run'));
-        if (PRACTICE.on && CARDS.finish === 'clean') bits.push(this.practicePick(S, troubleGate(S, this.falls)));
+        if (PRACTICE.on && CARDS.finish === 'clean') bits.push(this.practicePick(S, this.falls));
         const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
         const won = fresh.filter(Boolean).length;
         if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at, ...cerSound() });

@@ -248,18 +248,37 @@ html.sl-night .sheet-seg, html.sl-night .set-speed { background: #ffffff12; box-
 html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef2; }
 .sheet-seg button[aria-pressed="true"], .set-speed button[aria-checked="true"], html.sl-night .sheet-seg button[aria-pressed="true"], html.sl-night .set-speed button[aria-checked="true"] { color: #fff; }
 
-/* PRACTICE: "Practice from gate − 7 +  [Practice]" on the finish and practice cards */
-.sl-prac { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px; padding: 10px 12px; border-radius: 14px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; text-align: left; }
-.sl-prac-say { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.2; }
-.sl-prac-say small { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
-.sl-prac-pick { display: flex; align-items: center; gap: 2px; flex: none; }
-.sl-prac-step { width: 34px; height: 34px; border: 0; border-radius: 10px; background: #16263a14; color: var(--ink); font: 500 20px/1 Jost, system-ui, sans-serif; cursor: pointer; }
-.sl-prac-step:disabled { opacity: .35; cursor: default; }
-.sl-prac-n { min-width: 28px; text-align: center; font: 600 18px/1 Jost, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.sl-prac-go { flex: none; min-height: 40px; min-width: 52px; padding: 0 12px; border: 1.5px solid var(--race); border-radius: 10px; background: transparent; color: var(--race); font: 600 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
-.sl-prac-go:active { background: var(--race); color: #fff; }
+/* PRACTICE: "Practice a part" with named spots, and Other spot… opening a strip of the course */
+.sl-prac { margin: 12px 0 2px; padding: 10px 12px 12px; border-radius: 14px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; text-align: left; }
+.sl-prac-say { font-size: 15px; font-weight: 500; line-height: 1.2; }
+.sl-prac-say small { display: inline; margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+.sl-prac-spots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sl-prac-spot { min-height: 38px; padding: 0 12px; border: 1.5px solid var(--race); border-radius: 99px; background: transparent; color: var(--race); font: 600 14px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-spot:active { background: var(--race); color: #fff; }
+.sl-prac-other { border-color: #16263a40; color: var(--ink); font-weight: 500; }
+.sl-prac-other[aria-expanded="true"] { background: #16263a14; }
+.sl-strip-box { margin-top: 10px; }
+.sl-strip-box[hidden] { display: none; }
+.sl-strip-wrap { position: relative; height: 44px; }
+.sl-strip { position: absolute; inset: 5px 0; width: 100%; height: 34px; }
+.sl-strip-line { stroke: #16263a40; stroke-width: 2; }
+.sl-strip-gate { stroke: #16263a8c; stroke-width: 2; }
+.sl-strip-miss { stroke: var(--race); stroke-width: 3; }
+.sl-strip-fall { fill: var(--race); }
+.sl-strip-thing { fill: #2d5f86; }
+.sl-prac input.sl-strip-pick { position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; outline-offset: 2px; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.sl-strip-pick::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+.sl-strip-pick::-moz-range-track { height: 44px; background: transparent; }
+.sl-strip-pick::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: 8px; border-radius: 50%; background: #fff; border: 3px solid var(--race); box-shadow: 0 1px 4px #0000004d; }
+.sl-strip-pick::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--race); box-shadow: 0 1px 4px #0000004d; }
+.sl-strip-key { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
+.sl-strip-say { text-align: center; }
+.sl-strip-box .sl-prac-go { display: block; width: 100%; margin-top: 8px; min-height: 40px; border: 0; border-radius: 10px; background: var(--race); color: #fff; font: 600 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
 @media (prefers-color-scheme: dark) {
   .sl-prac { background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1a; }
-  .sl-prac-step { background: #ffffff14; color: #e9eef2; }
-  .sl-prac-go { border-color: var(--race-hi); color: var(--race-hi); }
+  .sl-prac-spot { border-color: var(--race-hi); color: var(--race-hi); }
+  .sl-prac-other { border-color: #ffffff40; color: #e9eef2; }
+  .sl-prac-other[aria-expanded="true"] { background: #ffffff14; }
+  .sl-strip-line { stroke: #ffffff40; } .sl-strip-gate { stroke: #ffffff8c; } .sl-strip-thing { fill: #7fb0d8; }
+  .sl-strip-miss { stroke: var(--race-hi); } .sl-strip-fall { fill: var(--race-hi); }
 }
