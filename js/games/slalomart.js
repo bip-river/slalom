@@ -662,7 +662,7 @@ export function drawScene(g, view, S, o) {
   P.setDpr(dpr);
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
   // a gust shakes snow off the trees it crosses (a little motion, Jack's pick)
-  if (S.gusts && S.gusts.length && !S.ended && P.LIFE.shake) {
+  if (S.gusts && S.gusts.length && !S.ended && P.LIFE.shake && !o.calm) {
     for (const t of S.obs) {
       if (t.kind !== 'tree' || t.y < top - 4 || t.y > bottom) continue;
       const gu = gustAt(S, t.y) / (GUST.push || 1);
@@ -831,7 +831,7 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(it.t.x), sy(it.t.y));
       const k = it.t.kind;
       const n = it.t.x * 3 + it.t.y;
-      const shake = it.t.shook != null && P.LIFE.shake ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0;
+      const shake = it.t.shook != null && P.LIFE.shake && !o.calm ? Math.max(0, 0.5 - (S.time - it.t.shook)) : 0;
       if (k === 'tree' || k === 'birch') {
         // in a gust the trees lean with it and sway (a little motion, Jack's pick)
         const gu = S.gusts && S.gusts.length ? gustAt(S, it.t.y) / (GUST.push || 1) : 0;
