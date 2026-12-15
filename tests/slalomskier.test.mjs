@@ -155,7 +155,7 @@ test('moguls: a field has gaps to turn in, the hint goes through them, and mogul
 });
 
 test('banked turns: the hint line rides them', () => {
-  assert.deepEqual(M.BERM, { bank: 60, sling: 0.3 });
+  assert.deepEqual(M.BERM, { bank: 60, sling: 0.5 });
   assert.equal(M.BANK.ride, 6);
   const S = newCourse(ON.berm); let on = 0;
   for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); if (M.under(S) === 'berm') on += 1 / 60; }
@@ -427,10 +427,16 @@ test('pond skim (course 31): clean on the hint line at every setting; a still th
       let t = null, held = null;
       const still = S => { const f = follow(S); if (t == null) t = S.x; if (onPond(S) && !S.down) { if (held == null) held = t; t = held; } else { held = null; t += (f - t) / 60 / lag; } return t; };
       const S = run(still);
-      assert.ok(!S.sinks && !S.missed, `a still thumb on the water skims every pond and makes every gate (lag ${lag})`);
+      assert.ok(!S.sinks, `a still thumb on the water skims every pond (lag ${lag})`);
+      // (from Pond Skim's level half the ponds are crossed at an angle, SKIM: a thumb a quarter second
+      // late isn't on the line yet when the water comes, and misses the odd angled gate; that's the point)
+      assert.ok(lag > 0.2 ? S.missed <= 2 : !S.missed, `a still thumb makes every gate (lag ${lag}): missed ${S.missed}`);
     }
-    const S = withDials(POND, { line: 0.5 }, () => run(yanker()));   // (gates further across, so it has to turn on the water)
-    assert.ok(S.sinks >= 2, 'turning on the water sinks you');
+    // (skis that can't turn on the water, SKIM.grip 0: you sink by coming onto it slow, here zigzagging
+    // hard just before each pond; skis that can: by turning on it, gates further across)
+    const brake = U => ((U.ponds || []).some(w => w.y0 > U.y && w.y0 - U.y < 10) ? (Math.floor(U.time * 6) % 2 ? 5 : 95) : follow(U));
+    const S = M.SKIM.grip < 1 ? run(brake) : withDials(POND, { line: 0.5 }, () => run(yanker()));
+    assert.ok(S.sinks >= 2, 'coming onto the water slow (or turning on it) sinks you');
     assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
     assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
   } finally { POND_AIM.on = true; }

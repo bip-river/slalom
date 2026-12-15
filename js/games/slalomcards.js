@@ -42,7 +42,7 @@ export const SHOTS = {
   alley: { at: S => firstGate(S, g => g.kind === 'closed'), mode: 'steps', zoom: 1.5, thumb: true, before: 1, after: 1, steps: [[-30, 'Come in above the first flag.'], [-12, 'Cross between the two flags.'], [10, 'Out below, and on to the next.']] },
   fork3: { at: S => firstGate(S, g => g.alt), mode: 'steps', zoom: 1, steps: [[-34, 'Narrow, middle or wide.'], [-12, 'The narrow way is quickest.']] },
   rollers: { at: S => firstOf(S.crests, c => c.y), mode: 'slow', zoom: 1.5, slow: [-8, 22, 0.4], words: 'Over the top, trust the arrow.' },
-  gully: { at: S => patchOf(S, 'berm'), mode: 'slow', zoom: 1.5, slow: [-4, 28, 0.45], words: 'Ride the bank, low and round.' },
+  gully: { at: S => patchOf(S, 'berm'), mode: 'slow', zoom: 1.5, slow: [-4, 28, 0.45], words: 'Ride the bank. Inside is chopped.' },
   cornice: { at: S => firstOf(S.cornices, c => c.y), mode: 'slow', zoom: 1.5, slow: [-6, 30, 0.4] },
   narrows: { mode: 'real', zoom: 1.5, after: 2 },
   kickers: { at: S => firstOf(S.ramps, r => r.y - 8), mode: 'slow', zoom: 1, slow: [8, 70, 0.4], after: 1, words: 'Land in the zone.' },
@@ -56,7 +56,7 @@ export const SHOTS = {
   wall: { at: S => firstOf(S.walls, w => w.y0), mode: 'slow', zoom: 1, slow: [-4, 40, 0.5], words: 'Steep and fast: start each turn early.' },
   flat: { at: S => firstOf(S.flats, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-2, 'It flattens out and slows you.'], [6, 'Flick your thumb left, right, left, right.']] },
   slush: { at: S => firstOf(S.slush, w => w.y0), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 28, 0.45], words: 'Steer smooth and round. No sudden swings.' },
-  pond: { at: S => firstOf(S.ponds, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-14, 'Finish your turn before the water.'], [2, 'Hold your thumb still.'], [S => S.ponds[0].y1 + 1 - S.ponds[0].y0, 'Out on the far side.']] },
+  pond: { at: S => firstOf(S.ponds, w => w.y0), mode: 'steps', zoom: 1.5, thumb: true, steps: [[-14, 'Be on your line first.'], [2, 'Skis can’t turn on water.'], [S => S.ponds[0].y1 + 1 - S.ponds[0].y0, 'Out on the far side.']] },
   gust: { at: S => firstOf(S.gusts, b => b.y0), mode: 'slow', zoom: 1.5, thumb: true, slow: [-4, 30, 0.45], words: 'Watch the blowing snow. Aim into the wind.' },
 };
 // hold: seconds stopped at each step (Jack's pick 2.1, 2026-12-14); end: the pause before it starts again; real: the shortest a

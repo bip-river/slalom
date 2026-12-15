@@ -16,7 +16,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -331,7 +331,7 @@ function bermWall(g, u, p) {
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
-  const look = `${BANKS.band},${BANKS.lip},${BANKS.bend}`;
+  const chop = BANKS_MORE.chop < 1, look = `${BANKS.band},${BANKS.lip},${BANKS.bend},${chop}`;
   if (!c || c.W !== W || c.H !== H || c.look !== look) {
     const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
     const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
@@ -355,12 +355,26 @@ function bermWall(g, u, p) {
         if (Math.abs(h - lo) < 0.014 || Math.abs(h - hi) < 0.014) { r -= 46; gg -= 34; b -= 18; a = Math.max(a, 0.9); }
         if (h >= hi && out > 0) { r += (255 - r) * 0.6; gg += (255 - gg) * 0.6; b += (255 - b) * 0.6; }
         if (e > 0.86 && out > p.rx * 0.45) { const q = (e - 0.86) / 0.14; r = r + (255 - r) * q; gg = gg + (255 - gg) * q; b = b + (255 - b) * q; a = Math.max(a, 0.95); }   // the lip
+      } else if (chop && e <= 1 && out < -2) {
+        // the low inside, chopped up (BANKS_MORE.chop): scraped grey snow in skid arcs round the
+        // turn, with loose clumps (lit on top, shadow below), fading toward the middle of the turn
+        const cell = 1.3, ci = Math.floor(x / cell), cj = Math.floor(y / cell), n = hash(ci * 0.37 + cj * 1.71);
+        const wob = (hash(Math.floor(y / 0.7) * 3.3) - 0.5) * 0.06;
+        const arc = (Math.sqrt(e) + wob) * 7, streak = Math.max(0, 1 - Math.abs((arc % 1) - 0.5) * 3);
+        r = 214 - 46 * streak; gg = 222 - 38 * streak; b = 233 - 24 * streak;
+        if (n > 0.82) {
+          // a clump: round, bright on its upper left, shaded lower right
+          const fx = x / cell - ci - 0.5, fy = y / cell - cj - 0.5, d = Math.hypot(fx, fy);
+          if (d < 0.34) { const lit = -(fx + fy) * 1.6; r = 236 + 18 * lit; gg = 240 + 14 * lit; b = 246 + 8 * lit; }
+          else if (d < 0.46 && fx + fy > 0) { r = 168; gg = 180; b = 200; }
+        }
+        a = 0.92 * Math.min(1, (-out - 2) / 2) * Math.min(1, (1 - e) * 6) * Math.min(1, (p.rx + out) / (p.rx * 0.45));
       } else if (out > 0 && e > 1 && e < 1.3) {
         // the back of the lip falls away: shade fading out
         const q = 1 - (e - 1) / 0.3; r = 112; gg = 138; b = 172; a = 0.55 * q * q * Math.min(1, out / (p.rx * 0.4));
       }
       // the inside edge melts into the slope (no hard line), and the snow has a fine grain
-      if (out < 1.5) a *= Math.max(0, Math.min(1, (out + 2) / 3.5));
+      if (out < 1.5 && !(chop && out < -2)) a *= Math.max(0, Math.min(1, (out + 2) / 3.5));
       const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 7; r += gn; gg += gn; b += gn * 0.6;
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
     }
@@ -503,6 +517,20 @@ function iceSpray(g, u, S) {
     const a = (t * 7 + i * 0.37) % 1, h = hash(i * 3.1 + Math.floor(t * 7 + i * 0.37));
     const x = s * (1.4 + a * (1.5 + 2.5 * k) * (0.6 + h)) * u, y = (1.4 + a * 2 * h) * u, r = (0.35 - 0.2 * a) * u;
     g.globalAlpha = 1 - a; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+  }
+  g.restore();
+}
+
+// Snow thrown off a bank's wall by the outside ski, toward the lip, more the higher you ride.
+function bankSpray(g, u, S) {
+  const p = (S.patches || []).find(q => q.kind === 'berm' && Math.abs(q.y - S.y) < q.ry);
+  if (!p) return;
+  const s = p.side, k = Math.min(1, (S.sling || 0) / (BERM.sling || 1)), t = S.time || 0;
+  g.save(); g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = 'rgba(120,150,180,.5)'; g.lineWidth = 0.12 * u;
+  for (let i = 0; i < 5 + 9 * k; i++) {
+    const a = (t * 6 + i * 0.29) % 1, h = hash(i * 2.3 + Math.floor(t * 6 + i * 0.29));
+    const x = s * (1.2 + a * (2 + 4 * k) * (0.5 + h)) * u, y = (0.8 - a * (1 + 2.5 * h)) * u, r = (0.42 - 0.24 * a) * u;
+    g.globalAlpha = (1 - a) * (0.6 + 0.4 * k); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
   }
   g.restore();
 }
@@ -903,6 +931,9 @@ export function drawScene(g, view, S, o) {
       g.translate(sx(o.x), sy(o.y));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
       else if (o.rush > 0 && S.down === 0 && S.air <= 0) windStreaks(g, u, S, o.rush);
+      // riding a bank high: snow thrown off the wall, then streaks while its speed lasts (BANKS_MORE.spray)
+      else if (BANKS_MORE.spray && S.down === 0 && S.air <= 0 && (S.sling || 0) > 0.06) windStreaks(g, u, S, Math.min(1, S.sling / (BERM.sling || 1) * 1.4));
+      if (BANKS_MORE.spray && S.down === 0 && under(S) === 'berm' && (S.sling || 0) > 0.06) bankSpray(g, u, S);
       if (S.grabAt != null) slushSplat(g, u, S);
       if (S.down === 0 && Math.abs(S.slip || 0) > 1.5 && under(S) === 'ice') iceSpray(g, u, S);
       if (S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
