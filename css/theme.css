@@ -240,9 +240,8 @@ html.sl-night .bar-name:active { background: #ffffff1c; }
   .sheet-seg button, .set-speed button { color: #e9eef2; }
   .sheet-seg button:not([aria-pressed="true"]):active, .set-speed button:not([aria-checked="true"]):active { background: #ffffff1f; }
 }
-html.sl-night .sheet-seg, html.sl-night .set-speed { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f; }
-html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef2; }
-.sheet-seg button[aria-pressed="true"], .set-speed button[aria-checked="true"], html.sl-night .sheet-seg button[aria-pressed="true"], html.sl-night .set-speed button[aria-checked="true"] { color: #fff; }
+/* (no night rule: menus and Settings stay light on dusk and night courses, so the choices keep
+   their ink; a night rule here once made them white on white) */
 
 /* PRACTICE: "Practice a part" with named spots, and Other spot… opening a strip of the course */
 .sl-prac { margin: 12px 0 2px; padding: 10px 12px 12px; border-radius: 14px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; text-align: left; }

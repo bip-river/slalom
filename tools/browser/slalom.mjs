@@ -118,6 +118,19 @@ ok(await G(() => window.slalom.game.calm === true), 'Reduce Motion turns off the
 await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(100);
 ok(await G(() => window.slalom.game.calm === false), 'and back on when it is turned off');
 ok(await G(() => document.querySelector('.sl-canvas').getAttribute('aria-label') === 'The slope'), 'the slope has a name for VoiceOver');
+
+// the bar of buttons at the bottom is a bar (its layout went missing once, 2026-12-15)
+const tools = await G(() => { const t = document.querySelector('.tools'), r = t.getBoundingClientRect(), cs = getComputedStyle(t); return { h: r.height, flex: cs.display === 'flex', pad: parseFloat(cs.paddingTop) }; });
+ok(tools.flex && tools.h >= 52 && tools.pad >= 6, 'the buttons at the bottom sit in a padded bar: ' + JSON.stringify(tools));
+// on a night course the menus stay light, and their side-by-side choices keep dark ink
+await G(() => document.documentElement.classList.add('sl-night'));
+await G(() => document.getElementById('btn-settings').click());
+await page.waitForTimeout(300);
+const ink = await G(() => [...document.querySelectorAll('.set .set-speed button:not([aria-checked="true"])')].map(b => getComputedStyle(b).color));
+ok(ink.length === 3 && ink.every(c => c === 'rgb(22, 38, 58)'), 'Game speed choices are readable on a night course: ' + ink.join(' '));
+await G(() => document.querySelector('.set-x').click());
+await page.waitForTimeout(300);
+await G(() => document.documentElement.classList.remove('sl-night'));
 console.log(errors.length ? errors.join('\n') : 'no console errors');
 console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');
 await browser.close();

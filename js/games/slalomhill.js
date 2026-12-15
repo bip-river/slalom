@@ -895,14 +895,15 @@ export function addGate(S) {
     // (after a closed gate the line leaves from its way out, not from its flags)
     const from = [[G.x, G.y], G.alt && [G.alt.x, G.y], G.alt2 && [G.alt2.x, G.y], G.closed && G.out && [G.out.x, G.out.y]].filter(Boolean), to = ways.map(o => o.x);
     const pathX = (edge, y) => G.x + (edge - G.x) * (y - G.y) / ((gate.y - G.y) || 1);
-    const ups = [1, 6.5, 12.5, 18];
+    // (from 6.5 up the hill: a tree level with the gate stood among its flags, Jack, 2026-12-15)
+    const ups = [6.5, 12.5, 18];
     for (let i = 0; i + 1 < ways.length; i++) {
       const A = ways[i], B = ways[i + 1], n = gate.n * 7 + i;
       ups.forEach((up, k) => {
-        const y = gate.y - up, x = (pathX(A.x + A.w / 2, y) + pathX(B.x - B.w / 2, y)) / 2 + (hash01(n + k) - 0.5) * 1.2;
-        const o = k === 3 ? { x, y, r: 2.4, kind: 'rock' } : { x, y, r: 3.2, kind: 'tree' };
+        const y = gate.y - up, x = (pathX(A.x + A.w / 2, y) + pathX(B.x - B.w / 2, y)) / 2 + (hash01(n + k + 1) - 0.5) * 1.2, top = k === ups.length - 1;
+        const o = top ? { x, y, r: 2.4, kind: 'rock' } : { x, y, r: 3.2, kind: 'tree' };
         // (the rock at the island's top stands where the ways part: it keeps a skier's turn more room)
-        if (from.some(f => to.some(t => distToSegment(o.x, o.y, f[0], f[1], t, gate.y) < o.r * 1.4 + SKIER + (k === 3 ? FORKS.top : 1)))) return;
+        if (from.some(f => to.some(t => distToSegment(o.x, o.y, f[0], f[1], t, gate.y) < o.r * 1.4 + SKIER + (top ? FORKS.top : 1)))) return;
         S.obs.push({ ...o, x: r1(o.x), y: r1(o.y) });
         keep.push([x, y, 7]);
       });

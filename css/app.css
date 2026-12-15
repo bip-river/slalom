@@ -76,6 +76,10 @@ input { font: inherit; }
 
 /* isolation keeps card and effect layers underneath the sheets and dialogs */
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
+.tools {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 7px calc(var(--sar) + 10px) calc(var(--sab) + 7px) calc(var(--sal) + 10px);
+}
 .tools:empty { display: none; }
 .tool {
   flex: 1 1 0; max-width: 150px; height: 44px; padding: 0 10px;
