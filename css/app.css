@@ -1,16 +1,6 @@
-/* Arcade — shell, launcher, shared chrome.
-   Palette comes from a card room: baize, walnut, ivory card stock, brass. */
+/* Slalom's shell: the game screen's chrome, sheets, dialogs and toasts (began as the arcade's;
+   css/theme.css gives it Slalom's own look). */
 
-@font-face {
-  font-family: "Libre Caslon Text";
-  src: url("../assets/fonts/libre-caslon-text-latin-400-normal.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Libre Caslon Text";
-  src: url("../assets/fonts/libre-caslon-text-latin-400-italic.woff2") format("woff2");
-  font-weight: 400; font-style: italic; font-display: swap;
-}
 @font-face {
   font-family: "Libre Caslon Text";
   src: url("../assets/fonts/libre-caslon-text-latin-700-normal.woff2") format("woff2");
@@ -56,109 +46,8 @@ input { font: inherit; }
 
 #app { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
-/* ---------- Launcher ---------- */
-
-.home { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--felt); }
-/* A walnut rail along the top edge, so the phone's status bar reads as part of the table. */
-.rail { flex: none; height: calc(var(--sat) + 7px); background: var(--walnut); border-bottom: 1px solid #c9a55b80; }
-.home-scroll {
-  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
-  background:
-    url("../assets/img/felt.png") 0 0 / 108px 108px,
-    radial-gradient(130% 70% at 50% 0%, var(--felt-hi) 0%, var(--felt) 48%, var(--felt-lo) 100%);
-  padding: 26px calc(var(--sar) + 20px) calc(var(--sab) + 28px) calc(var(--sal) + 20px);
-}
 /* Installed to the Home Screen, the status bar above is black: ease into it. */
-.standalone .rail, .standalone .bar { background: linear-gradient(to bottom, #000 0, var(--walnut) 14px); }
-.home-head { position: relative; text-align: center; margin: 0 0 28px; }
-/* The way to Settings: a gear in the corner, a full-size touch target. */
-.home-gear { position: absolute; top: -12px; right: -8px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #d5e2d6; }
-.home-gear svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.home-gear:active { background: #ffffff1c; }
-.home-title { margin: 0; font-size: 46px; line-height: 1; font-weight: 400; font-style: italic; letter-spacing: .005em; }
-.home-title::after {
-  content: ""; display: block; width: 64px; height: 1px; margin: 16px auto 0;
-  background: var(--brass);
-}
-.home-sub { margin: 14px 0 0; font-size: 15px; color: #d5e2d6; }
-
-.hand {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px;
-  max-width: 460px; margin: 0 auto;
-}
-/* A heading over each section of games, once there is more than one section. */
-.home-section { max-width: 460px; margin: 30px auto 14px; white-space: nowrap; font-size: 19px; font-weight: 400; font-style: italic; color: var(--ivory); display: flex; align-items: baseline; gap: 10px; }
-.home-section:first-child { margin-top: 0; }
-.home-section small { font-size: 12.5px; color: #a9c0ac; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.home-section::after { content: ""; flex: 1; height: 1px; background: #c9a55b66; align-self: center; }
-.game-card {
-  position: relative; aspect-ratio: 5 / 7;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 13% 6% 10%;
-  background: linear-gradient(to bottom, #fbf8ec 0%, var(--ivory) 45%, #f3ecd9 100%); color: var(--ink); border-radius: 9px;
-  box-shadow: 0 0 0 .5px #0007, 0 2px 0 #00000040, 0 12px 18px -10px #000c;
-  text-align: center; text-decoration: none;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform .14s ease;
-}
-.game-card::before {
-  content: ""; position: absolute; inset: 5px; border: 1px solid #1c19172b; border-radius: 6px; pointer-events: none;
-}
-.game-card:active { transform: rotate(0deg) scale(.97); }
-.game-card:nth-child(6n+1) { --tilt: -1.4deg; }
-.game-card:nth-child(6n+2) { --tilt: .7deg; }
-.game-card:nth-child(6n+3) { --tilt: -.5deg; }
-.game-card:nth-child(6n+4) { --tilt: 1.1deg; }
-.game-card:nth-child(6n+5) { --tilt: -.9deg; }
-.game-card:nth-child(6n+6) { --tilt: 1.5deg; }
-.game-card svg { width: 68%; height: auto; flex: none; overflow: visible; }
-.game-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.15; }
-.game-note { display: block; margin-top: 3px; font-size: 11px; line-height: 1.2; color: var(--ink-soft); min-height: 1.2em; }
-
-@keyframes dealt {
-  from { opacity: 0; transform: translate(0, -46px) rotate(-9deg) scale(.9); }
-  to   { opacity: 1; transform: rotate(var(--tilt, 0deg)); }
-}
-.hand.dealing .game-card { animation: dealt .42s cubic-bezier(.2, .8, .25, 1) both; animation-delay: calc(var(--i) * 70ms + 60ms); }
-
-.deck {
-  display: flex; align-items: flex-start; gap: 18px;
-  max-width: 460px; margin: 38px auto 0; padding-top: 22px;
-  border-top: 1px solid #ffffff24;
-}
-.deck-stack { position: relative; flex: none; width: 46px; height: 64px; }
-.deck-stack i {
-  position: absolute; inset: 0; border-radius: 5px; border: 3px solid var(--ivory);
-  background-color: var(--navy);
-  background-image:
-    repeating-linear-gradient(45deg, #ffffff2e 0 1px, transparent 1px 5px),
-    repeating-linear-gradient(-45deg, #ffffff2e 0 1px, transparent 1px 5px);
-  box-shadow: 0 0 0 .5px #0008, 0 1px 2px #0006;
-}
-.deck-stack i:nth-child(1) { transform: translate(-3px, 3px) rotate(-5deg); }
-.deck-stack i:nth-child(2) { transform: translate(1px, 1px) rotate(2deg); }
-.deck-stack i:nth-child(3) { transform: rotate(-1deg); }
-.deck-text h2 { margin: 0 0 4px; font-size: 17px; font-weight: 400; font-style: italic; }
-.deck-text p { margin: 0 0 7px; font-size: 14px; line-height: 1.45; color: #d5e2d6; }
-.deck-text p:last-child { margin-bottom: 0; }
-.deck-kind { display: block; font-size: 12.5px; font-style: italic; color: #a9c0ac; }
-
-.home-tip {
-  max-width: 460px; margin: 26px auto 0; padding: 11px 14px;
-  font-size: 14px; line-height: 1.45; color: var(--ivory);
-  border: 1px solid #c9a55b88; border-radius: 8px; background: #0000002a;
-}
-.home-foot { max-width: 460px; margin: 26px auto 0; font-size: 15px; color: #d5e2d6; text-align: center; }
-.home-foot.home-fine { margin-top: 6px; font-size: 12.5px; color: #b9cdbd; }
-
-@media (min-width: 760px) {
-  .home-scroll { padding-top: 52px; }
-  .home-title { font-size: 60px; }
-  .hand { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 940px; gap: 20px; }
-  .deck, .home-tip, .home-foot { max-width: 560px; }
-  .home-section { max-width: 940px; }
-  .game-card:hover { transform: rotate(0deg) translateY(-4px); }
-}
+.standalone .bar { background: linear-gradient(to bottom, #000 0, var(--walnut) 14px); }
 
 /* ---------- Game screen ---------- */
 
@@ -184,41 +73,9 @@ input { font: inherit; }
 .status span { color: #cfdcd0; }
 .status b { color: var(--ivory); font-weight: 700; margin-left: 5px; }
 
-/* A lesson from a strategy guide: the question, then how the move went. */
-.lesson {
-  flex: none; padding: 9px calc(var(--sar) + 14px) 10px calc(var(--sal) + 14px);
-  background: var(--walnut); color: var(--ivory); border-bottom: 1px solid #c9a55b80;
-}
-.lesson[hidden] { display: none; }
-.lesson-title { margin: 0; font-size: 13.5px; font-style: italic; color: var(--brass); }
-.lesson-text { margin: 3px 0 0; font-size: 15px; line-height: 1.4; max-width: 640px; }
-.lesson.good .lesson-title::before { content: "✓ "; font-style: normal; }
-.lesson-acts { display: flex; gap: 8px; margin-top: 8px; }
-.lesson-btn { flex: 0 1 150px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #f8f3e455; font-size: 15px; color: var(--ivory); }
-.lesson-btn:active { background: #ffffff1c; }
-.lesson-btn.primary { background: var(--brass); border-color: var(--brass); color: var(--walnut); font-weight: 700; }
 
 /* isolation keeps card and effect layers underneath the sheets and dialogs */
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; isolation: isolate; }
-/* Bell drops (a music toy): one canvas filling the stage, and an idea to try at the foot */
-.bd { position: absolute; inset: 0; background: #0f2a33; }
-.bd-cv { display: block; touch-action: none; }
-.bd-idea { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
-  font: italic 15px/1.35 "Libre Caslon Text", Georgia, serif; color: #f3ead6; background: rgba(8, 24, 28, .72); border: 1px solid rgba(201, 165, 91, .45);
-  border-radius: 18px; padding: 8px 16px; min-height: 36px; text-align: center; cursor: pointer; transition: background .4s, color .4s; }
-.bd.carry .bd-idea { visibility: hidden; }
-.bd-idea.met { background: rgba(201, 165, 91, .9); color: #1c1917; font-style: normal; }
-.bd-lay { position: absolute; left: 8px; right: 8px; display: flex; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; pointer-events: none; }
-.bd-lay::-webkit-scrollbar { display: none; }
-.bd-lay button { pointer-events: auto; flex: none; font: inherit; font-size: 13px; color: #efe8da; background: rgba(15, 42, 51, .72); border: 1px solid rgba(201, 165, 91, .45); border-radius: 999px; padding: 4px 11px; min-height: 32px; }
-.bd-lay button[aria-pressed="true"] { background: rgba(201, 165, 91, .92); color: #1c1917; border-color: transparent; }
-
-.tools {
-  flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 7px calc(var(--sar) + 10px) calc(var(--sab) + 7px) calc(var(--sal) + 10px);
-  background: var(--walnut);
-  border-top: 1px solid #c9a55b80;
-}
 .tools:empty { display: none; }
 .tool {
   flex: 1 1 0; max-width: 150px; height: 44px; padding: 0 10px;
@@ -292,25 +149,12 @@ input { font: inherit; }
   border: 1px solid var(--ink-soft); border-radius: 8px; background: #fff; color: var(--ink);
   -webkit-user-select: text; user-select: text;
 }
-.dialog p.field-why { min-height: 1.5em; margin-top: 6px; font-size: 13px; color: var(--ink-soft); }
 .dialog .btn:disabled { opacity: .45; }
-.pick-list { margin-top: 14px; max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #1c191726; }
-.pick { display: block; width: 100%; min-height: 46px; padding: 9px 6px; text-align: left; font-size: 15.5px; color: var(--ink); border-bottom: 1px solid #1c191726; }
-.pick:active { background: #1c191712; }
 .dialog ol.tips { margin: 6px 0 0; padding-left: 1.4em; text-align: left; font-size: 15px; line-height: 1.45; -webkit-user-select: text; user-select: text; }
 .dialog ol.tips li { margin-top: 8px; }
 .dialog ol.tips li::marker { color: var(--ink-soft); }
 .dialog .tip-note { color: var(--ink-soft); font-style: italic; }
 .dialog p.fine { font-size: 12px; line-height: 1.4; color: var(--ink-soft); word-break: break-word; }
-.keypad-value {
-  margin-top: 14px; height: 48px; display: grid; place-items: center; font-size: 24px; font-weight: 700;
-  border: 1px solid var(--ink-soft); border-radius: 8px; background: #fff; font-variant-numeric: lining-nums tabular-nums;
-}
-.keypad-value.empty { color: #a59d8f; font-weight: 400; }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-.key { height: 48px; border-radius: 8px; border: 1px solid #1c191740; font-size: 21px; color: var(--ink); display: grid; place-items: center; }
-.key:active { background: #1c191718; }
-.key svg { width: 26px; height: 26px; }
 .dialog-actions { display: flex; gap: 10px; margin-top: 20px; }
 .dialog-actions.stack { flex-direction: column-reverse; }
 .dialog-actions.stack .btn { flex: none; }
@@ -334,8 +178,7 @@ input { font: inherit; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hand.dealing .game-card, .scrim, .sheet, .set, .dialog, .toast { animation: none; }
-  .game-card { transition: none; }
+  .scrim, .sheet, .set, .dialog, .toast { animation: none; }
 }
 
 /* ---- Settings: a page of grouped rows (js/core/settings.js), and the game menu ---- */
@@ -366,10 +209,6 @@ button.set-row:active { background: #1c191710; }
 .set-row.chev .set-hint::after, .sheet-item .hint.chev::after { content: "›"; margin-left: 8px; font-size: 19px; line-height: 1; color: #9b8f7c; }
 .set-row input[type="range"] { flex: 0 1 48%; min-width: 0; height: 44px; accent-color: var(--felt); }
 .set-tall { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 11px; padding-bottom: 11px; }
-.set-seg { flex: 0 1 216px; display: flex; height: 44px; border: 1px solid #1c191738; border-radius: 9px; overflow: hidden; }
-.set-seg button { flex: 1; font-size: 15px; color: var(--ink); }
-.set-seg button + button { border-left: 1px solid #1c191726; }
-.set-seg button[aria-pressed="true"] { background: var(--felt); color: var(--ivory); }
 .set-switch { flex: 0 0 48px; height: 28px; border-radius: 14px; background: #1c191733; position: relative; transition: background .2s; }
 .set-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fffdf5; box-shadow: 0 1px 2px #0004; transition: transform .2s; }
 [aria-checked="true"] > .set-switch { background: var(--felt); }
@@ -437,9 +276,6 @@ button.set-row:active { background: #1c191710; }
 .menu-note[hidden], .menu-act small[hidden] { display: none; }
 .menu-tick { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 0; font-size: 16px; text-align: left; color: var(--ink); border-top: 1px solid #1c191714; }
 .menu-tick[aria-checked="true"]::after { content: "✓"; color: var(--felt); font-weight: 700; }
-.menu-vol svg { flex: none; color: var(--felt); }
-.menu-vol .menu-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.menu-vol input[type="range"] { flex: 1; min-width: 0; height: 36px; accent-color: var(--felt); }
 .shelf-note { margin: 12px 4px 0; font-size: 13.5px; color: #e8e1cfcc; text-align: center; }
 @media (min-width: 760px) { .sheet.menu { background: none; } }
 

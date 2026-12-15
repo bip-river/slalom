@@ -1,5 +1,5 @@
-// What each game event feels like, for every game, in one table (Jack, 2026-12-10, "8a":
-// "one table now, used by both"). Each sound a game plays (core/sound.js) can name a feel.
+// What each game event feels like (Jack, 2026-12-10, "8a": "one table now, used by both").
+// Each sound the game plays (core/sound.js) can name a feel.
 //
 // Two kinds of entry:
 //   tap(f)  felt today. On an iPhone a web page has one tick, and only as a finger lifts
@@ -20,46 +20,12 @@
 const tap = f => [f, 'tap'];
 const app = f => [f, 'app'];
 
-// Shared by most games: the end of a game, and a refused move.
+// The end of a run, a refused move, and Slalom's own moments. (The arcade's table named every
+// game; this app keeps only Slalom's.)
 const ENDS = { win: app('success'), over: app('error'), invalid: app('warning') };
-const CARDS = { ...ENDS, deal: app('soft') };
 
 export const FEEL = {
-  klondike: { ...CARDS, card: tap('light'), home: tap('medium'), flip: tap('light'), draw: tap('light'), gather: tap('soft'), water: tap('soft') },
-  freecell: { ...CARDS, card: tap('light'), home: tap('medium') },
-  pyramid: { ...CARDS, pair: tap('medium'), single: tap('medium'), draw: tap('light'), gather: tap('soft') },
-  golf: { ...CARDS, chain: tap('light'), draw: tap('light') },
-  spider: { ...CARDS, card: tap('light'), flip: tap('light'), draw: tap('light'), clear: app('success') },
-  mines: { ...ENDS, dig: tap('light'), clear: tap('medium'), boom: tap('heavy'), flag: tap('rigid'), unflag: tap('soft') },
-  2048: { ...ENDS, slide: app('light'), merge: app('medium') },
-  mahjong: { ...CARDS, match: tap('medium') },
-  pipes: { ...ENDS, lay: tap('light'), flow: app('soft'), clear: app('success') },
-  blocks: { ...ENDS, turn: tap('select'), land: app('medium'), rows: app('heavy'), level: app('success') },
-  labyrinth: { ...ENDS, roll: app('select'), knock: app('rigid'), drop: app('heavy') },
-  pinball: { ...ENDS, plunge: tap('medium'), bumper: app('rigid'), sling: app('light'), target: app('medium'), bank: app('success'), climb: app('medium'), loop: app('medium'), drain: app('heavy'), tilt: app('error'), saved: app('soft'), chart: app('success') },
-  tictactoe: { ...ENDS, mark: tap('medium'), reply: app('soft') },
-  catmouse: { ...ENDS, scurry: app('select'), push: tap('medium'), pen: tap('heavy') },
-  slide: { ...ENDS, shift: app('light') },
-  sudoku: { ...ENDS, digit: tap('light') },
-  nonogram: { ...ENDS, stitch: tap('light'), tack: tap('soft') },
-  bubbles: { ...ENDS, shoot: tap('light'), pop: app('medium'), clear: app('success') },
-  chimes: { ...ENDS, chime: app('light'), paddle: app('soft'), miss: app('heavy'), encore: app('success'), extra: app('medium') },
   slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy') },
-  walls: { ...ENDS, set: app('light'), fence: app('medium'), crack: app('warning'), cleared: app('success') },
-  powder: { ...ENDS, carve: app('soft'), close: app('rigid'), milepost: app('medium') },
-  marblerun: { ...ENDS, stud: app('select'), bump: app('rigid'), ring: app('medium'), clear: app('success') },
-  escape: { ...ENDS, key: app('light'), door: app('medium'), lever: app('soft'), locked: app('warning'), stairs: app('success') },
-  dominoes: { ...ENDS, deal: app('soft'), domino: tap('medium'), draw: tap('light') },
-  checkers: { ...ENDS, step: tap('light'), jump: tap('medium'), crown: tap('heavy') },
-  liarsdice: { ...ENDS, deal: tap('medium'), draw: tap('light') },
-  hearts: { ...CARDS, trick: tap('light'), take: app('soft'), gather: app('soft') },
-  chess: { ...ENDS, chess: tap('medium') },
-  reversi: { ...ENDS, reversi: tap('medium') },
-  go: { ...ENDS, stone: tap('medium') },
-  backgammon: { ...ENDS, move: tap('light'), bear: tap('medium'), dice: app('rigid') },
-  // A music toy plays no game sounds; laying a bell bar ticks by itself (haptics.tick()).
-  belldrops: {},
-  blueribbon: { ...ENDS, card: app('light'), home: app('medium') },
 };
 
 // The sounds felt today in a game: the ones a web page can tick for.

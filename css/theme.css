@@ -43,7 +43,7 @@ body { background: var(--snow); color: var(--ink); }
 .dialog h2 { font-size: 22px; line-height: 1.15; }
 .set-title { font-size: 18px; }
 .dialog h3 { font-style: normal; font-weight: 600; }
-.lesson-title, .dialog .tip-note, .deck-kind { font-style: normal; }
+.dialog .tip-note, .deck-kind { font-style: normal; }
 
 /* Bars: snow, with a hairline toward the slope; the gate and time strip carries one red rule. */
 .bar, .standalone .bar, .standalone .rail { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
@@ -56,9 +56,6 @@ body { background: var(--snow); color: var(--ink); }
 .status span.sl-miss b, html.sl-night .status span.sl-miss b { display: inline-block; color: #fff; background: var(--race); border-radius: 6px; padding: 0 .35em; margin-left: .35em; animation: sl-miss .35s ease-out; }
 @keyframes sl-miss { from { transform: scale(1.35); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .status span.sl-miss b { animation: none; } }
-.lesson { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
-.lesson-btn { color: var(--ink); border-color: #16263a40; }
-.lesson-btn.primary { color: #fff; }
 .tools { background: var(--snow); border-top: 1px solid var(--line); }
 .tool { color: var(--ink); border-color: #16263a33; border-radius: 10px; }
 .tool:active { background: #16263a12; }
@@ -110,8 +107,8 @@ body { background: var(--snow); color: var(--ink); }
 .set-pick i, .set-switch::after { background: #fff; }
 .set-pick[aria-checked="true"] i { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--race); }
 [aria-checked="true"] > .set-switch { background: var(--race); }
-.set-row input[type="range"], .menu-vol input[type="range"] { accent-color: var(--race); }
-.set-art, .menu-act svg, .menu-vol svg { color: var(--race); }
+.set-row input[type="range"] { accent-color: var(--race); }
+.set-art, .menu-act svg { color: var(--race); }
 .set-row.chev .set-hint::after, .sheet-item .hint.chev::after, .menu-wide .hint.chev::after { color: #8a97a6; }
 
 /* The game menu: snow cards over a navy veil. */
@@ -132,9 +129,9 @@ body { background: var(--snow); color: var(--ink); }
 
 /* Dusk and night courses: the frame goes dark so the lamp stays the brightest thing. */
 html.sl-night body { background: var(--night); }
-html.sl-night .bar, html.sl-night .status, html.sl-night .tools, html.sl-night .lesson { background: var(--night); color: var(--snow); border-color: #f7f9fb1f; }
+html.sl-night .bar, html.sl-night .status, html.sl-night .tools { background: var(--night); color: var(--snow); border-color: #f7f9fb1f; }
 html.sl-night .status { border-bottom-color: var(--race); }
-html.sl-night .bar-btn, html.sl-night .tool, html.sl-night .seg button, html.sl-night .lesson-btn { color: var(--snow); }
+html.sl-night .bar-btn, html.sl-night .tool, html.sl-night .seg button { color: var(--snow); }
 html.sl-night .tool, html.sl-night .seg { border-color: #f7f9fb33; }
 html.sl-night .bar-btn:active, html.sl-night .tool:active { background: #ffffff1c; }
 html.sl-night .status span { color: #9fb0bd; }
@@ -159,12 +156,11 @@ html.sl-night .rt-banner i:not(.sl-go) { color: var(--race-hi); }
   .menu-act:active, button.menu-wide:active { background: #22303f; }
   .btn { border-color: #e9eef255; }
   .btn.primary { background: #e9eef2; border-color: #e9eef2; color: #141c26; }
-  .dialog input, .keypad-value { background: #0e141c; color: #e9eef2; }
+  .dialog input { background: #0e141c; color: #e9eef2; }
   .dialog .levels { background: #1a2430; box-shadow: 0 6px 8px -6px #000a; }
   .level-tab[aria-selected="true"] { background: #e9eef2; color: #141c26; }
   .level-tab[aria-selected="true"] .level-dots { color: var(--race); }
-  .set-back, .set-art, .menu-act svg, .menu-vol svg { color: var(--race-hi); }
-  .dialog .fig-say b { color: var(--race-hi); }
+  .set-back, .set-art, .menu-act svg { color: var(--race-hi); }
 }
 
 /* The top bar's name: the course you're on, with its run's mark; a tap opens the trail map. */

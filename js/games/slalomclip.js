@@ -11,10 +11,10 @@
 import { newCourse, follow, steer, step, humanRun, total, WIDE, MEDALS } from './slalom.js';
 import { drawScene } from './slalomart.js';
 import { medalSvg, planShot, stepDy, SHOTS } from './slalomcards.js';
+import { reducedMotion as reduced } from '../core/util.js';
 
 const DT = 1 / 60;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- focus: the pictures take turns (Jack's pick, 2026-12-14) ----
 // One picture plays at a time. The first picture at least half in view gets the turn and

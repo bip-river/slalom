@@ -1,4 +1,3 @@
-IM Fell English (im-fell-english-latin-400-*.woff2): Copyright (c) 2010, Igino Marini (www.iginomarini.com), with Reserved Font Name IM FELL. From the @fontsource/im-fell-english package, unmodified.
 Copyright 2012 The Libre Caslon Text Project Authors (https://github.com/impallari/Libre-Caslon-Text) LibreCaslonText-Italic.ttf: Copyright 2012 The Libre Caslon Text Project Authors (https://github.com/impallari/Libre-Caslon-Text) LibreCaslonText-Bold.ttf: Copyright 2012 The Libre Caslon Text Project Authors (https://github.com/impallari/Libre-Caslon-Text)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

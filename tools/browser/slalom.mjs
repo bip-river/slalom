@@ -8,7 +8,7 @@ const fail = [];
 const ok = (cond, what) => { if (!cond) fail.push(what); };
 const G = fn => page.evaluate(fn);
 await page.goto(BASE + '#/slalom');
-await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
+await page.waitForFunction(() => window.slalom.game && window.slalom.game.S);
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/slalom-start.png` });
 const fit = await G(() => {
@@ -17,40 +17,40 @@ const fit = await G(() => {
 });
 console.log('slope', fit.w, 'by', fit.h);
 ok(fit.fills && fit.w >= 320, 'the slope fills the stage: ' + JSON.stringify(fit));
-ok(await G(() => !document.querySelector('.rt-banner').hidden && window.arcade.game.loop.held), 'the run waits for a tap');
+ok(await G(() => !document.querySelector('.rt-banner').hidden && window.slalom.game.loop.held), 'the run waits for a tap');
 console.log('banner:', await G(() => document.querySelector('.rt-banner').textContent));
 
 // tap to go, then slide a thumb to the right
 const box = await page.locator('.sl-wrap').boundingBox();
 const cx = box.x + box.width / 2, cy = box.y + box.height * 0.8;
 await page.locator('.rt-banner').click();
-ok(await G(() => !window.arcade.game.loop.held), 'tap to go');
+ok(await G(() => !window.slalom.game.loop.held), 'tap to go');
 await page.waitForTimeout(500);
 await page.mouse.move(cx, cy);
 await page.mouse.down();
 await page.mouse.move(cx + 80, cy, { steps: 6 });
 await page.waitForTimeout(500);
-const x1 = await G(() => window.arcade.game.S.x);
+const x1 = await G(() => window.slalom.game.S.x);
 ok(x1 > 62, 'sliding right steers right: ' + x1);
 await page.mouse.move(cx - 60, cy, { steps: 6 });
 await page.waitForTimeout(600);
-const x2 = await G(() => window.arcade.game.S.x);
+const x2 = await G(() => window.slalom.game.S.x);
 ok(x2 < 45, 'sliding left steers left: ' + x2);
 await page.mouse.up();
 await page.screenshot({ path: `${SHOTS}/slalom-turning.png` });
-ok(await G(() => window.arcade.game.S.y) > 30, 'the skier is moving');
+ok(await G(() => window.slalom.game.S.y) > 30, 'the skier is moving');
 
 // Hint draws the line and says why
 await page.click('.tool >> text=Hint');
 await page.waitForTimeout(250);
 console.log('hint says:', await G(() => document.querySelector('.toast')?.textContent));
-ok(await G(() => window.arcade.game.lineTo > 0), 'the hint line is on');
+ok(await G(() => window.slalom.game.lineTo > 0), 'the hint line is on');
 await page.screenshot({ path: `${SHOTS}/slalom-hint.png` });
 
 // the menu holds the run
 await page.click('#btn-menu');
 await page.waitForTimeout(300);
-ok(await G(() => window.arcade.game.loop.held), 'the menu holds the run');
+ok(await G(() => window.slalom.game.loop.held), 'the menu holds the run');
 await page.screenshot({ path: `${SHOTS}/slalom-menu.png` });
 await page.click('.menu-wide >> text=Courses');
 await page.waitForTimeout(400);
@@ -63,10 +63,10 @@ ok(await G(() => !document.querySelector('.sm-map')), 'the map closed');
 ok(await G(() => document.querySelector('.rt-banner').textContent.startsWith('Paused')), 'the held run says Paused');
 
 // a reload brings the run back, held
-const before = await G(() => ({ y: window.arcade.game.S.y, time: window.arcade.game.S.time }));
+const before = await G(() => ({ y: window.slalom.game.S.y, time: window.slalom.game.S.time }));
 await page.reload();
-await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
-const back = await G(() => ({ y: window.arcade.game.S.y, held: window.arcade.game.loop.held, banner: document.querySelector('.rt-banner').textContent }));
+await page.waitForFunction(() => window.slalom.game && window.slalom.game.S);
+const back = await G(() => ({ y: window.slalom.game.S.y, held: window.slalom.game.loop.held, banner: document.querySelector('.rt-banner').textContent }));
 ok(back.held && Math.abs(back.y - before.y) < 1, 'the saved run came back held: ' + JSON.stringify(back));
 await page.screenshot({ path: `${SHOTS}/slalom-paused.png` });
 
@@ -74,12 +74,12 @@ await page.screenshot({ path: `${SHOTS}/slalom-paused.png` });
 await page.locator('.rt-banner').click();
 await G(async () => {
   const m = await import('./js/games/slalom.js');
-  const g = window.arcade.game;
+  const g = window.slalom.game;
   window.__auto = setInterval(() => { if (!g.S.ended) m.steer(g.S, m.follow(g.S)); }, 8);
 });
 await page.waitForTimeout(6000);
 await page.screenshot({ path: `${SHOTS}/slalom-running.png` });
-await page.waitForFunction(() => window.arcade.game.S.ended, null, { timeout: 60000 });
+await page.waitForFunction(() => window.slalom.game.S.ended, null, { timeout: 60000 });
 await page.screenshot({ path: `${SHOTS}/slalom-finish.png` });
 await page.waitForSelector('.dialog', { timeout: 5000 });
 await G(() => clearInterval(window.__auto));
@@ -102,12 +102,12 @@ await page.click('.btn >> text=Close');
 await page.waitForTimeout(200);
 await page.click('.sm-close');
 await page.waitForTimeout(200);
-await G(() => window.arcade.game.setRun('open'));
+await G(() => window.slalom.game.setRun('open'));
 await page.waitForTimeout(400);
-ok(await G(() => window.arcade.game.S.mode === 'open' && window.arcade.game.loop.held), 'the open hill waits for a tap');
+ok(await G(() => window.slalom.game.S.mode === 'open' && window.slalom.game.loop.held), 'the open hill waits for a tap');
 console.log('banner:', await G(() => document.querySelector('.rt-banner').textContent));
 await page.locator('.rt-banner').click();
-await page.waitForFunction(() => window.arcade.game.S.ended, null, { timeout: 60000 });
+await page.waitForFunction(() => window.slalom.game.S.ended, null, { timeout: 60000 });
 await page.waitForSelector('.dialog', { timeout: 5000 });
 await page.waitForTimeout(300);
 console.log('open hill, never steering:', await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog dl').textContent));
