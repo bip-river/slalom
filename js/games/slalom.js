@@ -706,20 +706,24 @@ export const freeOn = () => FREE.on && store.get('opt:slalom:free', false) === t
 // on: remixes exist. unlock: what opens a course's remix ('bronze', 'gold' or 'diamond' on the
 // course itself; 'open' = always, for trying them). mirror: the hill seen in a mirror (drawn
 // flipped, steering flipped with it). light: the remix's light, by the course's own light ('day'
-// for none; 'same' keeps it). wide: gate-width factor. fast: extra speed. layout: 'same' (the
+// for none; 'same' keeps it). byRun: a day course's remix light by its run instead (null = light.day
+// for all), so the remixes don't all go dark. wide: gate-width factor. fast: extra speed. layout: 'same' (the
 // course you know) or 'new' (a fresh layout of the same idea). REMIX_V1 = no remixes.
-export const REMIX_V1 = { on: false, unlock: 'gold', mirror: true, light: { day: 'night', dawn: 'dusk', dusk: 'dawn', night: 'dawn', nightfall: 'dawn' }, wide: 0.9, fast: 3, layout: 'same' };
+export const REMIX_V1 = { on: false, unlock: 'gold', mirror: true, light: { day: 'night', dawn: 'dusk', dusk: 'dawn', night: 'dawn', nightfall: 'dawn' }, byRun: { Green: 'dusk', Blue: 'night', Black: 'dawn', 'Double black': 'night', Backcountry: 'dusk', Spring: 'dawn' }, wide: 0.9, fast: 3, layout: 'same' };
 export const REMIX = { ...REMIX_V1, on: true };
 export const setRemix = o => Object.assign(REMIX, o);
 const REMIX_AT = { bronze: 1, gold: 3, diamond: 4 };
-export const remixLight = light => { const v = (REMIX.light || {})[light || 'day']; return v === 'same' || v == null ? light || null : v === 'day' ? null : v; };
+export const remixLight = (light, n = 0) => {
+  const run = n ? allRuns()[runOf(n)] : null, v = !light && REMIX.byRun && run && REMIX.byRun[run] ? REMIX.byRun[run] : (REMIX.light || {})[light || 'day'];
+  return v === 'same' || v == null ? light || null : v === 'day' ? null : v;
+};
 export function remixSpec(n) {
-  const sp = specOf(n), light = remixLight(sp.light);
+  const sp = specOf(n), light = remixLight(sp.light, n);
   return { ...sp, wide: (sp.wide || 1) * REMIX.wide, fast: (sp.fast || 0) + REMIX.fast, light: light || undefined };
 }
 // what the remix changes, in plain words: "Mirrored, at night, gates a little tighter"
 export function remixWords(n) {
-  const sp = specOf(n), light = remixLight(sp.light), out = [];
+  const sp = specOf(n), light = remixLight(sp.light, n), out = [];
   if (REMIX.mirror) out.push('mirrored');
   if (light !== (sp.light || null)) out.push(light === 'night' ? 'at night' : light === 'dusk' ? 'at dusk' : light === 'dawn' ? 'at first light' : light === 'nightfall' ? 'into the night' : 'by day');
   if (REMIX.layout === 'new') out.push('new gates');

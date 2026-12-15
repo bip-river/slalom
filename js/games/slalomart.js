@@ -724,7 +724,7 @@ function berm(g, u, p) {
 const walls = new WeakMap();
 function bermWall(g, u, p) {
   if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
-  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
+  const T = g.getTransform && g.getTransform(), k = (T && Math.hypot(T.a, T.b)) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
   const look = (BANKS.look === 'band' ? `band${BANKS.band},${BANKS.lip}` : 'today') + BANKS.shape + BANKS.bend;

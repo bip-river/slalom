@@ -16,7 +16,9 @@ test('remix: the same course, mirrored, in another light, tighter and faster', (
   const A = M.newCourse(7), B = M.newCourse(7, true);
   assert.equal(B.remix, true); assert.equal(B.mirror, true); assert.ok(!A.remix && !A.mirror);
   assert.equal(B.gates.length, A.gates.length, 'same layout');
-  assert.equal(B.light, 'night', 'a day course is remixed at night');
+  assert.equal(B.light, 'night', 'a Blue day course is remixed at night');
+  assert.equal(M.newCourse(2, true).light, 'dusk', 'Green at dusk');
+  assert.equal(M.newCourse(13, true).light, 'dawn', 'Black at first light');
   assert.ok(B.wide < (A.wide || 1), 'gates tighter');
   assert.ok((B.fast || 0) > (A.fast || 0), 'a touch faster');
   assert.equal(M.remixLight('night'), 'dawn');
