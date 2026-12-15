@@ -207,20 +207,43 @@ html.sl-night .bar-name:active { background: #ffffff1c; }
   .menu-sw svg { color: var(--race-hi); }
 }
 
-/* QUICK: the count-in after Retry (3, 2, 1), over the slope below the skier. Taps go through
-   to the snow (a tap starts the run at once). */
+/* QUICK: the count-in after Retry, 3, 2, 1, GO (Jack's picks, 2026-12-15: big numbers, a ring
+   that empties over each one, a red GO; medium size, below the skier). Over the slope, and taps
+   go through to the snow (a tap starts the run at once). --each is set by the game: how long a
+   number shows. Reduce Motion: no pop or shrink, the numbers just change. */
 .sl-count {
-  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
-  z-index: 60; pointer-events: none;
-  min-width: 84px; padding: 14px 26px; border-radius: 999px;
-  background: rgba(22, 38, 58, .88); color: #fff;
-  font: 600 40px/1 Jost, system-ui, sans-serif; text-align: center;
-  box-shadow: 0 8px 26px rgba(11, 29, 51, .25);
+  --d: clamp(96px, 26vw, 140px);
+  position: absolute; left: 50%; top: 44%; width: var(--d); height: var(--d);
+  transform: translate(-50%, -50%); z-index: 60; pointer-events: none;
+  display: grid; place-items: center; border-radius: 50%;
 }
 .sl-count[hidden] { display: none; }
-.sl-count.sl-tick { animation: sl-tick .3s ease-out; }
-@keyframes sl-tick { from { transform: translate(-50%, -50%) scale(1.25); opacity: .4; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sl-count.sl-tick { animation: none; } }
+.sl-count svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.sl-count circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+.sl-count .slc-track { stroke: #16263a1f; }
+.sl-count .slc-arc { stroke: #16263a; stroke-dasharray: 100; stroke-dashoffset: 0; }
+.sl-count b {
+  font: 500 calc(var(--d) * .56)/1 Jost, system-ui, sans-serif; color: #16263a;
+  font-variant-numeric: lining-nums; text-shadow: 0 2px 9px #fff;
+}
+.sl-count.sl-tick b { animation: slc-pop .28s cubic-bezier(.2, .9, .25, 1.25) both; }
+.sl-count.sl-tick .slc-arc { animation: slc-drain var(--each, .75s) linear forwards; }
+.sl-count.sl-go svg { display: none; }
+.sl-count.sl-go b { color: var(--race); font-weight: 700; letter-spacing: .06em; font-size: calc(var(--d) * .4); animation: slc-pop .28s cubic-bezier(.2, .9, .25, 1.25) both, slc-out .4s ease-in .28s forwards; }
+@keyframes slc-pop { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes slc-drain { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+@keyframes slc-out { to { transform: scale(.9); opacity: 0; } }
+@keyframes slc-fade { to { opacity: 0; } }
+/* night courses: light numbers on a soft dark pool, clear in the headlamp's glow */
+html.sl-night .sl-count { background: radial-gradient(circle, #0f1a2bc0 0 60%, #0f1a2b00 70%); }
+html.sl-night .sl-count .slc-track { stroke: #ffffff26; }
+html.sl-night .sl-count .slc-arc { stroke: #f7f9fb; }
+html.sl-night .sl-count b { color: #f7f9fb; text-shadow: 0 2px 14px #000a; }
+html.sl-night .sl-count.sl-go b { color: #ff5a4e; }
+@media (prefers-reduced-motion: reduce) {
+  .sl-count.sl-tick b { animation: none; }
+  .sl-count.sl-go b { animation: slc-fade .4s ease-in .28s forwards; }
+}
 
 /* Choices side by side (menu Pace ghost, Settings Game speed): Jack, 2026-12-14, "not obvious
    that those are selectable", and the pick vanished in dark mode. A tinted track that reads as one

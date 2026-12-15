@@ -22,6 +22,7 @@ import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
+import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { drawScene } from './slalomart.js';
 import * as CARD from './slalomcards.js';
@@ -34,7 +35,7 @@ import {
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
-  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, courseKey, courseName, dailyLine,
+  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countBeep, countPace, courseKey, courseName, dailyLine,
   dailyStats, dateOf, feelsOf, flowOf, fmtRun, gapShows, gateIndexAt, ghostKeyOf, ghostPlace,
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
@@ -126,7 +127,7 @@ export default class Slalom {
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal` + (CLEAN.gates <= 3 ? ', and gold also needs every gate' : '') + `. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
-      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' To practice a hard part, tap a spot under Practice a part on the finish card (where you missed, where you fell, the course’s new thing, the last stretch), or Other spot to pick one on a strip of the course. The run starts just above it, already moving, and nothing counts. Retry practices again; Full run goes back to the whole course.' + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
+      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1, GO (tap the snow to go sooner)' + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' To practice a hard part, tap a spot under Practice a part on the finish card (where you missed, where you fell, the course’s new thing, the last stretch), or Other spot to pick one on a strip of the course. The run starts just above it, already moving, and nothing counts. Retry practices again; Full run goes back to the whole course.' + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
       'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them.\n' +
       'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' + '\n' +
       'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
@@ -160,6 +161,7 @@ export default class Slalom {
   destroy() {
     if (this.calmQ && this.calmQ.removeEventListener) this.calmQ.removeEventListener('change', this.onCalm);
     this.dead = true;
+    this.stopCount();
     if (this.vibe) this.vibe.remove();
     this.save();
     this.loop.stop();
@@ -230,6 +232,7 @@ export default class Slalom {
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
     if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode === 'daily' ? likeOf(S.day) : S.mode));
     this.draw(0);
+    this.stopCount();
     if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
     sound.progress(progress(S));
     // a gentle start: on your first run of the first two courses the hint line shows itself
@@ -351,34 +354,71 @@ export default class Slalom {
     if (this.dead || !S || S.ended) return;
     haptics.tick();
     if (timed(S)) this.seen.add(runKey(S));
-    if (this.counter) this.counter.hidden = true;
-    clearTimeout(this.countT);
+    const counted = this.counting;
+    this.stopCount();
+    if (counted) this.countGo();
     this.loop.go();
   }
 
-  // QUICK: 3, 2, 1 over the slope, then the run starts (a tap on the snow starts it at once).
-  // Anything that takes the slope away meanwhile (the map, a menu, leaving the app) brings
-  // back the start card instead.
+  // QUICK: 3, 2, 1, GO over the slope below the skier, then the run starts (a tap on the snow
+  // starts it at once, with the GO). Each number sits in a ring that empties as it runs out;
+  // with music playing the numbers land on its beats. Anything that takes the slope away
+  // meanwhile (the map, a menu, leaving the app) brings back the start card instead.
   countIn() {
     const S = this.S;
-    if (!this.counter) { this.counter = el('div', { class: 'sl-count', 'aria-hidden': 'true' }); this.counter.hidden = true; this.wrap.append(this.counter); }
+    const c = this.countEl();
     this.banner.hide();
     this.hintState();
-    clearTimeout(this.countT);
+    this.stopCount();
+    const { each, first } = countPace(sound.beat);
     let k = 3;
-    const each = Math.max(100, QUICK.count * 1000 / 3);
+    this.counting = true;
+    const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const start = clock();
     const next = () => {
-      if (this.dead || this.S !== S || S.started) { this.counter.hidden = true; return; }
+      if (this.dead || this.S !== S || S.started) { this.stopCount(); return; }
       const away = this.mapEl || (typeof document !== 'undefined' && (document.hidden || document.querySelector('.scrim')));
-      if (away) { this.counter.hidden = true; this.showBanner(); return; }
-      if (k === 0) { this.counter.hidden = true; this.go(); return; }
-      this.counter.textContent = String(k);
-      this.counter.hidden = false;
-      this.counter.classList.remove('sl-tick'); void this.counter.offsetWidth; this.counter.classList.add('sl-tick');
+      if (away) { this.stopCount(); this.showBanner(); return; }
+      if (k === 0) { this.go(); return; }
+      c.style.setProperty('--each', (k === 3 ? first : each) + 's');
+      this.countShow(String(k), false);
       k--;
-      this.countT = setTimeout(next, each);
+      this.countT = setTimeout(next, Math.max(0, start + (first + (2 - k) * each) * 1000 - clock()));
     };
     next();
+  }
+  countEl() {
+    if (!this.counter) {
+      this.counter = el('div', { class: 'sl-count', 'aria-hidden': 'true' });
+      this.counter.innerHTML = '<svg viewBox="0 0 100 100"><circle class="slc-track" cx="50" cy="50" r="46"/><circle class="slc-arc" cx="50" cy="50" r="46" pathLength="100"/></svg><b></b>';
+      this.counter.hidden = true;
+      this.wrap.append(this.counter);
+    }
+    return this.counter;
+  }
+  // One number (or GO) with its beep and its tick. The classes are taken off and put back so
+  // the ring and the number start over each time.
+  countShow(text, last) {
+    const c = this.countEl();
+    clearTimeout(this.countGoT);
+    c.querySelector('b').textContent = text;
+    c.hidden = false;
+    c.classList.remove('sl-tick', 'sl-go');
+    void c.offsetWidth;
+    c.classList.add(last ? 'sl-go' : 'sl-tick');
+    sound.noise(countBeep(last), 0.3);
+    haptics.run(feelOf('slalom', last ? 'countgo' : 'count'));
+  }
+  // GO, as the run starts: red, then it fades while the skier is already moving.
+  countGo() {
+    this.countShow('GO', true);
+    this.countGoT = setTimeout(() => { if (this.counter) { this.counter.hidden = true; this.counter.classList.remove('sl-go'); } }, (QUICK.go + 0.4) * 1000);
+  }
+  stopCount() {
+    this.counting = false;
+    clearTimeout(this.countT);
+    clearTimeout(this.countGoT);
+    if (this.counter) { this.counter.hidden = true; this.counter.classList.remove('sl-tick', 'sl-go'); }
   }
 
   // ----- steering -----

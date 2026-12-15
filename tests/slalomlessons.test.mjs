@@ -7,7 +7,7 @@ import * as M from '../js/games/slalom.js';
 import { store } from '../js/core/store.js';
 
 test('lessons: Jack\'s picks are the defaults', () => {
-  assert.equal(M.QUICK.count, 0.9);
+  assert.equal(M.QUICK.each, 0.75);
   assert.equal(M.TRIES.count, 3);
   assert.ok(M.VIEW.ahead > 0 && M.VIEW.ahead <= 0.08, 'the view eases a little, not a lot');
   assert.deepEqual(M.ASSIST.speeds, [1, 0.9, 0.8, 0.7]);
@@ -125,4 +125,41 @@ test('free ride: no chances, nothing ends it, the hill settles at an easy pace',
   assert.equal(M.gradeOf(far, 300).speed, M.gradeOf(far, M.FREE.cap).speed, 'and stays at the cap');
   assert.equal(M.gradeOf(far, 20).speed, M.gradeOf(scored, 20).speed, 'the start is the same');
   assert.ok(M.FREE.cap < 90, 'settles before the hill is at full difficulty');
+});
+
+test('count-in: 0.75 s a number with no music, on the beat with music (Jack, 2026-12-15)', () => {
+  assert.deepEqual(M.countPace(null), { each: 0.75, first: 0.75 });
+  // 96 BPM: one beat (0.625 s) a number; the 3 shows at once and lasts to the next beat but one
+  let p = M.countPace({ eighth: 0.3125, since: 0.1, count: 8 });
+  assert.ok(Math.abs(p.each - 0.625) < 1e-9);
+  assert.ok(Math.abs(p.first - 1.15) < 1e-9, '0.525 s to the next beat is too short a 3: ' + p.first);
+  p = M.countPace({ eighth: 0.3125, since: 0.01, count: 8 });
+  assert.ok(Math.abs(p.first - 0.615) < 1e-9, 'the next beat is far enough');
+  // 116 BPM: one beat would be 0.52 s, too quick, so two
+  p = M.countPace({ eighth: 60 / 116 / 2, since: 0, count: 0 });
+  assert.ok(Math.abs(p.each - 120 / 116) < 1e-9);
+  assert.ok(Math.abs(p.first - p.each) < 1e-9, 'right on a beat');
+  // every tempo from 70 to 180 BPM: a number lasts 0.55 to about 1.1 s, a whole number of beats,
+  // and 2 lands on a beat
+  for (let bpm = 70; bpm <= 180; bpm++) for (const since of [0.01, 0.2]) {
+    const q = 60 / bpm, beat = { eighth: q / 2, since: since % (q / 2), count: 3 }, r = M.countPace(beat);
+    assert.ok(r.each >= 0.55 && r.each <= 1.12, bpm + ' BPM: ' + r.each);
+    assert.ok(Math.abs(r.each / q - Math.round(r.each / q)) < 1e-9, 'a whole number of beats');
+    assert.ok(r.first >= 0.55 && r.first < 0.55 + r.each + 1e-9, bpm + ' BPM first ' + r.first);
+    const at = beat.eighth * beat.count + beat.since + r.first;
+    assert.ok(Math.abs(at / q - Math.round(at / q)) < 1e-6, '2 on a beat');
+  }
+});
+
+test('count-in: the start beeps, short on a number, longer and higher on GO', () => {
+  const n = M.countBeep(false)(48000), g = M.countBeep(true)(48000);
+  assert.ok(g.length > n.length * 2);
+  for (const b of [n, g]) {
+    let peak = 0; for (const v of b) peak = Math.max(peak, Math.abs(v));
+    assert.ok(peak > 0.9 && peak <= 1, 'full and never past 1');
+    assert.ok(Math.abs(b[b.length - 1]) < 0.01, 'dies away, no click');
+    assert.ok(Math.abs(b[0]) < 1e-9, 'starts from silence');
+  }
+  const cross = b => { let c = 0; for (let i = 1; i < 4800; i++) if (b[i - 1] < 0 && b[i] >= 0) c++; return c; };
+  assert.ok(Math.abs(cross(n) - 88) <= 1 && Math.abs(cross(g) - 132) <= 1, '880 Hz and 1320 Hz');
 });
