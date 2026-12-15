@@ -126,7 +126,7 @@ export function openSettings(ctx, page = 'home') {
         note('How loud: the volume buttons on your iPhone or iPad.'),
         // A tick under the finger, offered only where the device can give one.
         ...(haptics.available ? group('Feel', (() => {
-          const b = toggle('Vibration', 'A light tick when a piece lands or you pass a gate', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
+          const b = toggle('Vibration', 'Light ticks as you steer and pass gates', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz');
           haptics.cover(b);
           return b;
         })()) : []),
@@ -140,7 +140,7 @@ export function openSettings(ctx, page = 'home') {
             b.addEventListener('click', () => { store.set(KEY, v); redraw(); });
             return b;
           }));
-          return el('div', { class: 'set-row' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: 'Slower, from your next run. Diamond needs 100%.' })), seg);
+          return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: 'Slower, from your next run. Diamond needs 100%.' })), seg);
         })()),
         ...group('More',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),

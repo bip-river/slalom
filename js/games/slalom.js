@@ -2523,6 +2523,8 @@ export const GHOSTS = { ...GHOSTS_V1, target: 'next' };   // Jack's pick, 2026-1
 // What the pace ghost races is the player's choice in the menu (Jack, 2026-12-15, round 2 of the
 // lessons page, my read): Next medal (GHOSTS.target, the default), Your best, or Off. With no best
 // run kept yet, Your best races the next medal until there is one. PACE_V1 = the old On/Off switch.
+export const SKIER_PICK_V1 = { menu: true };
+export const SKIER_PICK = { menu: false };
 export const PACE_V1 = { menu: false };
 export const PACE = { menu: true };
 export const PACE_MODES = [['next', 'Medal'], ['best', 'Best'], ['off', 'Off']];   // short: fits the menu on the smallest iPhone
@@ -2603,7 +2605,9 @@ export default class Slalom {
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
     this.ghostMode = paceMode();
-    setWho(store.get('opt:slalom:skier', 'woman'));   // who skies: the player's pick in the menu
+    // who skies: was the player's pick in the menu (Woman / Man); Jack, 2026-12-14 7:25 PM MT:
+    // "remove woman vs man option", so it is the woman for everyone (SKIER_PICK.menu brings it back)
+    setWho(SKIER_PICK.menu ? store.get('opt:slalom:skier', 'woman') : 'woman');
     this.trail = [];
     this.lineTo = 0;               // the hint line shows until this gate has been passed
     this.keys = 0;                 // arrow keys held: -1, 0 or 1
@@ -3351,7 +3355,7 @@ export default class Slalom {
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
-      { label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) },
+      ...(SKIER_PICK.menu ? [{ label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) }] : []),
       PACE.menu
         ? { label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) }
         : { label: 'Pace ghost', hint: this.ghostMode !== 'off' ? 'On' : 'Off', onTap: () => this.setPace(this.ghostMode === 'off' ? 'next' : 'off') },
