@@ -18,7 +18,7 @@
 // and more interesting challenges, and picked (2026-12-08): terrain, jumps, new kinds of
 // gate, medals and a ghost; twelve courses and one of the day; one new thing per course.
 
-import { el, fmtNum, clamp, randomSeed } from '../core/util.js';
+import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
@@ -39,7 +39,7 @@ import {
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
-  stripOf, sweepGhosts, thingY, topItems, topMedal, troubleGate, valid
+  stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid
 } from './slalomscore.js';
 
 export * from './slalomhill.js';
@@ -83,7 +83,11 @@ export default class Slalom {
     this.lift = 0;                 // how far up the screen the skier rides now (VIEW), 0 to 1
 
     this.wrap = el('div', { class: 'sl-wrap' });
-    this.canvas = el('canvas', { class: 'sl-canvas' });
+    this.canvas = el('canvas', { class: 'sl-canvas', role: 'img', 'aria-label': 'The slope' });
+    // Reduce Motion (iPhone Settings > Accessibility > Motion): no speed streaks, the view
+    // doesn't lift at top speed, and trees don't shake. The slope still scrolls: that is the game.
+    this.calm = reducedMotion();
+    if (typeof matchMedia === 'function') { this.calmQ = matchMedia('(prefers-reduced-motion: reduce)'); this.onCalm = () => { this.calm = this.calmQ.matches; }; this.calmQ.addEventListener && this.calmQ.addEventListener('change', this.onCalm); }
     this.wrap.append(this.canvas);
     this.stage.append(this.wrap);
     this.g = this.canvas.getContext('2d');
@@ -142,7 +146,7 @@ export default class Slalom {
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
       { id: 'runs', label: 'Courses', onTap: () => this.pickRun() },
     ]);
-    sweepGhosts();
+    upgradeSaves();
     const saved = store.get('save:slalom');
     if (valid(saved) && !saved.ended && (saved.mode !== 'daily' || saved.day === dayOf())) {
       this.S = saved;
@@ -154,6 +158,7 @@ export default class Slalom {
   }
 
   destroy() {
+    if (this.calmQ && this.calmQ.removeEventListener) this.calmQ.removeEventListener('change', this.onCalm);
     this.dead = true;
     if (this.vibe) this.vibe.remove();
     this.save();
@@ -679,7 +684,7 @@ export default class Slalom {
         const kept = store.get(ghostKeyOf(S));
         if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
           const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
-          try { store.set(ghostKeyOf(S), run); } catch { /* no room: the run still counts */ }
+          store.set(ghostKeyOf(S), run);   // (no room: store.set says false, and the run still counts)
           if (!this.ghost || !this.ghost.pace) this.ghost = run;
         }
       }
@@ -748,12 +753,13 @@ export default class Slalom {
     const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0, dtv = Math.min(0.1, Math.max(0, now - (this.viewT || now)));
     this.viewT = now;
     const share = S.started && !S.ended && S.down === 0 ? speedShare(S) : 0;
-    const want = VIEW.ahead ? clamp((share - VIEW.from) / Math.max(0.05, 1 - VIEW.from), 0, 1) : 0;
+    const want = VIEW.ahead && !this.calm ? clamp((share - VIEW.from) / Math.max(0.05, 1 - VIEW.from), 0, 1) : 0;
     this.lift += (want - this.lift) * (VIEW.ease > 0 ? Math.min(1, dtv / VIEW.ease) : 1);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
       at: VIEW.ahead ? this.lift * VIEW.ahead : 0,
-      rush: VIEW.streaks && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
+      calm: this.calm,
+      rush: VIEW.streaks && !this.calm && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
       tries: TRIES.count && timed(S) ? (this.tries.get(runKey(S)) || []).slice(0, TRIES.count) : null,
       triesAlpha: TRIES.alpha,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,

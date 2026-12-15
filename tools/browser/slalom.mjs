@@ -112,6 +112,12 @@ await page.waitForSelector('.dialog', { timeout: 5000 });
 await page.waitForTimeout(300);
 console.log('open hill, never steering:', await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog dl').textContent));
 await page.screenshot({ path: `${SHOTS}/slalom-open-end.png` });
+// Reduce Motion: the game notices at once; the slope is named for VoiceOver
+await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(100);
+ok(await G(() => window.slalom.game.calm === true), 'Reduce Motion turns off the streaks, the lift and the shaking trees');
+await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(100);
+ok(await G(() => window.slalom.game.calm === false), 'and back on when it is turned off');
+ok(await G(() => document.querySelector('.sl-canvas').getAttribute('aria-label') === 'The slope'), 'the slope has a name for VoiceOver');
 console.log(errors.length ? errors.join('\n') : 'no console errors');
 console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');
 await browser.close();

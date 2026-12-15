@@ -622,3 +622,25 @@ export function sweepGhosts(storage = typeof localStorage !== 'undefined' ? loca
   } catch { /* private browsing or a locked store: nothing to clear */ }
   return gone;
 }
+
+// One version for everything Slalom keeps on the phone (cleanup, 2026-12-15), and one place that
+// brings older saves up to date when the app starts, step by step. A change that would leave old
+// saves wrong or stranded adds a step to UPGRADES and so raises SAVES_V. (Course layouts and
+// Today's course still tag their own records: a relaid course keeps its old best apart.)
+// Ghosts of relaid courses are swept on every start (sweepGhosts), since a relay is common.
+const UPGRADES = [
+  // 0 -> 1: the skier pick from when there were two skiers
+  st => st.removeItem('slalom:opt:slalom:skier'),
+];
+export const SAVES_V = UPGRADES.length;
+export function upgradeSaves(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) return 0;
+  try {
+    const was = Math.max(0, +storage.getItem('slalom:saves') || 0);
+    for (let v = was; v < SAVES_V; v++) UPGRADES[v](storage);
+    if (was !== SAVES_V) storage.setItem('slalom:saves', String(SAVES_V));
+    sweepGhosts(storage);
+    return was;
+  } catch { return 0; /* private browsing or a locked store: nothing kept to upgrade */ }
+}
+

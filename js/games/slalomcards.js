@@ -107,6 +107,7 @@ export function vignette(make, opts = {}) {
   const { w = 264, h = 200, sig = null, short = false } = opts;
   const box = el('div', 'sl-vigbox');
   const c = el('canvas', 'sl-vig');
+  c.setAttribute('aria-hidden', 'true');   // a moving picture; the caption says what it shows
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   c.style.width = w + 'px'; c.style.height = h + 'px';
