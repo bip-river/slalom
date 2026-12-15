@@ -3,6 +3,7 @@
 // the gate-by-gate splits. Each returns a DOM node; the rules decide what goes in them.
 import { follow, steer, step, thingY, humanRun, MEDALS, WIDE, CEREMONY_AT, atOf } from './slalom.js';
 import { drawScene } from './slalomart.js';
+import { reducedMotion } from '../core/util.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -409,7 +410,7 @@ function burst(m, size, T = FLAT(m), jewel = null, at = CEREMONY_AT.medal) {
   const W = size * 2.6, H = size * 2.4, c = el('canvas', 'sl-burst');
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
   c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.width = W + 'px'; c.style.height = H + 'px';
-  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return c;
+  if (reducedMotion()) return c;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
   const tint = jewel ? ['#ffffff', '#e4f3fb'] : ({ 1: ['#e9a46a', '#fff1e0'], 2: ['#dfe6ec', '#ffffff'], 3: ['#f2c84b', '#fff4c4'], 4: ['#9fe0f5', '#ffffff'] }[m] || ['#f2c84b', '#fff']);
   const P = [], L = [], D = [];

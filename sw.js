@@ -1,12 +1,12 @@
 // Offline support. Every file the app needs is stored on first load.
 // Online, each request checks the network first so a new release shows up
 // straight away; offline or on a slow connection, the stored copy is used.
-// The same rules as the arcade's sw.js, under this app's own names, so the two can share a
-// web address (bip-river.github.io) without clearing each other's stored files.
+// Everything is stored under this app's own names (slalom-…), so it can share a web address
+// (bip-river.github.io) with the arcade without clearing the arcade's stored files.
 //
-// FILES is written by the sync (tools/sync/extract.mjs); bump VERSION with each release.
+// FILES is written by tools/offline.mjs; bump VERSION with each release.
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
-// and they stay through new releases. AUDIO follows the arcade's recordings pack number.
+// and they stay through new releases. Change AUDIO only when the recordings change.
 
 const VERSION = '0.7.0';
 const CACHE = 'slalom-' + VERSION;
@@ -14,24 +14,19 @@ const AUDIO = 'slalom.audio.11-1';
 const WAIT_MS = 2500;
 
 const FILES = [
-  // FILES:start (written by tools/sync/extract.mjs)
+  // FILES:start (written by tools/offline.mjs)
   './',
   'assets/fonts/OFL-Jost.txt',
   'assets/fonts/OFL.txt',
-  'assets/fonts/im-fell-english-latin-400-italic.woff2',
-  'assets/fonts/im-fell-english-latin-400-normal.woff2',
   'assets/fonts/jost-latin-400-normal.woff2',
   'assets/fonts/jost-latin-500-normal.woff2',
   'assets/fonts/jost-latin-700-normal.woff2',
-  'assets/fonts/libre-caslon-text-latin-400-italic.woff2',
-  'assets/fonts/libre-caslon-text-latin-400-normal.woff2',
   'assets/fonts/libre-caslon-text-latin-700-normal.woff2',
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon.svg',
   'assets/icons/icon-192.png',
   'assets/icons/icon-512.png',
   'assets/icons/icon.svg',
-  'assets/img/felt.png',
   'assets/sounds/frog.mp3',
   'css/app.css',
   'css/guides.css',
@@ -40,12 +35,10 @@ const FILES = [
   'index.html',
   'js/app.js',
   'js/core/backup.js',
-  'js/core/cards.js',
   'js/core/dragtick.js',
   'js/core/feel.js',
   'js/core/haptics.js',
   'js/core/instruments.js',
-  'js/core/motion.js',
   'js/core/realtime.js',
   'js/core/recordings.js',
   'js/core/score.js',
@@ -58,25 +51,21 @@ const FILES = [
   'js/core/util.js',
   'js/core/voices.js',
   'js/core/water.js',
-  'js/games/goart.js',
   'js/games/slalom.js',
   'js/games/slalomart.js',
   'js/games/slalomcards.js',
   'js/games/slalomclip.js',
   'js/games/slalomcrest.js',
   'js/games/slalomedges.js',
+  'js/games/slalomkit.js',
   'js/games/slalommap.js',
   'js/games/slalompaper.js',
   'js/games/slalomskier.js',
   'js/games/slalomsnow.js',
   'js/games/slalomterrain.js',
   'js/games/slalomthings.js',
-  'js/games/slalomkit.js',
   'js/games/slalomtrees.js',
-  'js/guides/figure.js',
   'js/guides/index.js',
-  'js/guides/puzzlerun.js',
-  'js/guides/sketch.js',
   'js/guides/slalom.js',
   'js/main.js',
   'js/scores/crisp.js',

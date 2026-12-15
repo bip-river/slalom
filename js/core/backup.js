@@ -74,15 +74,14 @@ function upgrade(b) {
 // What a backup holds, in words, for the question before restoring.
 export function describe(b) {
   const keys = Object.keys(b.data);
-  const wins = keys.filter(k => k.startsWith('stats:')).reduce((n, k) => n + (Number(b.data[k] && b.data[k].won) || 0), 0)
-    + (Number(b.data['2048:stats'] && b.data['2048:stats'].wins) || 0);
-  const games = keys.filter(k => k.startsWith('save:')).length;
+  const runs = keys.filter(k => /^stats:slalom-c\d/.test(k)).map(k => b.data[k] || {});
   const when = new Date(b.saved);
   return {
     saved: isNaN(when) ? 'Unknown' : when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
     version: b.version || 'Unknown',
-    wins,
-    games,
+    courses: runs.filter(s => s.bestTime != null).length,      // courses with a best time
+    medals: runs.filter(s => Number(s.medal) > 0).length,       // courses with a medal
+    run: keys.includes('save:slalom'),                          // a run left part way down
   };
 }
 

@@ -22,6 +22,8 @@
 //
 // List shows the same signs run by run. The map knows nothing of the rules: the game hands it a
 // list of signs.
+import { reducedMotion } from '../core/util.js';
+
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 export const VW = 400, VH = 620, ZOOM = 2;
@@ -555,7 +557,6 @@ function listView(signs, look, pick, runNames) {
   return page;
 }
 
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // signs: [{ id, run (0-5, 'daily', 'open'), k, n, name, runName, open, why, medal, goals: [met, of], best, here }]
 // opts: { look: { locked: 'cloud'|'hide', marks: 'full'|'medal'|'name', open: 'here'|'far', text: px },

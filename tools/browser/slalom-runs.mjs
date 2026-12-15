@@ -5,7 +5,7 @@ import { launch, phone, BASE, SHOTS } from './lib.mjs';
 const browser = await launch();
 const { page, errors } = await phone(browser);
 const G = f => page.evaluate(f);
-await page.goto(BASE + '#/slalom'); await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
+await page.goto(BASE + '#/slalom'); await page.waitForFunction(() => window.slalom.game && window.slalom.game.S);
 await G(async () => { window.__m = await import('./js/games/slalom.js'); });
 // the first course that holds each thing (courses are relaid now and then, so look them up)
 const firstWith = await G(() => { const m = window.__m, has = {
@@ -14,11 +14,11 @@ const firstWith = await G(() => { const m = window.__m, has = {
   return out; });
 console.log('courses:', JSON.stringify(firstWith));
 for (const [what, n] of Object.entries(firstWith)) {
-  await page.evaluate(n => window.arcade.game.setRun('course', n), n);
+  await page.evaluate(n => window.slalom.game.setRun('course', n), n);
   await page.waitForTimeout(200);
   await page.locator('.rt-banner').click();
-  await page.evaluate(() => { const m = window.__m; window.__auto = setInterval(() => { const g = window.arcade.game; if (g.S && !g.S.ended && !g.loop.held) m.steer(g.S, m.follow(g.S)); }, 8); });
-  await page.waitForFunction(what => { const S = window.arcade.game.S;
+  await page.evaluate(() => { const m = window.__m; window.__auto = setInterval(() => { const g = window.slalom.game; if (g.S && !g.S.ended && !g.loop.held) m.steer(g.S, m.follow(g.S)); }, 8); });
+  await page.waitForFunction(what => { const S = window.slalom.game.S;
     const t = what === 'crest' ? S.crests[0] && S.crests[0].y - 25 : what === 'fork' ? (S.gates.find(g => g.alt) || {}).y - 45 : what === 'zone' ? (S.ramps.find(r => r.zone) || {}).y - 15 : (S.patches.find(p => p.kind === 'berm') || {}).y - 45;
     return S.y >= t; }, what, { timeout: 30000 });
   await page.screenshot({ path: `${SHOTS}/near-${what}.png` });
@@ -29,7 +29,7 @@ for (const [what, n] of Object.entries(firstWith)) {
 const lit = await G(() => { const m = window.__m, L = n => m.lightOf(n) || ''; let dusk = 0, night = 0; for (let n = 1; n <= m.lastCourse(); n++) { if (!dusk && /dusk/.test(L(n))) dusk = n; if (!night && /night/.test(L(n))) night = n; } return [dusk, night].filter(Boolean); });
 console.log('lit courses:', lit.join(', '));
 for (const n of lit) {
-  await page.evaluate(n => window.arcade.game.setRun('course', n), n);
+  await page.evaluate(n => window.slalom.game.setRun('course', n), n);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/light-c${n}.png` });
 }

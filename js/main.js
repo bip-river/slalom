@@ -1,10 +1,9 @@
-// App shell for Slalom on its own: the game screen chrome and the small set of controls the
-// game shares with the arcade's other games (status line, toolbar, sheets, dialogs, toasts).
-// This file is the app's own. It began as a copy of the arcade's js/main.js (0.61.0) with the
-// launcher taken out: the app opens straight into Slalom, and the gear in the top bar opens
-// Settings (sound, music, vibration, backup, About). Keep the shared parts (menuSheet,
-// dialog, the shell object) in step with the arcade's by hand when the game needs it;
-// SYNC.md says how.
+// App shell for Slalom: the game screen's chrome and the controls the game uses (status
+// line, toolbar, sheets, dialogs, toasts, the menu and its pages).
+// It began as a copy of the arcade's js/main.js (0.61.0) with the launcher taken out: the app
+// opens straight into Slalom, and the gear in the top bar opens Settings (sound, music,
+// vibration, backup, About). Since 2026-12-15 it is Slalom's alone: the arcade's lessons,
+// puzzles, keypad, tilt test and card pictures are gone.
 
 import { GAME } from './app.js';
 import { el } from './core/util.js';
@@ -16,29 +15,23 @@ import { EMBLEMS, svg } from './core/soundart.js';
 import { fitsOf } from './scores/fits.js';
 import { openSettings } from './core/settings.js';
 import { switches } from './core/switches.js';
-import { askMotion, watchTilt, keepAwake, tryRotationLock } from './core/motion.js';
-import { loadGuide, loadHowto, isLocked, lessonCount } from './guides/index.js';
-import { makeFigure } from './guides/figure.js';
+import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
 export const VERSION = '0.7.0';
-// The arcade release this copy of the game came from (tools/sync/source.json has the commit).
-export const FROM_ARCADE = '0.61.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');
-const statusEl = $('status'), toolsEl = $('tools'), stage = $('stage'), lessonEl = $('lesson');
+const statusEl = $('status'), toolsEl = $('tools'), stage = $('stage');
 
 let current = null;      // { def, game }
 let loadToken = 0;
 let toastTimer = 0;
-let pendingLesson = null;  // { id, guide, n }: a lesson to start once its game has opened
 const toolMap = new Map();
 
 // ---------- overlays ----------
 
 function closeNode(node) { if (node && node.parentNode) node.remove(); }
 
-const BACKSPACE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z M12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function closeOverlays() { overlay.replaceChildren(); }
 function topOverlay() { return overlay.lastElementChild; }
 
@@ -216,7 +209,7 @@ function menuSheet(title, items) {
   const music = { label: 'Music', hint: playingName, onTap: () => musicShelf() };
   const hand = [
     fresh && card(fresh, 'again'),
-    again && card(again, 'restart', /lesson/.test(again.label) ? again.label : 'Restart'),
+    again && card(again, 'restart', 'Restart'),
     how && card(how, 'how'),
     guide && card({ ...guide, hint: '' }, 'guide'),
     stats && card(stats, 'stats'),
@@ -355,25 +348,14 @@ function swipeToClose(box, close) {
 
 // Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
 function tipList(tips) {
-  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.node ? t.node() : t.fig ? makeFigure(t.fig).node : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
-}
-
-// A list of buttons that act without closing the dialog.
-function pickList(buttons) {
-  const list = el('div', { class: 'pick-list' });
-  for (const b of buttons) {
-    const node = el('button', { class: 'pick', type: 'button', text: b.label });
-    node.addEventListener('click', () => b.onTap());
-    list.append(node);
-  }
-  return list;
+  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.node ? t.node() : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
 }
 
 function dialog(opts) {
   const back = opts.back !== undefined ? opts.back : takeBack();
   // A page to read (only a Close button): its Close moves to a ✕ at the top, by ‹ Menu when
   // the menu opened it. A question keeps its buttons at the bottom.
-  const page = !opts.input && !opts.keypad && (!opts.actions || (opts.actions.length === 1 && opts.actions[0].label === 'Close' && !opts.actions[0].onTap));
+  const page = (!opts.actions || (opts.actions.length === 1 && opts.actions[0].label === 'Close' && !opts.actions[0].onTap));
   const s = scrim(true, opts.dismissable !== false);
   const box = el('div', { class: 'dialog' + (page ? ' page' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title });
   if (page) {
@@ -409,10 +391,10 @@ function dialog(opts) {
     box.append(dl);
   };
   // Pictures, each under a short heading: How to play, a rule at a time.
-  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), p.node ? p.node() : makeFigure(p.fig).node])));
+  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), p.node()])));
   if (opts.tips) box.append(tipList(opts.tips));
-  // A guide in levels: a tab for each (dots and a name), and under it that level's tips and
-  // puzzles. Beginner opens first.
+  // A guide in levels: a tab for each (dots and a name), and under it that level's tips.
+  // Beginner opens first.
   if (opts.levels) {
     const tabs = el('div', { class: 'levels', role: 'tablist', 'aria-label': 'Levels' });
     const pane = el('div', { class: 'level-pane', role: 'tabpanel' });
@@ -421,10 +403,7 @@ function dialog(opts) {
       const L = opts.levels[i];
       const parts = [];
       if (L.locked) parts.push(el('p', { class: 'level-locked', text: 'This level isn’t open yet.' }));
-      else {
-        parts.push(tipList(L.tips));
-        if (L.buttons && L.buttons.length) parts.push(el('h3', { class: 'level-sub', text: opts.sub || 'Puzzles' }), pickList(L.buttons));
-      }
+      else parts.push(tipList(L.tips));
       pane.replaceChildren(...parts);
       if (box.scrollTop > tabs.offsetTop) box.scrollTop = tabs.offsetTop;
     };
@@ -446,41 +425,6 @@ function dialog(opts) {
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
-  if (opts.buttons) box.append(pickList(opts.buttons));
-  // A number is typed on our own keypad rather than the phone's keyboard: on an
-  // installed iOS app the system keyboard can leave the page mis-sized afterwards.
-  let typed = '';
-  let press = null;
-  if (opts.keypad) {
-    const digits = String(opts.keypad.max).length;
-    const shown = el('div', { class: 'keypad-value empty', 'aria-live': 'polite', text: opts.keypad.placeholder || '' });
-    press = k => {
-      if (k === 'del') typed = typed.slice(0, -1);
-      else if (typed.length < digits) typed = (typed + k).replace(/^0+/, '');
-      shown.textContent = typed || opts.keypad.placeholder || '';
-      shown.classList.toggle('empty', !typed);
-    };
-    const pad = el('div', { class: 'keypad' });
-    for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0']) {
-      const b = k === 'del'
-        ? el('button', { class: 'key', type: 'button', 'aria-label': 'Delete', html: BACKSPACE })
-        : el('button', { class: 'key', type: 'button', text: k });
-      b.addEventListener('click', () => press(k));
-      pad.append(b);
-    }
-    box.append(shown, pad);
-  }
-  // A short line of words, such as a name: { placeholder, max, check(text) } where check returns
-  // why the words won't do ('' when they will). The main button waits until they will. This uses
-  // the phone's keyboard (a name needs letters), so the page is put back in place when it closes.
-  let field = null, why = null, words = () => (field ? field.value.trim() : '');
-  if (opts.input) {
-    field = el('input', { type: 'text', maxlength: String(opts.input.max || 30), placeholder: opts.input.placeholder || '',
-      autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', 'aria-label': opts.input.label || opts.title });
-    if (opts.input.value) field.value = opts.input.value;
-    why = el('p', { class: 'c field-why', 'aria-live': 'polite' });
-    box.append(field, why);
-  }
   const actions = page ? [] : opts.actions || [{ label: 'Close', primary: true }];
   // Three or more buttons are stacked, the main one on top, so none of them wraps.
   // opts.stick: the buttons stay in sight at the bottom of the card while the rest scrolls
@@ -489,50 +433,19 @@ function dialog(opts) {
   for (const a of actions) {
     const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
     b.addEventListener('click', () => {
-      if (a.primary && field && b.disabled) return;
-      const keep = a.onTap ? a.onTap(opts.keypad ? typed : field ? words() : undefined) : undefined;
-      if (keep !== false) { if (field) { field.blur(); window.scrollTo(0, 0); } closeNode(s); }
+      const keep = a.onTap ? a.onTap() : undefined;
+      if (keep !== false) closeNode(s);
     });
     if (a.primary) primary = b;
     row.append(b);
   }
   if (actions.length) box.append(row);
   s.append(box);
-  if (field) {
-    const judge = () => {
-      const w = words(), no = w ? (opts.input.check ? opts.input.check(w) : '') : '';
-      why.textContent = no;
-      if (primary) primary.disabled = !w || !!no;
-    };
-    field.addEventListener('input', judge);
-    field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (primary) primary.click(); } });
-    judge();
-    setTimeout(() => field.focus(), 0);
-  }
   // Keys for a desktop keyboard while this dialog is on top.
   s.onKey = e => {
-    if (e.key === 'Enter' && primary && e.target !== field) { e.preventDefault(); primary.click(); }
-    else if (press && /^[0-9]$/.test(e.key)) press(e.key);
-    else if (press && e.key === 'Backspace') press('del');
+    if (e.key === 'Enter' && primary) { e.preventDefault(); primary.click(); }
   };
   return () => closeNode(s);
-}
-
-// A choice that changes how a game is dealt (draw three, a level, a layout). With a game
-// under way, the player says whether it starts now, which counts this game as a loss, or
-// with the next game, which costs nothing. Otherwise it starts now.
-function change({ title, noun = 'game', underway, now, later }) {
-  if (!underway) { now(); return; }
-  dialog({
-    title,
-    text: `Start a new ${noun} now, or from your next ${noun}? Starting now counts this one as a loss.`,
-    center: true,
-    actions: [
-      { label: 'Cancel' },
-      { label: 'Start now', onTap: () => { if (refreshMenu) closeOverlays(); now(); } },
-      { label: `Next ${noun}`, primary: true, onTap: () => { later(); if (refreshMenu) refreshMenu(); } },
-    ],
-  });
 }
 
 function toast(text) {
@@ -604,49 +517,18 @@ const iosTab = (() => {
   return ios && !standalone;
 })();
 
-// ---------- strategy guides and lessons ----------
+// ---------- the strategy guide and How to play ----------
 
-// The bar above the table during a lesson: what to do, then how it went.
-function lessonBar(o) {
-  if (!o) { lessonEl.hidden = true; lessonEl.replaceChildren(); return; }
-  lessonEl.hidden = false;
-  lessonEl.classList.toggle('good', !!o.good);
-  const acts = (o.actions || []).map(a => {
-    const b = el('button', { class: 'lesson-btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
-    b.addEventListener('click', () => a.onTap());
-    return b;
-  });
-  lessonEl.replaceChildren(el('p', { class: 'lesson-title', text: o.title }), el('p', { class: 'lesson-text', text: o.text }));
-  if (acts.length) lessonEl.append(el('div', { class: 'lesson-acts' }, acts));
-}
-
-// One game's guide: its principles, then its lessons.
+// The game's guide: its tips in levels (Beginner, Intermediate, Advanced, Field guide).
 async function openGuide(id) {
   const back = takeBack();
   let guide = null;
   try { guide = await loadGuide(id); } catch (err) { console.error(err); }
   if (!guide) { toast('Couldn’t load this guide. Check your connection and try again.'); return; }
-  const lessons = guide.lessons || [];
-  if (guide.levels) {
-    const close = dialog({
-      title: guide.title,
-      // Card games and Mines play lessons on real deals; the board games, puzzles.
-      sub: lessonCount(id) ? 'Lessons' : 'Puzzles',
-      marked: guide.levels.filter(L => !L.mark).length,
-      levels: guide.levels.map((L, i) => ({
-        name: L.name, mark: L.mark, tips: L.tips, locked: isLocked(id, i),
-        buttons: L.puzzles.map(P => ({ label: `${lessonCount(id) ? 'Lesson' : 'Puzzle'} ${P.n + 1}: ${P.title}`, onTap: () => { close(); startLesson(id, guide, lessons.indexOf(P)); } })),
-      })),
-      fine: guide.fine,
-      back,
-    });
-    return;
-  }
-  const close = dialog({
+  dialog({
     title: guide.title,
-    text: lessons.length ? `${guide.tips.length} tips, then ${lessons.length} lessons you play on real games.` : '',
-    tips: guide.tips.map(t => ({ ...t, note: t.lesson != null ? `(Lesson ${t.lesson + 1})` : '' })),
-    buttons: lessons.map((L, n) => ({ label: `Lesson ${n + 1}: ${L.title}`, onTap: () => { close(); startLesson(id, guide, n); } })),
+    marked: guide.levels.filter(L => !L.mark).length,
+    levels: guide.levels.map((L, i) => ({ name: L.name, mark: L.mark, tips: L.tips, locked: isLocked(id, i) })),
     fine: guide.fine,
     back,
   });
@@ -661,17 +543,11 @@ async function openHowto(id, title, text, opts) {
   dialog({ title: h.title || title, panels: h.panels, fine: h.fine, back });
 }
 
-function startLesson(id, guide, n) {
-  if (current && current.def.id === id && current.game.startLesson) { current.game.startLesson(guide, n); return; }
-  pendingLesson = { id, guide, n };     // the game is still opening: it starts once it has
-}
-
 const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
-  sheet, dialog, toast, change, iosTab,
-  lesson: lessonBar,
+  sheet, dialog, toast, iosTab,
   guide: openGuide,
   howto: openHowto,
   home: () => closeOverlays(),     // one game: there is no game list to go back to
@@ -689,7 +565,7 @@ function settings(page) {
   return openSettings({
     game: current ? current.def : null,
     version: VERSION, standalone,
-    tiltTest, details, saveBackup, pickBackup,
+    details, saveBackup, pickBackup,
   }, page);
 }
 
@@ -767,8 +643,9 @@ function pickBackup() {
       rows: [
         ['Saved', d.saved],
         ['App version', d.version],
-        ['Games won', d.wins],
-        ['Games in progress', d.games],
+        ['Courses with a best time', d.courses],
+        ['Medals', d.medals],
+        ['Run part way down', d.run ? 'Yes' : 'No'],
       ],
       actions: [
         { label: 'Cancel' },
@@ -787,46 +664,6 @@ function pickBackup() {
   input.click();
 }
 
-// What this phone reports when it is tipped: a check ahead of the games steered by tilt.
-function tiltTest() {
-  const access = askMotion();            // first, while still inside the tap
-  const awake = keepAwake();
-  const lock = tryRotationLock();
-  const turned = () => {
-    const o = screen.orientation;
-    return o && o.type ? `${o.type.replace('-primary', '').replace('-secondary', ' (flipped)')}, ${o.angle}°` : String(window.orientation ?? 'unknown');
-  };
-  dialog({
-    title: 'Tilt test',
-    text: 'Tilt the phone and watch the numbers change.',
-    center: true,
-    rows: [
-      ['Access', 'asking'],
-      ['Side to side', '–'],
-      ['Front to back', '–'],
-      ['Per second', '–'],
-      ['Stays awake', 'asking'],
-      ['Screen turned', turned()],
-      ['Turn lock', 'asking'],
-    ],
-    actions: [{ label: 'Done', primary: true }],
-  });
-  const box = topOverlay();
-  const cells = box.querySelectorAll('dd');
-  const deg = v => `${v > 0 ? '+' : ''}${Math.round(v)}°`;
-  let count = 0, release = null;
-  access.then(v => { cells[0].textContent = v; });
-  awake.then(r => { cells[4].textContent = r.ok ? 'yes' : `no (${r.why})`; release = r.release || null; if (!box.isConnected && release) release(); });
-  lock.then(v => { cells[6].textContent = v; });
-  const stop = watchTilt(t => { count++; cells[1].textContent = deg(t.side); cells[2].textContent = deg(t.front); });
-  const timer = setInterval(() => {
-    if (!box.isConnected) { clearInterval(timer); stop(); if (release) release(); return; }
-    cells[3].textContent = count ? String(count) : 'none yet';
-    cells[5].textContent = turned();
-    count = 0;
-  }, 1000);
-}
-
 // ---------- routing ----------
 
 function closeCurrent() {
@@ -834,7 +671,6 @@ function closeCurrent() {
     try { current.game.destroy(); } catch (err) { console.error(err); }
     current = null;
   }
-  lessonBar(null);
   closeOverlays();
 }
 
@@ -857,9 +693,6 @@ async function openGame(def) {
     const game = new mod.default({ id: def.id, def, stage, shell });
     current = { def, game };
     game.start();
-    const L = pendingLesson;
-    pendingLesson = null;
-    if (L && L.id === def.id && game.startLesson) game.startLesson(L.guide, L.n);
   } catch (err) {
     console.error(err);
     if (token !== loadToken) return;
@@ -869,7 +702,6 @@ async function openGame(def) {
 
 // A handle for the browser console and for automated checks.
 window.slalom = { get game() { return current ? current.game : null; }, version: VERSION, settings };
-window.arcade = window.slalom;     // the name the browser checks from the arcade use
 
 // ---------- wiring ----------
 
@@ -886,7 +718,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 // A quiet note for menus and dialogs. Game moves make their own
 // sounds, and so do the choices in the sound sheet.
 document.addEventListener('click', e => {
-  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .set-row:not(.own-sound):not(div):not(label), .set-back, .menu-act, .btn, .key, .bar-btn, .seg button, .opp-seg button, .home-btn, .lesson-btn') : null;
+  const t = e.target instanceof Element ? e.target.closest('.sheet-item:not(.own-sound), .set-row:not(.own-sound):not(div):not(label), .set-back, .menu-act, .btn, .bar-btn, .seg button') : null;
   if (t) sound.play('tap');
 }, true);
 

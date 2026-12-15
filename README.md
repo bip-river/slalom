@@ -5,10 +5,12 @@ with its own Score (Crisp), medals up to Diamond, a trail map and a ghost of you
 An installable web app for iPhone (Share, then Add to Home Screen), plain JavaScript with no
 build step. Works offline once loaded.
 
-Slalom began as one of the games in the Arcade app (`bip-river/arcade`) and is made here now.
-It shares its services (sound and the Scores' engine, saves, vibration, settings, backup) with
-the arcade's games, and copies them over from the arcade.
-[SYNC.md](SYNC.md) says which files are this app's own and how the rest are brought over.
+Slalom began as one of the games in the Arcade app (`bip-river/arcade`). Since 0.7.0 every
+file here is Slalom's own: nothing is copied over from the arcade any more, and the arcade's
+leftovers (its launcher, lessons, puzzles, other games' pictures and fonts) are gone.
+`tests/app.test.mjs` fails if a js file is never imported, so unused code can't pile up again.
+After adding or removing a file, run `node tools/offline.mjs` to rewrite the offline list in
+`sw.js`.
 
 ## Run it
 

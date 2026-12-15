@@ -8,14 +8,14 @@ const fail = [];
 const ok = (cond, what) => { if (!cond) fail.push(what); };
 const G = fn => page.evaluate(fn);
 await page.goto(BASE + '#/slalom');
-await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
+await page.waitForFunction(() => window.slalom.game && window.slalom.game.S);
 await G(async () => {
   const m = await import('./js/games/slalom.js');
-  window.__auto = setInterval(() => { const g = window.arcade.game; if (g && g.S && !g.S.ended && !g.loop.held) m.steer(g.S, m.follow(g.S)); }, 8);
+  window.__auto = setInterval(() => { const g = window.slalom.game; if (g && g.S && !g.S.ended && !g.loop.held) m.steer(g.S, m.follow(g.S)); }, 8);
 });
 // courses 7 to 12: the banner names the new thing; a picture a few gates in
 for (let n = 7; n <= 12; n++) {
-  await page.evaluate(n => window.arcade.game.setRun('course', n), n);
+  await page.evaluate(n => window.slalom.game.setRun('course', n), n);
   await page.waitForTimeout(250);
   const banner = await G(() => document.querySelector('.rt-banner').textContent);
   console.log(`course ${n}:`, banner);
@@ -24,16 +24,16 @@ for (let n = 7; n <= 12; n++) {
   await page.locator('.rt-banner').click();
   // wait for the new thing to be in view
   await page.waitForFunction(() => {
-    const S = window.arcade.game.S, near = o => o.y > S.y + 15 && o.y < S.y + 70;
+    const S = window.slalom.game.S, near = o => o.y > S.y + 15 && o.y < S.y + 70;
     return S.ended || (S.patches.some(near) || S.ramps.some(near) || S.gates.some(g => (g.kind || g.w < 14) && near(g))) && S.y > 150;
   }, null, { timeout: 60000 });
   await page.screenshot({ path: `${SHOTS}/slalom-c${n}.png` });
-  if (n === 11) { await page.waitForFunction(() => window.arcade.game.S.air > 0.25 || window.arcade.game.S.ended, null, { timeout: 60000 }); await page.screenshot({ path: `${SHOTS}/slalom-air.png` }); }
+  if (n === 11) { await page.waitForFunction(() => window.slalom.game.S.air > 0.25 || window.slalom.game.S.ended, null, { timeout: 60000 }); await page.screenshot({ path: `${SHOTS}/slalom-air.png` }); }
 }
 // run course 7 to the end: a medal, and a ghost for next time
-await G(() => window.arcade.game.setRun('course', 7));
+await G(() => window.slalom.game.setRun('course', 7));
 await page.locator('.rt-banner').click();
-await page.waitForFunction(() => window.arcade.game.S.ended, null, { timeout: 60000 });
+await page.waitForFunction(() => window.slalom.game.S.ended, null, { timeout: 60000 });
 await page.waitForSelector('.dialog', { timeout: 5000 });
 await page.waitForTimeout(300);
 const end = await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog .sl-finish').innerText.replace(/\s+/g, ' ').slice(0, 160));
@@ -42,19 +42,19 @@ ok(/GOLD|DIAMOND/i.test(end), 'the line earns gold or better');
 await page.screenshot({ path: `${SHOTS}/slalom-medal.png` });
 await page.click('.dialog .btn >> text=Retry');
 await page.waitForTimeout(300);
-ok(await G(() => !!window.arcade.game.ghost && window.arcade.game.ghost.x.length > 100), 'the run was kept as a ghost');
+ok(await G(() => !!window.slalom.game.ghost && window.slalom.game.ghost.x.length > 100), 'the run was kept as a ghost');
 console.log('second time:', await G(() => document.querySelector('.rt-banner').textContent));
 // ski on along the line: the ghost keeps alongside, and a split gate (a quarter of the way down)
 // says how far behind or ahead of it you are (GAPS: only at the splits now)
 await page.locator('.rt-banner').click();
 await page.waitForTimeout(3500);
-const gh = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return p ? { ahead: p.y - g.S.y } : null; });
+const gh = await G(() => { const g = window.slalom.game, p = g.ghostAt(g.S.time); return p ? { ahead: p.y - g.S.y } : null; });
 ok(gh && Math.abs(gh.ahead) < 40, 'the ghost is skiing alongside: ' + JSON.stringify(gh));
 // it is a light, not a skier, shown only when near
-const near = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length }; });
+const near = await G(() => { const g = window.slalom.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length }; });
 ok(near.tail > 5 && near.show >= 0 && near.show <= 1, 'the ghost has a tail and a strength: ' + JSON.stringify(near));
-await page.waitForFunction(() => window.arcade.game.gapLast != null || window.arcade.game.S.ended, null, { timeout: 40000 });
-ok(await G(() => window.arcade.game.gapLast != null), 'a split gate showed the gap to the ghost');
+await page.waitForFunction(() => window.slalom.game.gapLast != null || window.slalom.game.S.ended, null, { timeout: 40000 });
+ok(await G(() => window.slalom.game.gapLast != null), 'a split gate showed the gap to the ghost');
 await G(() => clearInterval(window.__auto));
 await page.screenshot({ path: `${SHOTS}/slalom-ghost.png` });
 // the trail map, the same courses as a list, and the course of the day
@@ -72,7 +72,7 @@ await page.click('.sm-row >> text=Flag Alley');
 await page.waitForTimeout(400);
 await page.click('.btn >> text=Go');
 await page.waitForTimeout(300);
-ok(await G(() => window.arcade.game.S.mode === 'course' && !window.arcade.game.loop.held), 'Go from the card starts the course');
+ok(await G(() => window.slalom.game.S.mode === 'course' && !window.slalom.game.loop.held), 'Go from the card starts the course');
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(300);
 ok(await G(() => !!document.querySelector('.sm-list')), 'Courses opens the list it was left on');
@@ -88,7 +88,7 @@ await page.click('.sm-row >> text=Today');
 await page.waitForTimeout(400);
 await page.click('.btn >> text=Go');
 await page.waitForTimeout(300);
-ok(await G(() => window.arcade.game.S.mode === 'daily' && window.arcade.game.S.feat.length >= 1), 'today’s course is set');
+ok(await G(() => window.slalom.game.S.mode === 'daily' && window.slalom.game.S.feat.length >= 1), 'today’s course is set');
 await page.screenshot({ path: `${SHOTS}/slalom-today.png` });
 console.log(errors.length ? errors.join('\n') : 'no console errors');
 console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');

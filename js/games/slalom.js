@@ -21,7 +21,6 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { haptics } from '../core/haptics.js';
 import { realtime, tapToGo } from '../core/realtime.js';
-import { guideHint } from '../guides/index.js';
 import { drawScene } from './slalomart.js';
 import { setWho, SKIER as LOOK } from './slalomskier.js';
 import { drawnSize } from './slalompaper.js';
@@ -650,7 +649,7 @@ export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.
 export const bridgeAt = (c, x) => c.bridges.find(b => Math.abs(x - b.x) <= b.half) || null;
 // The summit's legs, top to bottom (Jack, 2026-12-11: 24 felt samey).
 const SUMMIT = [['moguls', 'flush'], ['fork', 'chute'], ['crest', 'berm'], ['cornice', 'ice'], ['ridge', 'tight'], ['landing', 'single']];
-// The courses as a set (element 19, defaults as today until Jack picks).
+// The courses as a set (element 19; Jack's picks).
 // order: 'today', or 'climb': Black and Double black re-ordered by how hard they measured
 //   for a thumb that lags a quarter second and wanders, each run's mixed course kept last;
 //   how hard (t) stays with the place in the run, so each course is still a step harder.
@@ -2009,7 +2008,7 @@ export function follow(S) {
   return aim;
 }
 
-// ---------- scoring (element 20; defaults as today until Jack picks) ----------
+// ---------- scoring (element 20; Jack's picks) ----------
 // past: seconds over the hint line's own time that earn a fourth medal, Diamond, once you
 //   have gold (null = no such medal). next: the finish card names your nearest next goal.
 // retry: one tap starts a course over (no question asked). challenge: each course gets a
@@ -2216,7 +2215,7 @@ export function valid(S) {
 }
 
 // 0:31.42
-// ---------- the top bar (element 21; defaults as today until Jack picks) ----------
+// ---------- the top bar (element 21; Jack's picks) ----------
 // items: 'today' (Gate, Missed, Time) or 'goal' (Gate, Time, and the next medal you haven't won
 // on this course with its time, as "Gold 0:24.5"; your best once you've won them all). A miss
 // adds its seconds to the Time either way. flash: for a moment after a miss, the Time reads
@@ -2271,7 +2270,7 @@ export function stripOf(S, paceY = null) {
   };
 }
 
-// ---------- start and finish cards (element 22; defaults as today until Jack picks) ----------
+// ---------- start and finish cards (element 22; Jack's picks) ----------
 // start: 'text' (today) or 'picture': the start card shows the course's new thing in a little
 // moving picture, the hint line skiing through it (the real drawing, from the course itself).
 // chips: the start and finish cards show the four goals as a row of chips, ticked when done,
@@ -2720,7 +2719,25 @@ export function ghostTimeAt(G, y) {
 // a kept daily run is today's course only if it was skied on today's version of the daily courses
 const sameDaily = (kept, S) => kept.day === S.day && (kept.v || 1) === DAILY.v;
 export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
-const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
+// where a finished run is kept as a ghost (exported for the sweep's test)
+export const ghostKeyOf = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
+// A course relaid gets a new ghost key (GHOST_V, layoutTag), and its old ghost would stay in
+// storage for good. Once a launch, every kept ghost no course can use any more is cleared.
+// storage: localStorage, or a stand-in in the tests. Returns the keys cleared.
+export function sweepGhosts(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) return [];
+  const NS = 'slalom:', live = new Set([ghostKeyOf({ mode: 'daily' })]);
+  for (let n = 1; n <= lastCourse(); n++) live.add(ghostKeyOf({ mode: 'course', course: n }));
+  const gone = [];
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k && k.startsWith(NS + 'slalom:ghost:') && !live.has(k.slice(NS.length))) gone.push(k);
+    }
+    for (const k of gone) storage.removeItem(k);
+  } catch { /* private browsing or a locked store: nothing to clear */ }
+  return gone;
+}
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -2823,6 +2840,7 @@ export default class Slalom {
       { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
       { id: 'runs', label: 'Courses', onTap: () => this.pickRun() },
     ]);
+    sweepGhosts();
     const saved = store.get('save:slalom');
     if (valid(saved) && !saved.ended && (saved.mode !== 'daily' || saved.day === dayOf())) {
       this.S = saved;
@@ -3408,10 +3426,10 @@ export default class Slalom {
       }
       // The kept ghost is the best run there is a recording of (whichever ghost this run raced).
       if (this.tape && this.tape.x.length) {
-        const kept = store.get(ghostKey(S));
+        const kept = store.get(ghostKeyOf(S));
         if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
           const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
-          try { store.set(ghostKey(S), run); } catch { /* no room: the run still counts */ }
+          try { store.set(ghostKeyOf(S), run); } catch { /* no room: the run still counts */ }
           if (!this.ghost || !this.ghost.pace) this.ghost = run;
         }
       }
@@ -3452,7 +3470,7 @@ export default class Slalom {
     const S = this.S;
     this.ghost = null;
     if (!S || !timed(S) || S.practice) return;
-    const kept = store.get(ghostKey(S));
+    const kept = store.get(ghostKeyOf(S));
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || sameDaily(kept, S))) this.ghost = kept;
     const won = statsOf(S.mode, S.course).medal || 0;
     this.ghostVs = 'your best';
@@ -3686,7 +3704,7 @@ export default class Slalom {
         : { label: 'Pace ghost', hint: this.ghostMode !== 'off' ? 'On' : 'Off', onTap: () => this.setPace(this.ghostMode === 'off' ? 'next' : 'off') },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
-      { label: 'Strategy', hint: guideHint('slalom'), onTap: () => this.shell.guide('slalom') },
+      { label: 'Strategy', hint: 'Guide', onTap: () => this.shell.guide('slalom') },
     ];
   }
 

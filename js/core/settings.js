@@ -1,5 +1,5 @@
-// Settings: one page for everything that is not a game. This copy is Slalom's own (it began as
-// the arcade's js/core/settings.js at 0.61.0; the sync no longer brings it over).
+// Settings: one page for everything that is not a game (it began as the arcade's
+// js/core/settings.js at 0.61.0).
 // Sound (volume, music, lead,
 // ambience), saves, and help, as grouped rows in the iPhone manner; Music and About
 // are pages of their own, reached by a row and left by the link at the top.
@@ -39,7 +39,7 @@ export function soundSummary() {
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
-//        guides(), listen(), tiltTest(), details(), saveBackup(), pickBackup() }
+//        details(), saveBackup(), pickBackup() }
 // page: 'home' | 'music' | 'about', the page to open on.
 export function openSettings(ctx, page = 'home') {
   const overlay = document.getElementById('overlay');
@@ -231,7 +231,7 @@ export function openSettings(ctx, page = 'home') {
 
     backup() {
       return ['Backup', [
-        note('Your wins, games in progress and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
+        note('Your best times, medals, ghosts and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
         ...group('',
           row('Save a backup', '', () => ctx.saveBackup(), { chev: false, art: 'save' }),
           row('Restore a backup', '', () => ctx.pickBackup(), { chev: false, art: 'open' })),

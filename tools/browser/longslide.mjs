@@ -5,19 +5,19 @@ import { launch, phone, BASE } from './lib.mjs';
 const browser = await launch();
 const { page, errors } = await phone(browser);
 await page.goto(BASE + '#/slalom');
-await page.waitForFunction(() => window.arcade.game && window.arcade.game.S);
-await page.evaluate(() => window.arcade.game.setRun('open'));
+await page.waitForFunction(() => window.slalom.game && window.slalom.game.S);
+await page.evaluate(() => window.slalom.game.setRun('open'));
 const box = await page.locator('.sl-wrap').boundingBox();
 await page.locator('.rt-banner').click();
 await page.mouse.move(box.x + 195, box.y + 400);
 await page.mouse.down();
 const read = () => page.evaluate(async () => {
   const { sound } = await import('./js/core/sound.js');
-  return { state: sound.state, playing: sound.playing, gates: window.arcade.game.S.made, ended: window.arcade.game.S.ended };
+  return { state: sound.state, playing: sound.playing, gates: window.slalom.game.S.made, ended: window.slalom.game.S.ended };
 });
 await page.evaluate(async () => {
   const m = await import('./js/games/slalom.js');
-  const g = window.arcade.game;
+  const g = window.slalom.game;
   setInterval(() => { if (!g.S.ended) m.steer(g.S, m.follow(g.S)); }, 8);
 });
 await page.waitForTimeout(3000);

@@ -88,7 +88,6 @@ const levels = () => [
 export const guide = {
   game: 'slalom',
   title: 'Skiing Slalom well',
-  get levels() { return levels().map(L => ({ ...L, puzzles: [] })); },
+  get levels() { return levels(); },
   get tips() { return this.levels.flatMap(L => L.tips); },
-  lessons: [],
 };
