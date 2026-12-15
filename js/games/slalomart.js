@@ -11,8 +11,9 @@ import * as TH from './slalomthings.js';
 import * as K from './slalomkit.js';
 import * as LF from './slalomlift.js';
 import * as BR from './slalomwildart.js';
+import * as VA from './slalomvisitart.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
-import { WILD, FOG, wakeOf, fogAt, auroraOn } from './slalomwild.js';
+import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOn } from './slalomwild.js';
 export { GROUND, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -20,7 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellsOn, passed } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -604,6 +605,16 @@ function skierShade(S, o) {
   return sun ? { ...sun, k: Math.min(1.6, sun.k * 0.7) } : { a: 0, k: 1, alpha: 0 };
 }
 
+// lights at the lift stations (in station units, drawn at 1.3 a hill unit about the middle) and
+// the visitors' (slalomvisitart.js), in hill units
+function worksLights(S, top, bottom) {
+  const out = [];
+  for (const l of S.lifts || []) for (const end of ['top', 'bottom']) {
+    if (l[end] == null || l[end] < top - 40 || l[end] > bottom + 30 || !l.look) continue;
+    for (const p of LF.lightsOf(end, l.look, end === 'top' ? l.work : l.look.up)) out.push({ ...p, x: WIDE_ / 2 + p.x * 1.3, y: l[end] + p.y * 1.3, r: p.r * 1.3 });
+  }
+  return out.concat(VA.lightsOf(S, top, bottom));
+}
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
@@ -654,8 +665,22 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     const xs = q.kind === 'single' ? [[q.pole, q.y]] : q.kind === 'closed' ? [[q.x, q.y - q.h / 2], [q.x, q.y + q.h / 2]] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [[a.x - a.w / 2, q.y], [a.x + a.w / 2, q.y]]);
     for (const [x, py] of xs) { lamps.push([sx(x), sy(py) - 6 * u]); hole(sx(x), sy(py) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
   }
+  // the Open hill's own lights: floodlights and windows at the lift stations, the groomer's
+  // lamps thrown down the hill ahead of it, a warming hut's windows
+  const more = lampOnly ? [] : worksLights(S, top, bottom);
+  for (const p of more) {
+    if (p.beam) { d.save(); d.translate(sx(p.x), sy(p.y)); d.rotate(-p.beam.ang); d.scale(0.42, 1); hole(0, p.beam.len * 0.5 * u, p.beam.len * 0.62 * u, p.a); d.restore(); }
+    else hole(sx(p.x), sy(p.y), p.r * u, p.a * mix(0.75, 1));
+  }
   d.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0); g.restore();
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade;
+  for (const p of more) if (p.glow) {
+    const r = Math.max(2, p.r) * u, gr = g.createRadialGradient(sx(p.x), sy(p.y), 0, sx(p.x), sy(p.y), r), c = p.color || '255,220,160';
+    gr.addColorStop(0, `rgba(${c},${0.85 * p.a})`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(sx(p.x), sy(p.y), r, 0, 7); g.fill();
+  }
+  g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
   for (const [x, y] of lamps) {
     const gr = g.createRadialGradient(x, y, 0, x, y, 3 * u);
@@ -668,6 +693,17 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     P.layer(g, u, () => g.roundRect(x - 0.7 * u, y - 0.3 * u, 1.4 * u, 1.8 * u, 0.5 * u), 'accent', '#ffd98a', 0.4);
     P.layer(g, u, () => g.rect(x - 0.8 * u, y - 0.55 * u, 1.6 * u, 0.4 * u), 'accent', INK, 0.2);
   }
+}
+
+// a stash's trees are drawn as the run's own firs are (kept, so each keeps its look)
+const STASHED = new WeakMap();
+const stashTree = t => { let o = STASHED.get(t); if (!o) { o = { kind: 'tree', x: t.x, y: t.y, r: t.r }; STASHED.set(t, o); } return o; };
+// tree wells show once they count (WELLS.from), coming in over a second and a half
+const WELLS_AT = new WeakMap();
+function wellsFade(S) {
+  if (S.mode !== 'open' || !wellsOn(S, (S.from || 0) + passed(S))) { WELLS_AT.delete(S); return 0; }
+  if (!WELLS_AT.has(S)) WELLS_AT.set(S, S.time < 2 ? -9 : S.time);
+  return Math.min(1, (S.time - WELLS_AT.get(S)) / 1.5);
 }
 
 // view: { w, h, dpr, unit }. S: the run. o: { x, y } where to draw the skier (between two
@@ -765,7 +801,9 @@ export function drawScene(g, view, S, o) {
 
   for (const l of S.landings || []) if (l.how !== 'in' && l.y > top - 4 && l.y < bottom + 4) { g.save(); g.translate(sx(l.x), sy(l.y)); landGouge(g, u, l); g.restore(); }
 
-  // the shadows of trees and rocks, and the hollow round each one's foot
+  // the shadows of trees and rocks, and the hollow round each one's foot (up top on the Open
+  // hill, a fir's tree well round it: they come in softly as they start to count)
+  const wells = wellsFade(S);
   for (const t of S.obs) {
     if (t.kind === 'log' || t.kind === 'block' || t.y < top - 6 || t.y > bottom + 12) continue;
     g.save(); g.translate(sx(t.x), sy(t.y));
@@ -773,6 +811,7 @@ export function drawScene(g, view, S, o) {
     if (t.kind === 'tree' || t.kind === 'birch') {
       // the tree's own silhouette laid on the snow (slalomtrees.js), then its hollow
       TR.drawShadow(g, u, S, t, t.big ? 1.75 : 1.3, shadowsAt(S, o, t.x, t.y), dpr);
+      if (wells && t.kind === 'tree') { g.globalAlpha = wells; VA.drawWell(g, u, 0, 0, hitRadius(t) + WELLS.ring); g.globalAlpha = 1; }
       P.foot(g, u, hitRadius(t), tall, []);
     } else if (t.kind === 'rock') {
       TH.drawRockShadow(g, u, S, t, 1.25 * P.drawnSize('rock', n) / 1.075, shadowsAt(S, o, t.x, t.y), dpr);
@@ -855,8 +894,18 @@ export function drawScene(g, view, S, o) {
 
   // a grizzly's den: a drift you'd hardly see (or the hole she came out of)
   for (const d of S.dens || []) if (d.y > top - 8 && d.y < bottom + 8) { g.save(); g.translate(sx(d.x), sy(d.y)); BR.drawDen(g, u, d, S.time, WILD.look || 1); g.restore(); }
+  // the Open hill's visitors, on the snow: corduroy, a sluff, a powder stash, a hut's yard,
+  // ptarmigan sitting tight (and a stash's tree line's shadows)
+  const visits = (S.visits && S.visits.items) || [];
+  for (const it of visits) {
+    if (it.y1 != null && (it.y1 < top - 12 || it.y0 > bottom + 12)) continue;
+    VA.drawGround(g, u, S, it, sx, sy, top, bottom, !!o.calm);
+    if (it.kind === 'stash') for (const t of it.trees) if (t.y > top - 6 && t.y < bottom + 12) { g.save(); g.translate(sx(t.x), sy(t.y)); TR.drawShadow(g, u, S, stashTree(t), 1.3, shadowsAt(S, o, t.x, t.y), dpr); P.foot(g, u, t.r, 8, []); g.restore(); }
+  }
   // everything standing on the snow, far to near
   const things = [];
+  const night = darkOf(S, o);
+  for (const it of visits) for (const v of VA.standing(S, it, u, sx, sy, top, bottom, !!o.calm, night)) things.push(v.tree ? { y: v.y, t: stashTree(v.tree) } : v.bonus ? { y: v.y, bonus: v.bonus } : { y: v.y, visit: v });
   if (S.bear && S.bear.y > top - 10 && S.bear.y < bottom + 10) things.push({ y: S.bear.y, bear: S.bear });
   for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
@@ -885,9 +934,16 @@ export function drawScene(g, view, S, o) {
       else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); TH.drawLog(g, u, S, it.t, dpr); }
       else if (k === 'rock') TH.drawRock(g, u, S, it.t, 1.25 * P.drawnSize('rock', n) / 1.075, dpr);
       else if (k === 'tower') K.drawTower(g, u * 1.3, P.LIFT.scale, hitRadius(it.t) / 1.3, P.LIFT.pad, towerNo(S, it.t), dpr);
+    } else if (it.visit) {
+      it.visit.draw(g);
+    } else if (it.bonus) {
+      // a powder stash's bonus gate: a gate's own flags, in gold
+      const q = it.bonus, pu = u * GATES.size, gold = q.got ? '#e7b84a' : '#c9962e';
+      for (const side of [-1, 1]) { g.save(); g.translate(sx(q.x + side * q.w / 2), sy(q.y)); P.pole(g, pu, gold, -side, 1, S.time, q.y + side, null, false, 0, 0); g.restore(); }
+      VA.bonusSparks(g, u, q, sx, sy, S.time);
     } else if (it.bear) {
       g.translate(sx(it.bear.x), sy(it.bear.y));
-      BR.drawBear(g, u, it.bear, S.time, wakeOf(S, it.bear), !!o.calm);
+      BR.drawBear(g, u, it.bear, S.time, wakeOf(S, it.bear), !!o.calm, crouchOf(S, it.bear), leapOf(S, it.bear));
     } else if (it.station) {
       g.translate(sx(WIDE_ / 2), sy(it.y));
       LF.drawStation(g, u * 1.3, P.LIFT.scale, it.station, it.l.look, it.station === 'top' ? it.l.work : it.l.look.up, dpr);
@@ -988,7 +1044,7 @@ export function drawScene(g, view, S, o) {
         skimSpray(g, u, S, k * u, -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading, Math.max(0, Math.min(1, (S.speed / (S.sinkAt || POND.sink) - 1) / 0.8)));
       }
       if (S.down === 0 && onSlush(S, o.y)) inSlush(g, u, S, k * u, -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading);
-      if (S.down === 0 && under(S) === 'deep') {
+      if (S.down === 0 && (under(S) === 'deep' || (S.powder != null && S.time - S.powder < 0.05))) {   // (or a powder stash's deep snow)
         // in deep snow the skis are under it: snow over the tips and tails, and a bow wave
         const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading;
         g.save(); g.rotate(head);
@@ -1025,11 +1081,22 @@ export function drawScene(g, view, S, o) {
     g.save(); g.beginPath(); g.rect(-1e4, sy(Math.max(top, a)), 2e4, sy(Math.min(bottom, b)) - sy(Math.max(top, a))); g.clip();
     P.chairs(g, u, sx, sy, top, bottom, S.time, cable, l.look ? { seats: LF.seatsOf(l.look.kind), up: l.look.up } : undefined); g.restore();
   }
+  // ptarmigan put up, in the air over everything
+  for (const it of visits) if (it.kind === 'birds' && it.state === 'up') VA.drawFlying(g, u, S, it, sx, sy, !!o.calm);
   // a whiteout: the hill white ahead of you (the Open hill's cloud)
-  if (S.fogs && S.fogs.length) BR.drawFog(g, w, view.h, u, sy(o.y), fogAt(S, o.y), FOG.see, S.time);
+  if (S.fogs && S.fogs.length) {
+    const fk = fogAt(S, o.y);
+    BR.drawFog(g, w, view.h, u, sy(o.y), fk, FOG.see, o.calm ? 0 : S.time);
+    // the next gate's markers through the white
+    const q = S.gates[S.next];
+    if (q && fk > 0.05) {
+      const pts = q.kind === 'single' ? [[q.pole, q.y]] : q.kind === 'closed' ? [[q.x, q.y - q.h / 2], [q.x, q.y + q.h / 2]] : [q, q.alt, q.alt2].filter(Boolean).flatMap(a => [[a.x - a.w / 2, q.y], [a.x + a.w / 2, q.y]]);
+      BR.drawFogMarks(g, u, pts.map(([x, y]) => [sx(x), sy(y) - 5.2 * u * GATES.size * 0.75]), q.n % 2 ? RED : NAVY, fk, S.time);
+    }
+  }
   // she's behind you, off the top: where she is, at the top edge
-  if (S.bear && S.bear.y < top + 2 && ['run', 'lunge', 'miss'].includes(S.bear.phase) && top - S.bear.y < 70) {
-    g.save(); g.translate(0, sy(top)); BR.drawBehind(g, u, sx(S.bear.x), clamp01(1 - (top - S.bear.y) / 70), S.time); g.restore();
+  if (S.bear && S.bear.y < top + 2 && ['run', 'gather', 'lunge', 'miss'].includes(S.bear.phase) && top - S.bear.y < 70) {
+    g.save(); g.translate(0, sy(top)); BR.drawBehind(g, u, sx(S.bear.x), clamp01(1 - (top - S.bear.y) / 70), S.time, S.bear.phase === 'gather' || S.bear.phase === 'lunge'); g.restore();
   }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;

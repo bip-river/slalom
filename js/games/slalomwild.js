@@ -16,16 +16,31 @@ import { clamp } from '../core/util.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-// on: dens at all. from: no den before this gate. gap: gates between dens, at least (and up to
-// twice that). chance: how many of those chances get a den. near: how close you pass to break it.
-// wake: seconds from the snow giving way to her running. pace: her speed against yours. min/max:
-// her speed, in hill units a second, never less / more. grip: how fast she can change direction
-// across the hill (you're quicker). lunge: how close she gets before she lunges; reach: how close
-// a lunge has to come to knock you down. chase: how long she keeps it up (seconds of running).
-// tries: lunges before she gives up. look: how easy the den is to see (1 as built; the options
-// page can turn it up). view: how far down the screen you ride while she's after you, so you
-// can see her coming (0.2: a fifth of the screen lower). force: (the options page) the next chance always a den, soon.
-export const WILD = { on: true, from: 60, gap: 50, chance: 0.55, near: 3.6, wake: 1.5, pace: 1.45, min: 38, max: 115, grip: 60, lunge: 9, reach: 3.2, chase: 8, tries: 3, force: false, look: 1, view: 0.2 };
+// on: dens at all. from: no den before this gate. gap: gates between chances of a den, at least
+// (and up to twice that); chance: how many of those chances get one (with gap 160 and chance .67,
+// about one den every 360 gates: Jack's pick, 2026-12-15 3:24 PM MT). near: how close you pass to
+// break it. wake: seconds from the snow giving way to her running. pace: her speed against yours
+// while she closes in; min/max: never slower / faster than this (hill units a second). grip: how
+// fast she can change direction across the hill (you're five times quicker).
+// The chase (Jack: "it's not always possible to avoid getting caught and still go through all the
+// gates; this needs to be possible for really good players; if a player is not really good, they
+// can still get lucky"): she closes in, then stalks you a few lengths back (spring: how close).
+// She springs only just after you pass a gate, so there's always room before the next one: she
+// gathers herself (gather: seconds, a crouch and a growl you can see and hear), then leaps for where
+// you'd be if you kept on for the next gate (fly: seconds in the air). Jink off that line while she
+// crouches and she sails past; keep going straight for the gate and she has you, unless she
+// misjudges (miss: how far off she can be, from the run's seed: luck). reach: how close a leap has
+// to come. lane: gates after the den with nothing but gates and open snow (no things), and clear:
+// trees and rocks cleared each side of the line down them, so there is room to jink. tries: leaps
+// before she gives up; chase: seconds of running before she gives up anyway. track: how much
+// quicker she turns running along your tracks than off them (in the leap, not at all).
+// look: how easy the den is to see (1 as built). view: how far down the screen you ride while she's
+// after you, so you can see her coming. force: (the options page) a den soon, every time.
+export const WILD = {
+  on: true, from: 90, gap: 160, chance: 0.67, near: 3.6, wake: 1.3, pace: 1.7, min: 38, max: 130, grip: 60,
+  spring: 15, gather: 0.36, fly: 0.24, room: 0.3, reach: 3, miss: 2.2, lane: 8, clear: 14, tries: 2, chase: 9, track: 4,
+  force: false, look: 1, view: 0.2,
+};
 export const setWild = o => Object.assign(WILD, o);
 
 // A whiteout: now and then a cloud comes down on the hill for a few gates and you can see only a
@@ -64,37 +79,40 @@ function fogStep(S) {
 
 // ---------- placing dens ----------
 
-// the gate number you're heading for
+// the gate you're heading for
 const gateNo = S => (S.gates[S.next] ? S.gates[S.next].n : 0);
-// is (x, y) a quiet bit of open snow: nothing standing near, not on water, ice, a ramp, a crest?
-function quiet(S, x, y) {
-  if (x < 10 || x > 90) return false;
-  for (const o of S.obs) if (Math.abs(o.y - y) < 12 && Math.hypot(o.x - x, o.y - y) < (o.r || 2) + 7) return false;
-  for (const g of S.gates) if (Math.abs(g.y - y) < 9) return false;
-  for (const k of ['ponds', 'chutes', 'walls', 'flats', 'slush', 'ridges']) for (const p of S[k] || []) if (p.y0 != null && y > p.y0 - 12 && y < p.y1 + 12) return false;
-  for (const k of ['ramps', 'crests', 'cornices', 'creeks']) for (const p of S[k] || []) if (Math.abs(p.y - y) < 30) return false;
-  for (const p of S.patches || []) if (Math.abs(p.y - y) < (p.ry || 0) + 6 && Math.abs(p.x - x) < (p.rx || 0) + 6) return false;
-  for (const l of S.lakes || []) if (y > l.y0 - 10 && y < l.y1 + 10) return false;
-  for (const l of S.lifts || []) if (y > l.y0 - 25 && y < l.y1 + 25) return false;
+const AREAS = ['ponds', 'chutes', 'walls', 'flats', 'slush', 'ridges', 'lakes', 'gusts'];
+const LINES = ['ramps', 'crests', 'cornices', 'creeks'];
+// is the hill between y0 and y1 open snow, with nothing on it but gates and trees: no water, ice,
+// ramp, crest, chute, lift...? (somewhere to be chased)
+function open(S, y0, y1) {
+  for (const k of AREAS) for (const p of S[k] || []) if (p.y0 != null && p.y1 > y0 - 12 && p.y0 < y1 + 12) return false;
+  for (const k of LINES) for (const p of S[k] || []) if (p.y > y0 - 30 && p.y < y1 + 12) return false;
+  for (const p of S.patches || []) if (p.y + (p.ry || 0) > y0 - 6 && p.y - (p.ry || 0) < y1 + 6) return false;
+  for (const l of S.lifts || []) if (l.y1 > y0 - 25 && l.y0 < y1 + 25) return false;
+  for (const v of (S.visits && S.visits.items) || []) if (v.y1 > y0 - 20 && v.y0 < y1 + 20 && v.kind !== 'birds' && v.kind !== 'fox') return false;
   return true;
 }
+// a plain gate: two flags, no fork, no flush, no pond to set up for
+const plain = g => g && !g.kind && !g.alt && !g.setup && !g.single;
 // Ski ahead on a copy (the hint line) and put a den on that line between two gates well out of
-// sight. sim: { step, follow, steer } (slalomski's, passed in so the two files don't need each
-// other). The copy skis a little each frame (JOB.per steps), so a den costs no dropped frame; it
-// is kept beside the run, never in it (a save doesn't carry it: it starts again).
-const JOB = { per: 90, most: 60 * 12 };
+// sight, at the top of a lane of plain gates. sim: { step, follow, steer } (slalomski's, passed in
+// so the two files don't need each other). The copy skis a little each frame (JOB.per steps), so a
+// den costs no dropped frame; it is kept beside the run, never in it (a save doesn't carry it: it
+// starts again).
+const JOB = { per: 90, most: 60 * 20 };
 const jobs = new WeakMap();
-function denJob(S) {
+function denJob(S, n0) {
   const { look, ...rest } = S;
   const C = structuredClone(rest);
   C.planner = true; C.look = null; C.gen = { ...C.gen, y: 1e9 }; C.bear = null; C.dens = []; C.wild = null;
-  return { C, n0: gateNo(S) + 4, path: [], i: 0 };
+  return { C, n0, path: [], i: 0 };
 }
 // on: undefined while it skis on, null if there's no den to be had, else the den
 function denOn(S, J, sim) {
-  const C = J.C;
+  const C = J.C, end = J.n0 + 2 + WILD.lane;
   for (let k = 0; k < JOB.per; k++, J.i++) {
-    if (C.ended || J.i >= JOB.most || gateNo(C) > J.n0 + 3) return denAt(S, J);
+    if (C.ended || J.i >= JOB.most || gateNo(C) > end || !C.gates[C.next]) return denAt(S, J);
     sim.steer(C, sim.follow(C));
     const ev = sim.step(C, 1 / 60);
     if (ev.some(e => e.fall || (e.gate && !e.made))) return null;   // (a line the copy couldn't ski: not here)
@@ -102,16 +120,48 @@ function denOn(S, J, sim) {
   }
   return undefined;
 }
-function denAt(S, J) {
-  for (let k = J.n0; k < J.n0 + 3; k++) {
-    const a = S.gates.find(g => g.n === k), b = S.gates.find(g => g.n === k + 1);
-    if (!a || !b || a.kind === 'closed' || b.kind === 'closed' || a.alt || b.alt) continue;
-    const y = a.y + (b.y - a.y) * (0.45 + 0.15 * hash(S.seed * 0.7 + k));
-    const p = J.path.find(q => q[1] >= y);
-    if (!p || !quiet(S, p[0], p[1])) continue;
-    return { x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10, n: k, state: 'sleep' };
+// Ask the setter for a lane: the next few gates it lays out are plain (addGate, G.den).
+function askLane(S) {
+  const G = S.look ? S.look.P.gen : S.gen;
+  G.den = WILD.lane + 3;
+}
+// the first gate of a lane the setter has laid out, far enough ahead of you (or null)
+function laneOf(S, at) {
+  let run = 0, first = null;
+  for (const g of S.gates) {
+    if (g.n < at + 3) continue;
+    if (g.den && plain(g)) { if (!run) first = g; run++; if (run >= WILD.lane + 2) return first; } else run = 0;
   }
   return null;
+}
+// where the copy was at y
+const pathX = (path, y) => { const i = path.findIndex(q => q[1] >= y); return i < 0 ? null : path[i][0]; };
+function denAt(S, J) {
+  const k = J.n0;
+  const a = S.gates.find(g => g.n === k), b = S.gates.find(g => g.n === k + 1), z = S.gates.find(g => g.n === k + 1 + WILD.lane);
+  if (!a || !b || !z || !open(S, a.y - 8, z.y + 4)) return null;
+  const y = a.y + (b.y - a.y) * (0.45 + 0.15 * hash(S.seed * 0.7 + k));
+  const x = pathX(J.path, y), xz = pathX(J.path, z.y);
+  if (x == null || xz == null || x < 10 || x > 90) return null;
+  // room to jink: the trees and rocks near the line down the lane go (out of sight, never seen)
+  const clear = { y0: Math.round(y - 6), y1: Math.round(z.y + 4), pts: J.path.filter((q, i) => q[1] >= y - 8 && q[1] <= z.y + 6 && i % 6 === 0).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]) };
+  (S.clears || (S.clears = [])).push(clear);
+  clearOut(S);
+  return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, n: k, state: 'sleep', lane: z.n };
+}
+// what stands in a den's lane goes (each step, as the setter may lay the same trees out again)
+function clearOut(S) {
+  if (!S.clears || !S.clears.length) return;
+  S.clears = S.clears.filter(c => c.y1 > S.y - 20);
+  for (const c of S.clears) {
+    S.obs = S.obs.filter(o => {
+      if (o.kind === 'block' || o.kind === 'tower' || o.y < c.y0 || o.y > c.y1) return true;
+      if (c.box) return o.x < c.box[0] - (o.r || 2) || o.x > c.box[1] + (o.r || 2);   // (a visitor's clearing: slalomvisits.js)
+      let near = Infinity;
+      for (const q of c.pts) if (Math.abs(q[1] - o.y) < 8) near = Math.min(near, Math.abs(q[0] - o.x));
+      return near > WILD.clear + (o.r || 2);
+    });
+  }
 }
 
 // ---------- each step ----------
@@ -122,22 +172,30 @@ export function wildStep(S, dt, ev, sim) {
   const W = S.wild || (S.wild = { next: WILD.from + Math.floor(hash(S.seed * 0.31) * WILD.gap) });
   fogStep(S);
   if (S.fogs) S.fogs = S.fogs.filter(f => f.y1 > S.y - 120);
+  // (the clearings are kept whether or not there are grizzlies: the visitors make them too)
+  clearOut(S);
   if (!WILD.on) return null;
   S.dens = S.dens || [];
-  // a den ahead, now and then
+  // a den ahead, now and then: when one's due, the setter lays out a lane of plain gates, and the
+  // den goes at its top, on the hint line
   const at = gateNo(S);
-  if (WILD.force && !W.forced && S.started && !S.bear && !S.dens.some(d => d.state === 'sleep')) { W.next = at; W.forced = true; }
-  if (at >= W.next && !S.bear) {
-    const lucky = WILD.force || hash(S.seed * 1.37 + W.next * 0.71) < WILD.chance;
+  if (WILD.force && !W.forced && S.started && !S.bear && !W.ask && !S.dens.some(d => d.state === 'sleep')) { W.next = at; W.forced = true; }
+  if (at >= W.next && !S.bear && !W.ask) {
+    if (WILD.force || hash(S.seed * 1.37 + W.next * 0.71) < WILD.chance) { askLane(S); W.ask = at; }
+    else W.next = at + Math.round(WILD.gap * (1 + hash(S.seed + at * 0.37)));
+  }
+  if (W.ask != null && !S.bear) {
     let J = jobs.get(S);
-    if (lucky && !J) jobs.set(S, J = denJob(S));
-    const den = lucky ? denOn(S, J, sim) : null;
-    if (den === undefined) return bearOn(S, dt, ev);
-    jobs.delete(S);
-    if (den) S.dens.push(den);
-    if (den || !lucky) W.next = at + Math.round(WILD.gap * (1 + hash(S.seed + at * 0.37)));
-    else W.next = at + 1;   // (nowhere quiet on the line just there: try again at the next gate)
-    if (den && WILD.force) W.forced = false;   // (the page's button: another after this, if asked again)
+    if (!J) { const L = laneOf(S, at); if (L) jobs.set(S, J = denJob(S, L.n)); }
+    if (J) {
+      const den = denOn(S, J, sim);
+      if (den === undefined) return bearOn(S, dt, ev);
+      jobs.delete(S);
+      if (den) S.dens.push(den);
+      W.ask = null;
+      W.next = at + (den ? Math.round(WILD.gap * (1 + hash(S.seed + at * 0.37))) : 4);
+      if (WILD.force) W.forced = false;   // (the page's button: another after this, if asked again)
+    } else if (at > W.ask + 30) { W.ask = null; W.next = at; }   // (the setter never laid one out: ask again)
   }
   return bearOn(S, dt, ev);
 }
@@ -147,7 +205,7 @@ function bearOn(S, dt, ev) {
     if (d.state !== 'sleep' || S.down > 0 || S.air > 0 || S.bear) continue;
     if (Math.abs(S.y - d.y) < 2.2 && Math.abs(S.x - d.x) < WILD.near) {
       d.state = 'broke'; d.at = S.time;
-      S.bear = { x: d.x, y: d.y, vx: 0, vy: 0, phase: 'wake', at: S.time, ran: 0, tries: 0, face: 0, gait: 0, seed: d.n };
+      S.bear = { x: d.x, y: d.y, vx: 0, vy: 0, phase: 'wake', at: S.time, ran: 0, tries: 0, face: 0, gait: 0, seed: d.n, lane: d.lane };
       ev.push({ den: d });
     }
   }
@@ -157,6 +215,25 @@ function bearOn(S, dt, ev) {
   if (!B) return null;
   return bearStep(S, B, dt, ev);
 }
+
+// where you'd be in `t` seconds if you kept on for the next gate (as she reads you: straight for
+// it, through it on the side you're heading for)
+export function headed(S, t) {
+  const g = S.gates[S.next], py = S.y + S.speed * t;
+  if (!g || g.y <= S.y + 1) return { x: S.x + S.vx * t, y: py };
+  const win = Math.max(0, (g.w || 0) / 2 - 2.6);
+  const gx = clamp(S.x + S.vx * (g.y - S.y) / Math.max(10, S.speed), g.x - win, g.x + win);
+  const k = clamp((py - S.y) / (g.y - S.y), 0, 1.2);
+  return { x: S.x + (gx - S.x) * k, y: py };
+}
+// a leap is fair now: you've just passed a gate, and the next is far enough off to jink and come back
+function fair(S) {
+  const g = S.gates[S.next], p = S.gates[S.next - 1];
+  if (!g || !p || !plain(g) || S.speed < 5) return false;
+  const left = (g.y - S.y) / S.speed;
+  return S.y - p.y < 14 && left >= WILD.gather + WILD.fly + WILD.room;
+}
+const leave = (S, B, ev, got) => { B.phase = 'leave'; B.at = S.time; B.side = B.x < 50 ? -1 : 1; if (got) B.got = true; ev.push({ bear: got ? 'knock' : 'leave' }); };
 
 function bearStep(S, B, dt, ev) {
   const e = S.time - B.at;
@@ -169,40 +246,65 @@ function bearStep(S, B, dt, ev) {
   };
   const sp = Math.hypot(B.vx, B.vy);
   B.gait += dt * (2 + sp * 0.09);
-  if (sp > 3) B.face = Math.atan2(B.vx, B.vy);
+  if (sp > 3 && B.phase !== 'miss') B.face = Math.atan2(B.vx, B.vy);
   if (B.phase === 'wake') {
     if (e >= WILD.wake) { B.phase = 'run'; B.at = S.time; B.vy = 12; ev.push({ bear: 'run' }); }
     else if (e >= WILD.wake * 0.72 && !B.roared) { B.roared = true; ev.push({ bear: 'roar' }); }
     return null;
   }
-  const want = clamp(Math.max(WILD.min, S.speed * WILD.pace), 0, WILD.max);
-  const d = Math.hypot(S.x - B.x, S.y - B.y);
+  const d = Math.hypot(S.x - B.x, S.y - B.y), busy = S.down > 0 || S.air > 0;
+  // your tracks: she runs along them (where you turned, she can turn), so she stays on your tail
+  const tr = B.trail || (B.trail = []);
+  if (!busy && (!tr.length || S.y - tr[tr.length - 1][1] > 4)) tr.push([Math.round(S.x * 10) / 10, Math.round(S.y * 10) / 10]);
+  while (tr.length > 2 && tr[1][1] < B.y - 4) tr.shift();
+  const onTrack = y => { for (let i = 1; i < tr.length; i++) if (tr[i][1] >= y) { const a = tr[i - 1], b = tr[i], k = clamp((y - a[1]) / (b[1] - a[1] || 1), 0, 1); return a[0] + (b[0] - a[0]) * k; } return S.x; };
+  const tired = B.ran > WILD.chase || B.tries >= WILD.tries || (B.lane != null && gateNo(S) > B.lane - 1);
   if (B.phase === 'run') {
     B.ran += dt;
-    // aim a little ahead of you
-    toward(S.x + S.vx * 0.25, S.y + S.speed * 0.2, want, WILD.grip);
-    if (S.down === 0 && !(S.air > 0) && d < WILD.lunge && B.y < S.y) {
-      // the lunge: she commits to where you'll be in a moment, and goes for it
-      const lead = 0.3, tx = S.x + S.vx * lead, ty = S.y + S.speed * lead, dd = Math.hypot(tx - B.x, ty - B.y) || 1, v = Math.max(want, S.speed) * 1.3;
-      B.vx = (tx - B.x) / dd * v; B.vy = (ty - B.y) / dd * v;
-      B.phase = 'lunge'; B.at = S.time; B.tries++;
-      ev.push({ bear: 'lunge' });
+    if (S.down > 0 || (tired && B.phase === 'run')) { leave(S, B, ev); }
+    else if (d < WILD.spring && B.y < S.y) {
+      // close: she stalks a few lengths back, matching you, until it's fair to spring
+      const ty = S.y - WILD.spring * 0.75;
+      toward(onTrack(ty), ty, S.speed * (S.y - B.y > WILD.spring * 0.75 ? 1.06 : 0.97), WILD.grip * WILD.track);
+      if (!busy && fair(S)) {
+        const ct = WILD.gather + WILD.fly, p = headed(S, ct), off = (hash(B.seed * 3.1 + B.tries * 7.7 + S.seed * 0.01) - 0.5) * 2 * WILD.miss;
+        B.tx = p.x + off; B.ty = p.y; B.phase = 'gather'; B.at = S.time; B.tries++;
+        ev.push({ bear: 'gather' });
+      }
+    } else {
+      // closing in: aim a little ahead of you, faster than you are
+      const want = clamp(Math.max(WILD.min, S.speed * WILD.pace), 0, WILD.max), ty = Math.min(S.y - WILD.spring * 0.6, B.y + 12);
+      toward(onTrack(ty), ty, want, WILD.grip * WILD.track);
     }
-    if (B.ran > WILD.chase || S.down > 0) { B.phase = 'leave'; B.at = S.time; B.side = B.x < 50 ? -1 : 1; ev.push({ bear: 'leave' }); }
+  } else if (B.phase === 'gather') {
+    // the crouch: she keeps pace, low, then springs for where she read you'd be
+    B.ran += dt;
+    const ty = S.y - WILD.spring * 0.8;
+    toward(onTrack(ty), ty, S.speed * 0.97, WILD.grip * WILD.track);
+    if (e >= WILD.gather) {
+      const ty = B.ty, tx = B.tx;
+      B.vx = (tx - B.x) / WILD.fly; B.vy = (ty - B.y) / WILD.fly;
+      B.face = Math.atan2(B.vx, B.vy);
+      B.phase = 'lunge'; B.at = S.time; ev.push({ bear: 'lunge' });
+    }
   } else if (B.phase === 'lunge') {
-    if (S.down === 0 && !(S.air > 0) && d < WILD.reach) {
-      B.phase = 'leave'; B.at = S.time; B.side = B.x < 50 ? -1 : 1; B.got = true;
-      ev.push({ bear: 'knock' });
+    // in the air: no turning now
+    if (!busy && d < WILD.reach && e > WILD.fly * 0.7) {   // (she's in the air till she comes down on her mark)
       B.x += B.vx * dt; B.y += B.vy * dt;
+      B.vx *= 0.15; B.vy = 0; B.phase = 'got'; B.at = S.time; B.got = true; ev.push({ bear: 'knock' });
       return { knock: B };
     }
-    if (S.time - B.at > 0.42) {
-      // missed: she skids, loses her footing a moment
-      B.phase = 'miss'; B.at = S.time; ev.push({ bear: 'miss' });
+    if (e > WILD.fly + 0.06) {
+      // missed: she lands short of you, skids and loses her footing
+      B.phase = 'miss'; B.at = S.time; B.vx *= 0.55; B.vy = Math.min(B.vy * 0.55, S.speed * 0.8); ev.push({ bear: 'miss' });
     }
   } else if (B.phase === 'miss') {
-    toward(B.x + B.vx, B.y + 10, Math.max(8, sp * 0.4), WILD.grip * 2);
-    if (S.time - B.at > 0.75) { B.phase = B.tries >= WILD.tries || B.ran > WILD.chase ? 'leave' : 'run'; B.at = S.time; B.side = B.x < 50 ? -1 : 1; if (B.phase === 'leave') ev.push({ bear: 'leave' }); }
+    B.vx *= Math.max(0, 1 - 3.2 * dt); B.vy *= Math.max(0, 1 - 2.2 * dt);
+    if (e > 0.8) { if (tired || S.down > 0) leave(S, B, ev); else { B.phase = 'run'; B.at = S.time; } }
+  } else if (B.phase === 'got') {
+    // she has you: she stands over you a moment, huffs, and loses interest
+    B.vx *= Math.max(0, 1 - 6 * dt); B.vy *= Math.max(0, 1 - 6 * dt);
+    if (e > 1.4) leave(S, B, ev);
   } else if (B.phase === 'leave') {
     // off to the trees at the side, slowing to an amble
     toward(B.side < 0 ? -30 : 130, B.y + 18, B.got ? 14 : 20, WILD.grip);
@@ -214,3 +316,6 @@ function bearStep(S, B, dt, ev) {
 
 // how far into the wake she is, 0..1 (for the drawing)
 export const wakeOf = (S, B) => (B.phase === 'wake' ? clamp((S.time - B.at) / WILD.wake, 0, 1) : 1);
+// how far into the crouch (0..1) or the leap (0..1)
+export const crouchOf = (S, B) => (B.phase === 'gather' ? clamp((S.time - B.at) / WILD.gather, 0, 1) : 0);
+export const leapOf = (S, B) => (B.phase === 'lunge' ? clamp((S.time - B.at) / WILD.fly, 0, 1) : 0);

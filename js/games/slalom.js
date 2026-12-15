@@ -33,7 +33,8 @@ import {
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
-import { WILD } from './slalomwild.js';
+import { WILD, fogAt } from './slalomwild.js';
+import { wildSound } from './slalomwildsound.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
   VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countBeep, countPace, courseKey, courseName, dailyLine,
@@ -48,6 +49,7 @@ export * from './slalomhill.js';
 export * from './slalomski.js';
 export * from './slalomscore.js';
 export * from './slalomwild.js';
+export * from './slalomvisits.js';
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -139,7 +141,7 @@ export default class Slalom {
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
-      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' + `\n\n` +
+      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still to about gate 350, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase, so turn hard just as she leaps; if she catches you it costs a chance. Moose and elk walk across, a groomer works at night, loose snow pours across, and a whiteout can close in. Ski through a warming hut's yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. High up, firs have deep wells round them that grab your skis. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -501,10 +503,41 @@ export default class Slalom {
         this.shell.toast(SKIM.grip < 1 ? 'Too slow, so you sank. Finish your turn early and come onto the water fast, already on your line.' : 'Too slow, so you sank. Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
+      // the Open hill's wild things (slalomwildsound.js)
+      if (e.bear) {
+        if (e.bear === 'roar') { wildSound('burst'); wildSound('roar'); }
+        else if (e.bear === 'gather') wildSound('growl');
+        else if (e.bear === 'lunge' || e.bear === 'knock' || e.bear === 'miss') wildSound(e.bear);
+      }
+      if (e.visit) {
+        wildSound(e.visit === 'moose' && e.elk ? 'elk' : e.visit);
+        if (e.visit === 'warm') this.shell.toast('A warm-up at the hut: one chance back!');
+        if (e.visit === 'bonus') this.shell.toast('Bonus gate!');
+      }
       if (e.finish || e.out) this.end();
     }
+    if (S.mode === 'open' && !S.ended) this.wildNear(S);
     if (events.length && this.goalsLeft && this.goalsLeft.length) this.goalCheck();
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();
+  }
+
+  // the Open hill's sounds that come from being near something, once each: the groomer's
+  // engine as it comes into sight, a lift's hum and clack as you pass a station, the wind as a
+  // whiteout closes round you (and again while you're in it)
+  wildNear(S) {
+    const heard = this.heard || (this.heard = new WeakSet());
+    for (const it of (S.visits && S.visits.items) || []) {
+      if (it.kind === 'cat' && !heard.has(it) && it.y - S.y < 90 && it.y - S.y > -10) { heard.add(it); wildSound('cat'); }
+    }
+    const ends = this.liftsHeard || (this.liftsHeard = new WeakMap());
+    for (const l of S.lifts || []) for (const end of ['top', 'bottom']) {
+      const got = ends.get(l) || '';
+      if (l[end] == null || got.includes(end) || Math.abs(l[end] - S.y) > 25) continue;
+      ends.set(l, got + end); wildSound('lift');
+    }
+    const fk = S.fogs && S.fogs.length ? fogAt(S, S.y) : 0;
+    if (fk > 0.3 && (!(this.fogWas > 0.3) || S.time - (this.windAt || 0) > 4.2)) { this.windAt = S.time; wildSound('wind'); }
+    this.fogWas = fk;
   }
 
   // an Open hill goal done mid-run says so at once (it counts at the run's end)
@@ -798,7 +831,7 @@ export default class Slalom {
     const want = VIEW.ahead && !this.calm ? clamp((share - VIEW.from) / Math.max(0.05, 1 - VIEW.from), 0, 1) : 0;
     this.lift += (want - this.lift) * (VIEW.ease > 0 ? Math.min(1, dtv / VIEW.ease) : 1);
     // with a grizzly after you, the view drops back so you can see her coming (WILD.view)
-    const B = S.bear, chased = !!B && ['wake', 'run', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
+    const B = S.bear, chased = !!B && ['wake', 'run', 'gather', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
     this.back = (this.back || 0) + ((chased ? 1 : 0) - (this.back || 0)) * Math.min(1, dtv / 0.6);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,

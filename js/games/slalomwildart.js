@@ -95,11 +95,13 @@ function fur(g, u, n) {
   }
 }
 
-// The bear, at the origin, as she is now: B from slalomwild.js (phase, face, gait), wake 0..1.
-export function drawBear(g, u, B, time, wake, calm = false) {
-  const run = B.phase === 'run' || B.phase === 'lunge' || B.phase === 'miss' || B.phase === 'leave';
-  // her shadow on the snow, down and to the right
-  if (wake > 0.17) { g.fillStyle = 'rgba(110,135,165,.28)'; g.beginPath(); g.ellipse(1.3 * u, 1.1 * u, 2.6 * u, 4.0 * u, -B.face, 0, 7); g.fill(); }
+// The bear, at the origin, as she is now: B from slalomwild.js (phase, face, gait), wake 0..1,
+// crouch 0..1 (gathering to spring), leap 0..1 (in the air).
+export function drawBear(g, u, B, time, wake, calm = false, crouch = 0, leap = 0) {
+  const run = B.phase !== 'wake';
+  const air = B.phase === 'lunge' ? Math.sin(leap * Math.PI) : 0;
+  // her shadow on the snow, down and to the right (further off, and smaller, while she's in the air)
+  if (wake > 0.17) { g.fillStyle = `rgba(110,135,165,${0.28 - 0.1 * air})`; g.beginPath(); g.ellipse((1.3 + 2.6 * air) * u, (1.1 + 2.2 * air) * u, (2.6 - 0.6 * air) * u, (4.0 - 0.8 * air) * u, -B.face, 0, 7); g.fill(); }
   g.save();
   g.rotate(-(run ? B.face : 0));
   if (!run) {
@@ -123,22 +125,33 @@ export function drawBear(g, u, B, time, wake, calm = false) {
       g.fillStyle = 'rgba(251,250,245,.85)';
       for (let i = 0; i < 10; i++) { const a = hash(i * 1.9) * Math.PI * 2, r = 2.2 + ((time * 9 + i) % 3); g.beginPath(); g.arc(Math.cos(a) * r * u, (2.4 + Math.sin(a) * r * 0.7) * u, 0.22 * u, 0, 7); g.fill(); }
     }
-    if (wake >= 0.72) {
-      // her breath in the cold, out ahead of the roar
-      const k = (wake - 0.72) / 0.28;
-      for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(244,247,252,${0.45 * (1 - k)})`; g.beginPath(); g.arc((hash(i) - 0.5) * 1.6 * u, (6 + k * 3 + i * 0.7) * u, (0.6 + k + i * 0.2) * u, 0, 7); g.fill(); }
-    }
+    if (wake >= 0.72) breath(g, u, (wake - 0.72) / 0.28, 6, 0.45);
     g.restore(); return;
   }
-  const lunge = B.phase === 'lunge', miss = B.phase === 'miss';
-  // snow kicked up behind her
-  if (!calm) for (let i = 0; i < 5; i++) {
-    const t = (B.gait * 0.5 + i / 5) % 1;
-    g.fillStyle = `rgba(250,250,246,${0.55 * (1 - t)})`; g.beginPath(); g.arc((hash(i) - 0.5) * 2.5 * u, (-4 - t * 3) * u, (0.3 + t * 0.6) * u, 0, 7); g.fill();
+  const lunge = B.phase === 'lunge', miss = B.phase === 'miss', gather = B.phase === 'gather', got = B.phase === 'got', leave = B.phase === 'leave';
+  // snow kicked up behind her (a burst as she springs; a spray as she skids)
+  if (!calm && !got) {
+    const n = miss ? 9 : gather ? 3 : 5;
+    for (let i = 0; i < n; i++) {
+      const t = (B.gait * (miss ? 1.2 : 0.5) + i / n) % 1, side = miss ? (hash(i) - 0.5) * 7 : (hash(i) - 0.5) * 2.5;
+      g.fillStyle = `rgba(250,250,246,${(miss ? 0.75 : 0.55) * (1 - t)})`; g.beginPath(); g.arc(side * u, (miss ? 2.5 + t * 3 : -4 - t * 3) * u, (0.3 + t * (miss ? 1 : 0.6)) * u, 0, 7); g.fill();
+    }
   }
-  body(g, u, B, lunge ? 1 : miss ? -1 : 0, false);
-  head(g, u, 3.9 + (lunge ? 0.5 : 0), lunge ? 1 : 0, miss ? Math.sin(time * 20) * 0.15 : 0);
+  g.save();
+  if (gather) g.scale(1 + 0.08 * crouch, 1 - 0.16 * crouch);       // low, bunched up
+  if (lunge) g.scale(1 + 0.18 * air, 1 + 0.22 * air);              // in the air, nearer you
+  if (miss) g.rotate(Math.sin(Math.min(1, B.gait) * 3) * 0.35);    // slewing round in the skid
+  body(g, u, B, lunge ? 1 : miss ? -1 : gather ? -0.5 * crouch : 0, got || leave && B.got);
+  head(g, u, 3.9 + (lunge ? 0.6 : 0) + (gather ? -0.4 * crouch : 0) + (got ? 0.3 : 0), lunge ? 1 : gather ? 0.35 * crouch : 0, miss ? Math.sin(time * 20) * 0.15 : got ? Math.sin(time * 2.2) * 0.25 : 0);
   g.restore();
+  // her breath in the cold: a growl as she gathers, a huff standing over you
+  if (gather && !calm) breath(g, u, crouch, 5.2, 0.5);
+  if (got && !calm) breath(g, u, (time * 0.8) % 1, 5, 0.4);
+  g.restore();
+}
+// puffs of breath ahead of her muzzle, k 0..1 through one breath
+function breath(g, u, k, at, a) {
+  for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(244,247,252,${a * (1 - k)})`; g.beginPath(); g.arc((hash(i) - 0.5) * 1.6 * u, (at + k * 3 + i * 0.7) * u, (0.6 + k + i * 0.2) * u, 0, 7); g.fill(); }
 }
 // legs, body, hump: stretch 1 for a lunge (reaching out), -1 for a skid
 function body(g, u, B, stretch, standing) {
@@ -164,10 +177,11 @@ function body(g, u, B, stretch, standing) {
 
 // She's behind you, off the top of the screen: a warning at the top edge where she is, closer
 // the brighter. x: across, in px; k: 0 far .. 1 near.
-export function drawBehind(g, u, x, k, time) {
-  const r = (2.2 + 1.2 * k) * u, a = 0.35 + 0.5 * k, pulse = 0.85 + 0.15 * Math.sin(time * 9);
-  const gr = g.createRadialGradient(x, 0, 0, x, 0, r * 2.4);
-  gr.addColorStop(0, `rgba(122,62,30,${0.45 * a * pulse})`); gr.addColorStop(1, 'rgba(122,62,30,0)');
+// alarm: she's crouching to spring (or in the air): the glow goes red and quickens.
+export function drawBehind(g, u, x, k, time, alarm = false) {
+  const r = (2.2 + 1.2 * k + (alarm ? 0.8 : 0)) * u, a = 0.35 + 0.5 * k, pulse = 0.85 + 0.15 * Math.sin(time * (alarm ? 22 : 9));
+  const gr = g.createRadialGradient(x, 0, 0, x, 0, r * 2.4), c = alarm ? '196,52,32' : '122,62,30';
+  gr.addColorStop(0, `rgba(${c},${(alarm ? 0.7 : 0.45) * a * pulse})`); gr.addColorStop(1, `rgba(${c},0)`);
   g.fillStyle = gr; g.beginPath(); g.ellipse(x, 0, r * 2.4, r * 1.6, 0, 0, Math.PI); g.fill();
   // a paw print, pointing down at you
   g.fillStyle = `rgba(60,34,20,${a})`;
@@ -196,6 +210,26 @@ export function drawFog(g, w, h, u, yAt, k, see, time) {
     c.addColorStop(0, `rgba(255,255,255,${0.22 * k})`); c.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = c; g.fillRect(x - 160, y - 160, 320, 320);
   }
+  // snow blowing through it, sideways on the wind: near flakes big and quick, far ones fine
+  g.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const near = hash(i * 1.7) , sp = (40 + 70 * near) * u * 0.25, len = (2 + 6 * near) * (u / 4);
+    const x = ((hash(i) * (w + 80) + time * sp) % (w + 80)) - 40, y = ((hash(i * 3.1) * h + time * (8 + 10 * near) * u * 0.25 + Math.sin(time * 2 + i) * 6) % h);
+    g.strokeStyle = near > 0.6 ? `rgba(255,255,255,${0.75 * k})` : `rgba(206,216,230,${0.5 * k})`;
+    g.lineWidth = 0.6 + 1.4 * near;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - len, y - len * 0.25); g.stroke();
+  }
+}
+// In a whiteout the course crews' markers still show: the next gate's flag tops, a dot of its
+// colour on each, through the white (so you've something to steer by)
+export function drawFogMarks(g, u, pts, color, k, time) {
+  if (k <= 0.05) return;
+  for (const [x, y] of pts) {
+    const pulse = 0.75 + 0.25 * Math.sin(time * 3);
+    g.fillStyle = color; g.globalAlpha = Math.min(1, k * 0.8) * pulse;
+    g.beginPath(); g.moveTo(x, y - 0.9 * u); g.lineTo(x + 0.7 * u, y); g.lineTo(x, y + 0.9 * u); g.lineTo(x - 0.7 * u, y); g.closePath(); g.fill();
+    g.globalAlpha = 1;
+  }
 }
 
 // The northern lights over the hill at night: curtains of green fading to violet along their tops,
@@ -203,15 +237,34 @@ export function drawFog(g, w, h, u, yAt, k, see, time) {
 export function drawAurora(g, w, h, a, time, seed = 1) {
   if (a <= 0.01) return;
   g.save(); g.globalCompositeOperation = 'lighter';
+  // its light on the snow first: a faint green wash, brighter up the hill, drifting with the bands
+  const wash = g.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, `rgba(70,200,150,${0.1 * a})`); wash.addColorStop(0.5, `rgba(70,180,150,${0.04 * a})`); wash.addColorStop(1, 'rgba(70,180,150,0)');
+  g.fillStyle = wash; g.fillRect(0, 0, w, h);
+  // then the curtains: soft folded ribbons, green at their foot fading to violet above, each one
+  // smooth (one shape, so no seams), with fine rays combed through them
   for (let c = 0; c < 3; c++) {
-    const base = h * (0.08 + 0.1 * c), amp = h * 0.05, ph = seed * 1.7 + c * 2.1;
-    for (let x = -20; x < w + 20; x += 6) {
-      const wave = Math.sin(x * 0.012 + time * 0.25 + ph) + 0.5 * Math.sin(x * 0.031 - time * 0.4 + ph * 2);
-      const y = base + wave * amp, len = h * (0.12 + 0.07 * (0.5 + 0.5 * Math.sin(x * 0.02 + time * 0.6 + c)));
-      const al = a * (0.07 + 0.05 * (0.5 + 0.5 * Math.sin(x * 0.05 + time * 0.9 + ph)));
-      const gr = g.createLinearGradient(0, y - len, 0, y + 4);
-      gr.addColorStop(0, 'rgba(150,90,210,0)'); gr.addColorStop(0.45, `rgba(150,90,210,${al * 0.6})`); gr.addColorStop(0.85, `rgba(90,230,160,${al})`); gr.addColorStop(1, 'rgba(90,230,160,0)');
-      g.fillStyle = gr; g.fillRect(x, y - len, 7, len + 4);
+    const base = h * (0.1 + 0.09 * c), amp = h * 0.045, ph = seed * 1.7 + c * 2.1, len = h * (0.16 - 0.025 * c);
+    const at = x => base + amp * (Math.sin(x * 0.011 + time * 0.22 + ph) + 0.45 * Math.sin(x * 0.029 - time * 0.37 + ph * 2));
+    const tall = x => len * (0.7 + 0.3 * Math.sin(x * 0.017 + time * 0.5 + c));
+    const al = a * (0.16 - 0.035 * c);
+    // drawn in narrow columns edge to edge (never overlapping, so no seams), each column's
+    // light following the fold, so the top and the foot both fade right out
+    for (let x = 0; x < w; x += 4) {
+      const y = at(x + 2), t = tall(x + 2);
+      const gr = g.createLinearGradient(0, y - t, 0, y + 8);
+      gr.addColorStop(0, 'rgba(150,90,210,0)'); gr.addColorStop(0.45, `rgba(140,100,215,${al * 0.45})`); gr.addColorStop(0.8, `rgba(90,230,160,${al})`); gr.addColorStop(0.9, `rgba(170,255,200,${al * 0.9})`); gr.addColorStop(1, 'rgba(90,230,160,0)');
+      g.fillStyle = gr; g.fillRect(x, y - t, 4, t + 8);
+    }
+    // the rays: fine, uneven, shimmering along the curtain
+    g.lineWidth = 1.2; g.lineCap = 'round';
+    for (let i = 0; i < w / 9; i++) {
+      const x = (i * 9 + hash(seed + c * 31 + i) * 9 + time * (6 + 4 * c)) % (w + 40) - 20, sh = 0.5 + 0.5 * Math.sin(time * (1.5 + hash(i + c)) + i * 1.3);
+      if (sh < 0.35) continue;
+      const y = at(x), t = tall(x) * (0.6 + 0.4 * hash(i * 3 + c));
+      const rg = g.createLinearGradient(0, y - t, 0, y + 3);
+      rg.addColorStop(0, 'rgba(160,120,230,0)'); rg.addColorStop(0.8, `rgba(150,255,200,${al * 0.7 * sh})`); rg.addColorStop(1, 'rgba(150,255,200,0)');
+      g.strokeStyle = rg; g.beginPath(); g.moveTo(x, y - t); g.lineTo(x, y + 3); g.stroke();
     }
   }
   // a shooting star: one every 9 s or so, a quick streak across the top

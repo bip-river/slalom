@@ -4,6 +4,7 @@
 import { clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { drawnSize } from './slalompaper.js';
+import { extrasOf } from './slalomlift.js';
 import { follow, forget, steer, step } from './slalomski.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
@@ -651,7 +652,7 @@ export const STRETCHES = {
 export const sigHere = S => (S.mode === 'open' && S.gen && S.gen.st ? S.gen.st.sig : S.sig);
 function stretchOn(S, G) {
   if (G.st && G.st.n >= G.st.len) { G.st = null; G.stAt = G.n + STRETCH.every; }
-  if (!STRETCH.on || G.st || G.flush > 0 || G.tight) return;
+  if (!STRETCH.on || G.st || G.flush > 0 || G.tight || G.den > 0) return;   // (a grizzly's lane comes first)
   if (G.stAt == null) G.stAt = Math.max(STRETCH.from, (S.from || 0) + 12);
   if (G.n < G.stAt) return;
   const t = grade(S, G.n).t;
@@ -683,7 +684,8 @@ export const OPEN_START = { at: [[0, 'Top'], [30, 'Blue'], [90, 'Black'], [160, 
 // the starts open to you, by your best score
 export const openStarts = best => OPEN_START.at.filter(([n]) => n === 0 || (best || 0) >= n);
 // the Open hill's score: the gates made, and the gates above a deeper start
-export const openScore = S => (S.from || 0) + S.made;
+// (and the bonus gates in a powder stash, slalomvisits.js)
+export const openScore = S => (S.from || 0) + S.made + (S.stash || 0);
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 
 // The Open hill's climb (Jack, 2026-12-15: "climb to Double black, then hold"). Through 0.10.0
@@ -725,6 +727,12 @@ export const lightOpen = n => {
   p -= D.night; return { dawn: Math.max(0, 2 * p / D.predawn - 1), dark: 1 - p / D.predawn };
 };
 export const setOpenClimb = o => Object.assign(OPEN_CLIMB, o);
+// Tree wells (Jack's pick, the wild Open hill page): from Double black on, the snow round a fir's
+// trunk is a soft hollow; ski within `ring` of its trunk and you sink in: slow (`slow` of your
+// speed at most) and slow to turn (`grip`). Only on the Open hill, from gate `from`.
+export const WELLS = { on: true, from: 160, ring: 2.4, slow: 0.72, grip: 0.75 };
+export const setWells = o => Object.assign(WELLS, o);
+export const wellsOn = (S, n) => WELLS.on && S.mode === 'open' && n >= WELLS.from;
 // how far up the climb past Black (0 at gate 90, 1 at OPEN_CLIMB.to and on)
 export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp((Math.min(n, S.free ? FREE.cap : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
 
@@ -836,13 +844,15 @@ const outBy = (x, side, m) => (side * (x - WIDE / 2) >= m ? x : WIDE / 2 + side 
 // what you'd hit at a station: its steel and housing across the middle, the ramp or the maze on
 // the loading/unloading side, the hut on the other
 // (work: the side its hut and maze stand on; up: the side the chairs ride up, the ramp's)
-function stationBlocks(S, end, y, up, work) {
+function stationBlocks(S, end, y, up, work, look) {
   const c = WIDE / 2;
   S.obs = S.obs.filter(o => !(['tree', 'rock', 'birch', 'log'].includes(o.kind) && Math.abs(o.x - c) < STATION_ZONE.x && o.y > y - STATION_ZONE.up && o.y < y + STATION_ZONE.down));
   for (const dx of [-12, -6, 0, 6, 12]) S.obs.push({ kind: 'block', x: c + dx, y: r1(y), r: 4.2 });
   if (end === 'top' && up === work) for (const dy of [6, 11]) S.obs.push({ kind: 'block', x: c + up * 13, y: r1(y + dy), r: 4 });
   if (end === 'bottom') for (const [dx, dy] of [[13, 9], [19, 11]]) S.obs.push({ kind: 'block', x: c + up * dx, y: r1(y + dy), r: 4 });
   S.obs.push({ kind: 'block', x: c + work * 21, y: r1(y - 1), r: 3.6 });
+  // and what else stands there: the patrol hut, the ski racks, the trail map (slalomlift.js)
+  if (look) for (const e of extrasOf(end, look, work)) if (['patrol', 'rack', 'map'].includes(e.what)) S.obs.push({ kind: 'block', x: r1(c + e.x * 1.3), y: r1(y + (e.y - (e.what === 'patrol' ? 2 : 0.5)) * 1.3), r: e.what === 'patrol' ? 5 : 3.2 });
   S.obs.sort((p, q) => p.y - q.y);
 }
 
@@ -855,8 +865,13 @@ export function addGate(S) {
   const G = S.gen;
   // the Open hill's stretches: a few gates of one course's own idea (STRETCH)
   if (S.mode === 'open') stretchOn(S, G);
-  const st = S.mode === 'open' ? G.st : null, sig = st ? st.sig : S.sig, sn = st ? st.n : G.n;
-  let g = grade(S, G.n), feat = S.mode === 'open' ? openFeatures(G.n) : S.feat || [];
+  // a grizzly's lane (slalomwild.js asks for one when a den is due): a few plain gates on open
+  // snow, the trees thinned, so whoever wakes her has room to get away
+  // (once any stretch under way is done, and not in the middle of a flush or a tight pair)
+  const den = S.mode === 'open' && G.den > 0 && !G.st && !(G.flush > 0) && !G.tight;
+  if (den) G.den--;
+  const st = S.mode === 'open' && !den ? G.st : null, sig = st ? st.sig : S.sig, sn = st ? st.n : G.n;
+  let g = grade(S, G.n), feat = den ? [] : S.mode === 'open' ? openFeatures(G.n) : S.feat || [];
   if (st) {
     const d = st.dials || {};
     const narrow = sig === 'narrowing' ? 1.15 - 0.4 * Math.min(1, sn / Math.max(1, st.len - 1)) : 1;
@@ -1014,7 +1029,7 @@ export function addGate(S) {
       st.topY = r1(G.y + f * (y - G.y));
     }
   }
-  const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0 };
+  const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0, ...(den ? { den: 1 } : {}) };
   if (closedHere) {
     // a closed gate: its two flags one above the other; the line comes in from one side and leaves
     // on the other, crossing between them, halfway to the next gate of the flush each way
@@ -1248,14 +1263,14 @@ export function addGate(S) {
         // the top station: where the chairs come round and riders unload
         const ty = st.topY != null ? st.topY : r1(gate.y - STATIONS.up), look = st.look || liftLook(S, st.id), work = -(st.pass || -look.up);
         S.lifts.push({ n: st.id, y0: ty, y: ty, y1: r1(gate.y + 40), top: ty, look, work });
-        stationBlocks(S, 'top', ty, look.up, work);
+        stationBlocks(S, 'top', ty, look.up, work, look);
       } else S.lifts.push({ n: st.id, y0: r1(gate.y - 60), y: r1(gate.y - 60), y1: r1(gate.y + 40) });
     }
   }
   if (sig === 'lift' && st && STATIONS.on && sn === st.len - 1) {
     // the bottom station, below the last gate: where riders load; the next gate comes on this side
     const l = S.lifts[S.lifts.length - 1];
-    if (l && l.n === st.id) { const by = r1(gate.y + STATIONS.down); l.y1 = by; l.bottom = by; stationBlocks(S, 'bottom', by, l.look.up, l.look.up); }
+    if (l && l.n === st.id) { const by = r1(gate.y + STATIONS.down); l.y1 = by; l.bottom = by; stationBlocks(S, 'bottom', by, l.look.up, l.look.up, l.look); }
     G.gapNext = STATIONS.gap; G.keepSide = Math.sign(gate.x - WIDE / 2) || 1;
   }
   if (sig === 'open' && sn === 0) {
@@ -1263,7 +1278,7 @@ export function addGate(S) {
     S.obs.push({ kind: 'tree', big: 1, x: r1(gate.x < WIDE / 2 ? 74 : 26), y: st ? r1(gate.y - 22) : 38, r: 4 });
   }
   const clear = gate.w / 2 + 5.5 + Math.max(0, 1 - g.t) * 7 + (sig === 'birch' ? -1.5 : 0);
-  const tries = Math.round((3 + 5 * Math.min(1, g.t)) * (sig === 'open' || plain ? 0.3 : sig === 'birch' ? 2.4 : 1) * (1 + climbOf(S, G.n) * ((OPEN_CLIMB.trees || 1) - 1)));
+  const tries = Math.round((3 + 5 * Math.min(1, g.t)) * (sig === 'open' || plain ? 0.3 : den ? 0.6 : sig === 'birch' ? 2.4 : 1) * (1 + climbOf(S, G.n) * ((OPEN_CLIMB.trees || 1) - 1)));
   for (let k = 0; k < tries; k++) {
     const ox = 3 + 94 * rnd(S), oy = G.y + rnd(S) * (gate.y - G.y), rock = rnd(S) < 0.25;
     if (oy < 28) continue;
@@ -1450,6 +1465,10 @@ function lookChunk(S, all = false) {
     if (!W.best || bad < W.best.bad) W.best = { P: c.keep, T: c.H1 || structuredClone(T), bad };
     W.cur = null; W.k++;
     if (!bad || W.k >= LOOK.tries) break;
+    // (out of steps just as a try ended: the next try starts next time. Through 0.11.0 the loop
+    // ended here and kept the best of the tries so far, now and then a bad one: the rare slip on
+    // the hint line, about one in 3,000 gates up top)
+    if (steps <= 0) return false;
   }
   const P0 = L.P, H0 = L.H, best = W.best;
   L.work = null;
@@ -1562,4 +1581,5 @@ export function newDaily(day) {
 export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
 export const passed = S => S.made + S.missed;
-export const chancesLeft = S => Math.max(0, CHANCES - S.missed - S.falls);
+// (a warming hut gives back one you've lost: S.warm, slalomvisits.js)
+export const chancesLeft = S => Math.max(0, CHANCES + (S.warm || 0) - S.missed - S.falls);

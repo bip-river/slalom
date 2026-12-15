@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
 
+// set some dials for one test, then put them back as they were
+const keep = (o, f) => { const was = structuredClone(o); try { return f(); } finally { Object.assign(o, was); } };
 const ski = (S, sec, out = {}) => {
   for (let i = 0; i < 60 * sec && !S.ended; i++) {
     M.steer(S, M.follow(S));
@@ -98,9 +100,9 @@ test('open hill: a lift has a station at each end, and the hint line skis past b
   } finally { M.setStretch({ force: null }); }
 });
 
-test('open hill: a den lies on the hint line; she wakes, chases and goes', () => {
+test('open hill: a den lies on the hint line; she wakes, chases and goes', () => keep(M.WILD, () => {
   M.setWild({ from: 0, force: true });
-  try {
+  {
     const S = M.newRun('open', 0, 5, { from: 160 }), seen = [];
     for (let i = 0; i < 60 * 40; i++) { M.steer(S, M.follow(S)); for (const e of M.step(S, 1 / 60)) { if (e.den) seen.push('den'); if (e.bear) seen.push(e.bear); } }
     assert.ok(seen.includes('den') && seen.includes('run') && seen.includes('lunge') && (seen.includes('leave') || seen.includes('knock')), seen.join(' '));
@@ -109,12 +111,12 @@ test('open hill: a den lies on the hint line; she wakes, chases and goes', () =>
     const T = M.newRun('open', 0, 5, { from: 160 }); T.planner = true;
     for (let i = 0; i < 60 * 20; i++) { M.steer(T, M.follow(T)); M.step(T, 1 / 60); }
     assert.ok(!T.bear && !(T.dens || []).length);
-  } finally { M.setWild({ from: 60, force: false }); }
-});
+  }
+}));
 
-test('open hill: a skier who carves away as she lunges can shake her', () => {
+test('open hill: a skier who carves away as she lunges can shake her', () => keep(M.WILD, () => {
   M.setWild({ from: 20, gap: 25, chance: 1 });
-  try {
+  {
     let lunges = 0, knocks = 0;
     for (const seed of [3, 5, 13, 21, 34, 55]) {
       const S = M.newRun('open', 0, seed, { from: 160 }); S.free = true;
@@ -128,12 +130,12 @@ test('open hill: a skier who carves away as she lunges can shake her', () => {
       }
     }
     assert.ok(lunges > 5 && knocks < lunges, `${knocks} of ${lunges} lunges caught her`);
-  } finally { M.setWild({ from: 60, gap: 50, chance: 0.55 }); }
-});
+  }
+}));
 
-test('open hill: a run saved mid-chase carries on exactly', () => {
+test('open hill: a run saved mid-chase carries on exactly', () => keep(M.WILD, () => {
   M.setWild({ from: 0, force: true });
-  try {
+  {
     const a = M.newRun('open', 0, 5, { from: 160 });
     let i = 0;
     for (; i < 60 * 40 && !(a.bear && a.bear.phase === 'run'); i++) { M.steer(a, M.follow(a)); M.step(a, 1 / 60); }
@@ -141,15 +143,73 @@ test('open hill: a run saved mid-chase carries on exactly', () => {
     const b = JSON.parse(JSON.stringify(a));
     for (let k = 0; k < 60 * 6; k++) for (const S of [a, b]) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); }
     assert.equal(JSON.stringify([a.x, a.y, a.falls, a.bear]), JSON.stringify([b.x, b.y, b.falls, b.bear]));
-  } finally { M.setWild({ from: 60, force: false }); }
-});
+  }
+}));
 
-test('open hill: a whiteout comes down for a few gates', () => {
+test('open hill: a whiteout comes down for a few gates', () => keep(M.FOG, () => {
   M.setFog({ force: true, from: 0 });
-  try {
+  {
     const S = M.newRun('open', 0, 7);
     let thick = 0;
     for (let i = 0; i < 60 * 20; i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); thick = Math.max(thick, M.fogAt(S, S.y)); }
     assert.ok(thick > 0.9 * M.FOG.thick, 'thick ' + thick);
-  } finally { M.setFog({ force: false, from: 90 }); }
+  }
+}));
+
+// The hill's other wild things (Jack's picks, round 2): each one, brought on soon and often, is
+// placed so the hint line skis clean past it.
+test('open hill: every visitor comes, and the hint line skis clean past it', () => keep(M.WILD, () => keep(M.VISITS, () => {
+  M.setWild({ on: false });
+  for (const [kind, from, seed] of [['birds', 60, 5], ['fox', 60, 5], ['moose', 60, 5], ['sluff', 160, 7], ['hut', 60, 5], ['stash', 60, 5], ['cat', 165, 5]]) {
+    M.setVisits({ force: kind });
+    const S = M.newRun('open', 0, seed, { from }), seen = new Set(), slips = [];
+    for (let i = 0; i < 60 * 45; i++) {
+      M.steer(S, M.follow(S));
+      for (const e of M.step(S, 1 / 60)) if (e.fall || (e.gate && !e.made)) slips.push(e.fall ? e.fall.kind : 'miss');
+      for (const it of (S.visits && S.visits.items) || []) seen.add(it.kind);
+    }
+    assert.ok(seen.has(kind), kind + ' never came');
+    assert.deepEqual(slips, [], kind);
+  }
+})));
+
+test('open hill: a warming hut\'s yard gives back a chance lost, once', () => keep(M.VISITS, () => {
+  for (const k of M.KINDS) M.setVisits({ [k]: { on: false } });   // (just this hut)
+  const S = M.newRun('open', 0, 5, { from: 60 });
+  S.missed = 1;
+  const before = M.chancesLeft(S);
+  const it = { kind: 'hut', x: 18, y: S.y + 2, hx: 7.5, hy: S.y - 5.5, side: -1, y0: S.y - 30, y1: S.y + 30, used: false, seed: 1 };
+  S.visits = { items: [it], next: {}, want: [] };
+  S.x = 18; S.y = it.y; S.started = true;
+  const ev = [];
+  M.visitStep(S, 1 / 60, ev, {});
+  assert.equal(M.chancesLeft(S), before + 1);
+  assert.ok(ev.some(e => e.visit === 'warm'));
+  M.visitStep(S, 1 / 60, ev, {});
+  assert.equal(M.chancesLeft(S), before + 1, 'once only');
+}));
+
+test('open hill: a powder stash\'s gold gates add to the score', () => keep(M.VISITS, () => {
+  for (const k of M.KINDS) M.setVisits({ [k]: { on: false } });   // (just this stash)
+  const S = M.newRun('open', 0, 5, { from: 60 });
+  const was = M.openScore(S);
+  const it = { kind: 'stash', x: 14, rx: 10, edge: 27, side: -1, y0: S.y - 5, y1: S.y + 60, trees: [], gates: [{ x: 14, y: S.y + 1, w: 10, got: false }], seed: 1 };
+  S.visits = { items: [it], next: {}, want: [] };
+  S.x = 14; S.started = true;
+  const ev = [];
+  S.y += 2; M.visitStep(S, 1 / 60, ev, {});
+  assert.ok(ev.some(e => e.visit === 'bonus'));
+  assert.equal(M.openScore(S), was + 1);
+}));
+
+test('open hill: up top, a fir\'s well grabs your skis', () => {
+  const S = M.newRun('open', 0, 5, { from: 200 });
+  const t = S.obs.find(o => o.kind === 'tree' && o.y > S.y + 20);
+  assert.ok(t);
+  S.x = t.x + t.r + 1; S.y = t.y;
+  assert.equal(M.under(S), 'well');
+  const T = M.newRun('open', 0, 5, { from: 60 });
+  const t2 = T.obs.find(o => o.kind === 'tree' && o.y > T.y + 20);
+  T.x = t2.x + t2.r + 1; T.y = t2.y;
+  assert.notEqual(M.under(T), 'well', 'not lower down');
 });
