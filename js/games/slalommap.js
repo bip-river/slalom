@@ -17,8 +17,8 @@
 // A pinch scales the map live under the fingers and settles where they lift; it stops at twice a
 // phone's width ("not too much"). A tap steps in a little where you tapped; a two-finger tap or
 // "Whole mountain" steps out. A little way in, each course's name shows beside its sign wherever
-// there is room, more of them the closer you come. A run that isn't open yet lies under mist with
-// a chip saying how to open it.
+// there is room, more of them the closer you come. A run that isn't open yet lies under cloud, a padlock
+// on its name.
 //
 // List shows the same signs run by run. The map knows nothing of the rules: the game hands it a
 // list of signs.
@@ -458,24 +458,12 @@ function mapView(signs, look, pick) {
     const chip = el('span', 'sm-run' + (openRuns[r] ? '' : ' locked'));
     const m = el('i'); m.innerHTML = markSvg(lk, 16, openRuns[r] ? null : '#8e99a5');
     chip.append(m, el('b', null, first.runName.replace(/ run$/, '')));
-    if (look.tidy && !openRuns[r]) { const k = el('i', 'sm-padlock'); k.innerHTML = LOCK_SVG; chip.append(k); }
+    if (!openRuns[r]) { const k = el('i', 'sm-padlock'); k.innerHTML = LOCK_SVG; chip.append(k); }
     const mid = along(TRAILS[r], 0.5);                     // a tap on the name steps in to the middle of the run
     at(chip, RUN_AT[r][0][0], RUN_AT[r][0][1]); chip.dataset.r = r; chip.dataset.x = mid.x.toFixed(1); chip.dataset.y = mid.y.toFixed(1);
     page.append(chip);
   });
-  // close in: the chip on each clouded run says how to open it (beside the run's middle sign,
-  // placed like a flag)
-  RUN_LOOK.forEach((_, r) => {
-    if (openRuns[r] || look.tidy) return;
-    const first = signs.find(s => s.run === r);
-    if (!first) return;
-    const a = spot(r, Math.floor(first.n / 2), first.n);
-    const chip = el('span', 'sm-lock', first.why);
-    at(chip, a.x, a.y);
-    page.append(chip);
-  });
   for (const s of signs) {
-    if (!s.open && look.locked === 'hide') continue;
     const p = posOf(s);
     const b = el('button', signClass('sm-sign', s));
     b.type = 'button';
@@ -492,9 +480,8 @@ function mapView(signs, look, pick) {
 // room at that size waits (hidden) until you come closer.
 export function placeFlags(page, W) {
   const H = W * VH / VW, px = n => ({ x: n.dataset.x / VW * W, y: n.dataset.y / VH * H });
-  const signs = [...page.querySelectorAll('.sm-sign')], chips = [...page.querySelectorAll('.sm-lock')];
+  const signs = [...page.querySelectorAll('.sm-sign')];
   const items = signs.map(b => { const f = b.querySelector('.sm-flag'), p = px(b); return { x: p.x, y: p.y, w: f ? f.offsetWidth : 0, h: f ? f.offsetHeight : 0 }; });
-  for (const c of chips) { const p = px(c); items.push({ x: p.x, y: p.y, w: c.offsetWidth, h: c.offsetHeight, chip: true }); }
   const { at, hits } = place(items, W, H);
   signs.forEach((b, i) => {
     const f = b.querySelector('.sm-flag');
@@ -502,7 +489,6 @@ export function placeFlags(page, W) {
     f.classList.toggle('sm-off', hits.includes(i) || !at[i]);         // no room yet at this size: it shows closer in
     if (at[i]) { f.style.left = (at[i].dx + 12).toFixed(1) + 'px'; f.style.top = (at[i].dy + 12).toFixed(1) + 'px'; }
   });
-  chips.forEach((c, j) => { const q = at[signs.length + j]; if (q) { c.style.marginLeft = q.dx.toFixed(1) + 'px'; c.style.marginTop = q.dy.toFixed(1) + 'px'; } });
 }
 
 // Puts each run's name on the whole mountain (W px wide), clear of the plates and of each other.
@@ -520,7 +506,7 @@ function listView(signs, look, pick, runNames) {
   const tag = s => {
     const t = el('span', 'sm-tag');
     t.append(el('b', null, s.name));
-    const sub = look.tidy && !s.open ? '' : subOf(s, look.marks, true);
+    const sub = !s.open ? '' : subOf(s, 'full', true);
     if (sub) t.append(el('small', null, sub));
     return t;
   };
@@ -537,10 +523,10 @@ function listView(signs, look, pick, runNames) {
     const h = el('h3', 'sm-sheeth');
     if (mark) { const m = el('span', 'sm-plate sm-small'); m.innerHTML = markSvg(mark, 20); h.append(m); }
     h.append(el('span', null, head));
-    if (line && !(look.tidy && locked)) h.append(el('small', null, line));
+    if (line && !locked) h.append(el('small', null, line));
     sec.append(h);
-    // tidy: what opens a shut run, once, under its name in quiet ink (not red: nothing is wrong)
-    if (line && look.tidy && locked) { const p = el('p', 'sm-shut'); p.innerHTML = LOCK_SVG; p.append(el('span', null, line.replace(/ to open$/, '') + ' opens it')); sec.append(p); }
+    // what opens a shut run, once, under its name in quiet ink (not red: nothing is wrong)
+    if (line && locked) { const p = el('p', 'sm-shut'); p.innerHTML = LOCK_SVG; p.append(el('span', null, line.replace(/ to open$/, '') + ' opens it')); sec.append(p); }
     sec.append(...rows);
     return sec;
   };
@@ -549,7 +535,7 @@ function listView(signs, look, pick, runNames) {
   if (daily) page.append(single(daily));
   runNames.forEach((name, r) => {
     const list = signs.filter(s => s.run === r);
-    if (!list.length || (!list[0].open && look.locked === 'hide')) return;
+    if (!list.length) return;
     const done = list.filter(s => s.best).length;
     page.append(sheet(name, RUN_LOOK[r], !list[0].open ? list[0].why : done ? `${done} of ${list.length} finished` : `${list.length} courses`, list.map(row), !list[0].open));
   });
@@ -559,11 +545,11 @@ function listView(signs, look, pick, runNames) {
 
 
 // signs: [{ id, run (0-5, 'daily', 'open'), k, n, name, runName, open, why, medal, goals: [met, of], best, here }]
-// opts: { look: { locked: 'cloud'|'hide', marks: 'full'|'medal'|'name', open: 'here'|'far', text: px },
+// opts: { look: { text: px (the signs' name size) },
 //         view: 'map'|'list', runs: run names in order, onPick(sign), onView(view), onClose, title,
 //         onBack (when the menu opened it: a ‹ Menu button, and the left-edge swipe goes there) }
 export function trailMap(signs, opts = {}) {
-  const look = { locked: 'cloud', marks: 'full', open: 'here', text: 13, ...(opts.look || {}) };
+  const look = { text: 13, ...(opts.look || {}) };
   const root = el('div', 'sm-map');
   root.style.setProperty('--sm-fs', look.text + 'px');
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', opts.title || 'Courses');
@@ -583,8 +569,8 @@ export function trailMap(signs, opts = {}) {
   root._back = opts.onBack || opts.onClose || null;      // a swipe in from the left edge (js/main.js)
   const scroll = el('div', 'sm-scroll');
   // step back out to the whole mountain; and, far off, what a tap does
-  const out = el('button', 'sm-out' + (look.tidy ? ' round' : '')); out.type = 'button'; out.hidden = true;
-  if (look.tidy) out.setAttribute('aria-label', 'Whole mountain');
+  const out = el('button', 'sm-out round'); out.type = 'button'; out.hidden = true;
+  out.setAttribute('aria-label', 'Whole mountain');
   out.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2.5,19.5 L9,7.5 L12.4,13 L15,9.5 L21.5,19.5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.2,10.8 L9,7.5 L10.9,10.6 L9.4,11.8 L8.6,10.7 Z" fill="currentColor"/></svg><span>Whole mountain</span>';
   const tip = el('p', 'sm-tip', 'Tap the mountain to look closer'); tip.hidden = true;
   root.append(bar, scroll, out, tip);
@@ -705,7 +691,7 @@ export function trailMap(signs, opts = {}) {
     if (view === 'list') {
       const list = listView(signs, look, pick, opts.runs || []);
       scroll.replaceChildren(list);
-      requestAnimationFrame(() => { const here = list.querySelector('.here'); scroll.scrollTop = here && look.open === 'here' ? Math.max(0, here.offsetTop - scroll.clientHeight * 0.4) : 0; });
+      requestAnimationFrame(() => { const here = list.querySelector('.here'); scroll.scrollTop = here ? Math.max(0, here.offsetTop - scroll.clientHeight * 0.4) : 0; });
       return;
     }
     const pg = mapView(signs, look, pick);
@@ -725,7 +711,7 @@ export function trailMap(signs, opts = {}) {
       fitRuns0();
       const here = signs.find(s => s.here), p = here ? posOf(here) : null;
       setWidth(0, VW / 2, VH / 2, { animate: false });
-      if (!p || look.open !== 'here') return;
+      if (!p) return;
       // the whole mountain for a moment, then glide in to where you are
       const [, w2] = widths();
       if (!arrive || reducedMotion()) setWidth(w2, p.x, p.y, { animate: false });

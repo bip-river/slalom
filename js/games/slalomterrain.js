@@ -11,8 +11,6 @@
 // comes on screen; every frame after that only copies it and draws the few things that move
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
-export const TERRAIN = { pond: 'paint', ice: 'paint', slush: 'paint', creek: 'paint', moguls: 'paint', deep: 'paint', ridge: 'paint', wall: 'paint', camber: 'paint', cornice: 'paint', flat: 'paint' };          // 'paint', or 'today' (the earlier flat drawing)
-export const setTerrain = o => Object.assign(TERRAIN, o);
 
 // ---------- small tools ----------
 
@@ -342,14 +340,6 @@ function paintIce(g, p, u, n, cx, cy) {
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
   }
   if (big) {
-    // drifts creeping out from the shore, with their shadows
-    for (let i = 0; i < 0; i++) {
-      const j = Math.floor(hash(n + i * 4.4) * pts.length), [px, py] = pts[j], [qx, qy] = pts[(j + 1) % pts.length], r = (1.6 + 2.4 * hash(n + i * 2.6)) * u;
-      const rot = Math.atan2(qy - py, qx - px), x = cx + px * 0.995, y = cy + py * 0.995;
-      g.fillStyle = 'rgba(90,126,160,.18)'; g.beginPath(); g.ellipse(x + 0.35 * u, y + 0.45 * u, r * 1.9, r * 0.55, rot, 0, 7); g.fill();
-      g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(x, y, r * 1.9, r * 0.55, rot, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,255,255,1)'; g.beginPath(); g.ellipse(x - 0.2 * u, y - 0.2 * u, r * 1.4, r * 0.3, rot, 0, 7); g.fill();
-    }
     // dry reeds poking through the snow on the shore
     g.strokeStyle = 'rgba(150,126,80,.8)'; g.lineWidth = 0.09 * u;
     for (let i = 0; i < 12; i++) {
@@ -602,22 +592,20 @@ function paintMoguls(g, p, u, M, wide, cx, cy) {
     }
   }
   // the zipper: the line skiers have worn through the gaps, a groove with a scraped glassy floor
-  if (M.zipper) {
-    const pts = [];
-    for (let k = k0; k <= k1; k++) {
-      const off = ((k % 2) + 2) % 2 ? B / 2 : 0, gx = wide / 2 + off + B / 2 + Math.round((p.x - wide / 2 - off - B / 2) / B) * B;
-      pts.push([cx + (gx - p.x) * u, cy + (k * B + B / 2 - p.y) * u]);
-    }
-    const line = (lw, col, dx = 0, dy = 0) => {
-      g.beginPath(); g.moveTo(pts[0][0] + dx, pts[0][1] + dy);
-      for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; g.quadraticCurveTo(a[0] + dx, (a[1] + b[1]) / 2 + dy, (a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy); g.quadraticCurveTo(b[0] + dx, (a[1] + b[1]) / 2 + dy, b[0] + dx, b[1] + dy); }
-      g.strokeStyle = col; g.lineWidth = lw; g.stroke();
-    };
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    line(0.36 * B * u, 'rgba(146,170,198,.22)');
-    line(0.16 * B * u, 'rgba(128,156,188,.2)', 0.1 * u, 0.15 * u);
-    line(0.05 * B * u, 'rgba(230,240,248,.55)', -0.1 * u, -0.1 * u);
+  const pts = [];
+  for (let k = k0; k <= k1; k++) {
+    const off = ((k % 2) + 2) % 2 ? B / 2 : 0, gx = wide / 2 + off + B / 2 + Math.round((p.x - wide / 2 - off - B / 2) / B) * B;
+    pts.push([cx + (gx - p.x) * u, cy + (k * B + B / 2 - p.y) * u]);
   }
+  const line = (lw, col, dx = 0, dy = 0) => {
+    g.beginPath(); g.moveTo(pts[0][0] + dx, pts[0][1] + dy);
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; g.quadraticCurveTo(a[0] + dx, (a[1] + b[1]) / 2 + dy, (a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy); g.quadraticCurveTo(b[0] + dx, (a[1] + b[1]) / 2 + dy, b[0] + dx, b[1] + dy); }
+    g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+  };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  line(0.36 * B * u, 'rgba(146,170,198,.22)');
+  line(0.16 * B * u, 'rgba(128,156,188,.2)', 0.1 * u, 0.15 * u);
+  line(0.05 * B * u, 'rgba(230,240,248,.55)', -0.1 * u, -0.1 * u);
   // the mounds, top of the hill first so each one's shade falls over the trough below it
   mounds.sort((a, b) => a.y - b.y);
   for (const m of mounds) {
@@ -664,7 +652,7 @@ function paintMoguls(g, p, u, M, wide, cx, cy) {
 function mogulSprite(u, p, dpr, M, wide) {
   const pad = 4 * u, W = p.rx * 2.14 * u + 2 * pad, H = p.ry * 2.14 * u + 2 * pad;
   const paint = sg => paintMoguls(sg, p, u, M, wide, W / 2, H / 2);
-  return { W, H, paint, c: sprite(p, `${u}|${dpr}|${M.size}|${M.zipper}|${M.build}`, W, H, dpr, paint) };
+  return { W, H, paint, c: sprite(p, `${u}|${dpr}|${M.size}|${M.build}`, W, H, dpr, paint) };
 }
 export function drawMoguls(g, u, p, sx, sy, dpr, M, wide) {
   const { W, H, paint, c } = mogulSprite(u, p, dpr, M, wide);
@@ -807,14 +795,12 @@ function paintRidge(g, r, u, w, pad) {
   }
   g.restore();
   // the top: the slope above ends in a snow lip, its shade falling on the drop below
-  {
-    const sh = g.createLinearGradient(0, top, 0, top + 3 * u);
-    sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
-    g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
-    g.beginPath(); g.moveTo(-2 * u, top - 0.6 * u);
-    for (let x = -2 * u; x <= w + 2 * u; x += u) g.lineTo(x, top + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
-    g.lineTo(w + 2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
-  }
+  const sh = g.createLinearGradient(0, top, 0, top + 3 * u);
+  sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
+  g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
+  g.beginPath(); g.moveTo(-2 * u, top - 0.6 * u);
+  for (let x = -2 * u; x <= w + 2 * u; x += u) g.lineTo(x, top + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
+  g.lineTo(w + 2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
   // the bottom: the low ground rises back to the slope, softly
   g.save(); g.globalCompositeOperation = 'destination-out';
   const fo = g.createLinearGradient(0, bot - 3 * u, 0, bot + 0.5 * u);
@@ -1042,12 +1028,10 @@ function corniceSprite(u, c, w, hgt, dpr) {
   const paint = sg => paintCornice(sg, c, u, w, hgt, pad);
   return { pad, H, paint, c: sprite(c, `${w}|${u}|${dpr}|${Math.round(hgt)}`, w, H, dpr, paint) };
 }
-// hgt: how tall the drop looks (px). notch: the roll-in, drawn by the caller, so it is cut out here.
+// hgt: how tall the drop looks (px).
 export function drawCornice(g, u, c, sx, sy, w, hgt, dpr) {
-  const { pad, H, paint, c: cv } = corniceSprite(u, c, w, hgt, dpr), nt = c.notch;
-  if (nt) { g.save(); g.beginPath(); g.rect(-1, sy(c.y) - pad - 1, sx(nt.x - nt.half) + 1, H + 2); g.rect(sx(nt.x + nt.half), sy(c.y) - pad - 1, w, H + 2); g.clip(); }
+  const { pad, H, paint, c: cv } = corniceSprite(u, c, w, hgt, dpr);
   blit(g, cv, 0, sy(c.y) - pad, w, H, paint);
-  if (nt) g.restore();
 }
 
 // ---------- flats ----------

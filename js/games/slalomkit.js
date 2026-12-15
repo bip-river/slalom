@@ -11,10 +11,6 @@
 
 import { sprite } from './slalomtrees.js';
 
-// 'paint', or 'today' (as through 0.4.0).
-export const KIT_V1 = { towers: 'today', signs: 'today', crests: 'today', ropes: 'today', finish: 'today', kickers: 'today' };
-export const KIT = { towers: 'paint', signs: 'paint', crests: 'paint', ropes: 'paint', finish: 'paint', kickers: 'paint' };
-export const setKit = o => Object.assign(KIT, o);
 
 const fract = v => v - Math.floor(v);
 const hash = n => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);

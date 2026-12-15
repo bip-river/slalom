@@ -7,21 +7,15 @@ import * as M from '../js/games/slalom.js';
 
 const ski = (T, aim = M.follow) => { const ev = []; for (let i = 0; i < 60 * 300 && !T.ended; i++) { M.steer(T, aim(T)); ev.push(...M.step(T, 1 / 60)); } return ev; };
 
-test('challenge: my reads are the defaults, each with its old value kept', () => {
+test('challenge: my reads are the defaults', () => {
   assert.deepEqual(M.ANGLED, { most: 25, least: 12, straight: 4, from: 1, off: 0.15, turn: 0.4 });
-  assert.equal(M.ANGLED_V1.most, 0);
   assert.deepEqual(M.PATCH, { size: 1.5, at: 0.5, swing: 1, from: 1 });
-  assert.deepEqual(M.PATCH_V1, { size: 1, at: null, swing: null, from: 0 });
   assert.deepEqual({ exit: M.CHUTE.exit, bow: M.CHUTE.bow }, { exit: 8, bow: 6 });
-  assert.deepEqual({ air: M.CRESTS.air, hop: M.CRESTS.hop, rock: M.CRESTS.rock }, { air: 'speed', hop: 0.45, rock: 'land' });
-  assert.deepEqual(M.UNLOCK, { need: 1, chain: true, open: true });
-  assert.equal(M.JUMPS.commit, true, 'no steering in the air');
-  assert.equal(M.JUMPS_V1.commit, false);
+  assert.equal(M.CRESTS.hop, 0.45);
 });
 
 test('challenge: every course and a month of daily courses stay clean on the hint line', () => {
   for (let n = 1; n <= M.lastCourse(); n++) {
-    if (!M.courseOn(n)) continue;
     const S = M.newCourse(n); ski(S);
     assert.ok(!S.falls && !S.missed, `course ${n} clean`);
   }
@@ -84,14 +78,10 @@ test('challenge: Spring’s last course is the end of the line (the finish card 
 });
 
 test('challenge: a missed gate shows plainly (chip, red line, red +3 s)', () => {
-  assert.deepEqual(M.MISS, { chip: true, line: true, bar: true });
-  assert.deepEqual(M.MISS_V1, { chip: false, line: false, bar: false });
   const S = M.newRun('course', 3);
   S.time = 5; S.missed = 1;
   const on = M.topItems(S, {}, 4.5);
   assert.equal(on[1][1], `+${M.PENALTY} s`);
   assert.equal(on[1][2], 'sl-miss');
   assert.equal(M.topItems(S, {}, 3)[1][2], undefined, 'only while the +3 s shows');
-  M.setMiss({ bar: false });
-  try { assert.equal(M.topItems(S, {}, 4.5)[1][2], undefined); } finally { M.setMiss({ bar: true }); }
 });

@@ -11,10 +11,8 @@ const { stats } = await import('../js/core/store.js');
 
 const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); } return S; };
 
-test('daily: the new ways are on, the old ones kept as V1', () => {
-  assert.deepEqual(M.DAILY_V1, { deck: false, like: false, v: 1 });
-  assert.equal(M.DAILY.deck, true); assert.equal(M.DAILY.like, true); assert.equal(M.DAILY.v, 2);
-  assert.equal(M.OPEN_START_V1.on, false); assert.equal(M.OPEN_START.on, true);
+test('daily: the daily courses are at version 2', () => {
+  assert.equal(M.DAILY.v, 2);
 });
 
 test('daily: a new day starts with nothing ticked, and keeps yesterday and the days skied', () => {

@@ -27,7 +27,7 @@ const shots = await page.evaluate(async () => {
   const c = document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr;
   const g = c.getContext('2d', { willReadFrequently: true }), view = { w: W, h: H, dpr, unit: W / M.WIDE };
   const runs = [];
-  for (let n = 1; n <= M.lastCourse(); n++) if (M.courseOn(n)) runs.push([`course ${n}`, () => M.newCourse(n)]);
+  for (let n = 1; n <= M.lastCourse(); n++) runs.push([`course ${n}`, () => M.newCourse(n)]);
   runs.push(['daily 20261219', () => M.newDaily(20261219)], ['daily 20261220', () => M.newDaily(20261220)], ['open 11 from 90', () => M.newRun('open', 0, 11, { from: 90 })]);
   const fnv = data => { let h = 0x811c9dc5; for (let i = 0; i < data.length; i += 4) { h ^= data[i] | (data[i + 1] << 8) | (data[i + 2] << 16); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const out = {}, png = {};

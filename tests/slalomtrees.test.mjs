@@ -5,9 +5,8 @@ import assert from 'node:assert/strict';
 import * as TR from '../js/games/slalomtrees.js';
 import * as M from '../js/games/slalom.js';
 
-test('trees: my reads are the defaults, the old look kept', () => {
-  assert.deepEqual(TR.TREES, { look: 'paint', mix: 'place', snow: 'weather', load: 3, variety: 3, shadow: 'shape' });
-  assert.equal(TR.TREES_V1.look, 'today');
+test('trees: my reads are the defaults', () => {
+  assert.deepEqual(TR.TREES, { load: 3, variety: 3 });
 });
 
 test('trees: the kinds follow the place', () => {
@@ -37,10 +36,8 @@ test('trees: a course plays exactly as before (drawing only)', () => {
   assert.equal(structuredClone(S).obs.length, S.obs.length, 'a run still copies');
 });
 
-test('rocks and logs: painted by default, kinds by place', async () => {
+test('rocks: kinds by place', async () => {
   const TH = await import('../js/games/slalomthings.js');
-  assert.deepEqual(TH.THINGS, { rocks: 'paint', logs: 'paint' });
-  assert.deepEqual(TH.THINGS_V1, { rocks: 'today', logs: 'today' });
   const count = p => { const c = {}; for (let n = 0; n < 3000; n++) { const k = TH.rockKindOf(n * 3.7 + 0.2, p); c[k] = (c[k] || 0) + 1; } return c; };
   const lodge = count('lodge'), summit = count('summit');
   assert.ok(!lodge.crag && !lodge.split, 'no jagged or split rock by the lodge');

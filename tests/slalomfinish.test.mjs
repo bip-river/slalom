@@ -4,14 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
 
-test('finish/pause/gaps: the new ways are on, the old ones kept as V1', () => {
-  assert.equal(M.FINISH.bar, true); assert.equal(M.FINISH_V1.bar, false);
-  assert.equal(M.PAUSE.button, true); assert.equal(M.PAUSE_V1.button, false);
-  assert.equal(M.GAPS.when, 'splits'); assert.equal(M.GAPS_V1.when, 'every');
-});
-
-test('gaps: V1 shows after every gate', () => {
-  for (let i = 0; i < 20; i++) assert.equal(M.gapShows(i, 20, 0.3, i - 1, 0.3, M.GAPS_V1), true);
+test('gaps: Jack\'s picks are the default', () => {
+  assert.deepEqual(M.GAPS, { flip: 3, hold: 2.2 });
 });
 
 test('gaps: splits show at a quarter, half and three quarters, not every gate', () => {

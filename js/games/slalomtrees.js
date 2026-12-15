@@ -15,12 +15,10 @@
 // the first time it's needed; a run just copies them. So 900 trees on The Narrows cost no more
 // than they did.
 
-// look: 'paint', or 'today' (the earlier pines and birches). mix: 'place' (the kinds follow the
-// course), 'random' (every kind everywhere), 'one' (spruce only, each one different). snow:
-// 'weather' (follows the course) or 'same'. load: snow on the boughs (1 a dusting to 5 buried;
-// 3 natural). variety: how different trees of one kind are (1 to 5; 3 clear but calm).
-export const TREES_V1 = { look: 'today', mix: 'one', snow: 'same', load: 3, variety: 3, shadow: 'ellipse' };
-export const TREES = { look: 'paint', mix: 'place', snow: 'weather', load: 3, variety: 3, shadow: 'shape' };
+// The kinds of tree and the snow on them follow the course (Jack's picks, 2026-12-14). load: snow
+// on the boughs (1 a dusting to 5 buried; 3 natural). variety: how different trees of one kind
+// are (1 to 5; 3 clear but calm).
+export const TREES = { load: 3, variety: 3 };
 export const setTrees = o => { Object.assign(TREES, o); SPR.clear(); GEN.n++; };
 const GEN = { n: 0 };
 
@@ -60,8 +58,7 @@ const PLAIN = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling'];
 export const KINDS = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling', 'snag', 'ghost'];
 // The kind of the tree numbered n (from where it stands) in place p. dense: in a thick wood.
 export function kindOf(n, p, dense = false) {
-  if (TREES.mix === 'one') return 'spruce';
-  let w = TREES.mix === 'random' ? Object.fromEntries(KINDS.map(k => [k, 1])) : MIX[p] || MIX.mid;
+  let w = MIX[p] || MIX.mid;
   if (dense) w = Object.fromEntries(Object.entries(w).filter(([k]) => PLAIN.includes(k) && k !== 'sapling'));
   const sum = Object.values(w).reduce((a, b) => a + b, 0);
   let r = hash(n * 0.731 + 5.3) * sum;
@@ -70,7 +67,7 @@ export function kindOf(n, p, dense = false) {
 }
 // How much snow lies on the boughs in place p (0 bare to about 1.4 buried).
 export function loadOf(p) {
-  const base = TREES.snow === 'same' ? 0.65 : { lodge: 0.6, mid: 0.7, high: 0.8, summit: 0.95, back: 0.95, spring: 0.22 }[p] ?? 0.7;
+  const base = { lodge: 0.6, mid: 0.7, high: 0.8, summit: 0.95, back: 0.95, spring: 0.22 }[p] ?? 0.7;
   return base * (0.4 + TREES.load * 0.2);
 }
 // How tall each kind stands (units, before the scene's scale), for the shadow and the shade.

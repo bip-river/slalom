@@ -27,18 +27,8 @@
 .sl-vs { font-size: 14px; opacity: .8; }
 .sl-vs.up { color: #2f7a4e; opacity: 1; font-weight: 700; }
 .sl-vs.down { color: #a52a21; opacity: 1; }
-.sl-medal { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 16px; font-weight: 700; }
-.sl-disc { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 -2px 0 #0003, 0 1px 2px #0004; }
-.m1 .sl-disc { background: radial-gradient(circle at 35% 30%, #e7b48a, #a8683a); }
-.m2 .sl-disc { background: radial-gradient(circle at 35% 30%, #f3f5f7, #9aa3ab); }
-.m3 .sl-disc { background: radial-gradient(circle at 35% 30%, #f6dd94, #c39a3e); }
-.m4 .sl-disc { background: radial-gradient(circle at 35% 30%, #ffffff, #7fcbe3); }
-.sl-splits { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.sl-split-h { font-size: 13px; opacity: .75; }
-.sl-splits canvas { border-radius: 6px; max-width: 100%; height: auto; }
-.sl-split-l { margin: 0 !important; font-size: 13.5px !important; text-align: center !important; }
 
-/* The medal moment (CEREMONY): the medal on its ribbon at the top of the finish card, arriving as
+/* The medal moment: the medal on its ribbon at the top of the finish card, arriving as
    it was won, with sparkles and soft rays from behind it as it lands (at 0.36 s), and the goals
    won this run lighting up one by one after it. */
 .sl-hero { display: flex; flex-direction: column; align-items: center; margin: -6px 0 6px; }
@@ -63,8 +53,6 @@
 .enter-drop .sl-hang { animation: sl-drop .62s cubic-bezier(.3,.7,.4,1) both, sl-sway 2.6s ease-in-out .62s; }
 @keyframes sl-drop { 0% { transform: translateY(-150px) rotate(-10deg); opacity: 0; } 55% { opacity: 1; } 58% { transform: translateY(10px) rotate(5deg); } 78% { transform: translateY(-4px) rotate(-2.5deg); } 100% { transform: none; } }
 @keyframes sl-sway { 25% { transform: rotate(1.6deg); } 75% { transform: rotate(-1.2deg); } }
-.enter-flip .sl-hang { animation: sl-flip .62s cubic-bezier(.2,.8,.3,1) both; }
-@keyframes sl-flip { 0% { transform: perspective(400px) rotateY(-540deg) scale(.3); opacity: 0; } 40% { opacity: 1; } 100% { transform: perspective(400px) rotateY(0) scale(1); } }
 .sl-hero.fresh .sl-shine { animation: sl-shine 3.2s ease-in-out .55s infinite; }
 @keyframes sl-shine { 0% { transform: rotate(20deg) translateX(0); } 35%, 100% { transform: rotate(20deg) translateX(150px); } }
 .sl-hero.fresh .sl-hname, .sl-hero.fresh .sl-hnew, .sl-hero.fresh .sl-hrule { animation: sl-rise .5s ease-out calc(var(--land, .36s) + .14s) both; }
@@ -94,10 +82,10 @@
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #ffffffaa); animation: sl-glint 3s ease-in-out infinite both; }
 @keyframes sl-glint { 0% { opacity: 0; transform: scale(0) rotate(0deg); } 7% { opacity: 1; transform: scale(1) rotate(45deg); } 16%, 100% { opacity: 0; transform: scale(0) rotate(90deg); } }
 
-/* Diamond, the jewel box (CEREMONY.diamond 'velvet'): a midnight-velvet case opens from its middle
+/* Diamond, the jewel box: a midnight-velvet case opens from its middle
    with a platinum hairline; the medal descends into it slowly and settles without a bounce; the
    stone's fire flashes facet by facet; the name in spaced platinum capitals of a book face, a
-   hairline with a small stone under it. 'frost': the same medal in a halo of frost light. */
+   hairline with a small stone under it. */
 .sl-hero.dv-velvet { position: relative; padding: 14px 26px 14px; margin: -4px 0 4px; border-radius: 18px;
   background: radial-gradient(ellipse 70% 55% at 50% 30%, #2c3a5c 0%, #172036 55%, #0b1020 100%);
   box-shadow: inset 0 0 0 1px #d8dee566, inset 0 0 0 4px #0b1020, inset 0 0 0 5px #d8dee522, inset 0 10px 30px #00000088, 0 10px 24px #0b102055; overflow: hidden; }
@@ -105,24 +93,19 @@
   background: radial-gradient(ellipse 40% 30% at 50% 22%, #ffffff22, transparent 70%), repeating-radial-gradient(circle at 30% 20%, #ffffff05 0 1px, transparent 1px 3px); }
 .sl-hero.dv-velvet.fresh { animation: sl-case .7s cubic-bezier(.6,0,.2,1) both; }
 @keyframes sl-case { from { clip-path: inset(48% 0 48% 0 round 18px); } to { clip-path: inset(0 0 0 0 round 18px); } }
-.dv-velvet .sl-hang, .dv-frost .sl-hang { filter: drop-shadow(0 8px 10px #00000066); }
-.dv-velvet .sl-hname, .dv-frost .sl-hname { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; font-weight: 500; letter-spacing: .46em; margin: 4px 0 0 .46em; font-size: 22px; }
+.dv-velvet .sl-hang { filter: drop-shadow(0 8px 10px #00000066); }
+.dv-velvet .sl-hname { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; font-weight: 500; letter-spacing: .46em; margin: 4px 0 0 .46em; font-size: 22px; }
 .dv-velvet .sl-hname { background: linear-gradient(100deg, #9aa4ae 15%, #ffffff 35%, #dfe5ea 50%, #ffffff 65%, #9aa4ae 85%) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dv-velvet.fresh .sl-hname { animation: sl-rise .6s ease-out calc(var(--land) + .2s) both, sl-goldtext 4.5s linear calc(var(--land) + .8s) infinite; }
 .sl-hrule { display: flex; align-items: center; gap: 8px; margin: 6px 0 3px; }
 .sl-hrule::before, .sl-hrule::after { content: ''; width: 52px; height: 1px; background: linear-gradient(90deg, transparent, #cfd6dd); }
 .sl-hrule::after { background: linear-gradient(90deg, #cfd6dd, transparent); }
 .sl-hrule i { width: 6px; height: 6px; transform: rotate(45deg); background: linear-gradient(135deg, #ffffff, #9aa6b1 60%, #eef3f6); box-shadow: 0 0 6px #ffffffaa; }
-.dv-velvet .sl-hnew, .dv-frost .sl-hnew { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-style: italic; font-weight: 400; font-size: 14px; letter-spacing: .03em; }
+.dv-velvet .sl-hnew { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-style: italic; font-weight: 400; font-size: 14px; letter-spacing: .03em; }
 .dv-velvet .sl-hnew { color: #c9d2da; }
 .dv-velvet .sl-rays { background: repeating-conic-gradient(#ffffff1a 0deg 1.6deg, transparent 1.6deg 15deg) !important; }
 .sl-halo.cool { background: radial-gradient(circle, #e8f4ffaa 0%, #9fc4e844 38%, transparent 70%); }
 .dv-velvet .sl-burst { z-index: 3; }
-.dv-frost .sl-rays { background: repeating-conic-gradient(#bfeaff77 0deg 3deg, transparent 3deg 12deg) !important; }
-.dv-frost .sl-hstage::before { content: ''; position: absolute; left: 50%; top: 60%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 0;
-  background: radial-gradient(circle, #ffffff 0%, #e2f6fd 35%, #c4ebfa66 55%, transparent 72%); opacity: 0; animation: sl-rays-in 1s ease-out var(--land) forwards; }
-.dv-frost .sl-hname { color: #3b88a8; }
-.dv-frost .sl-hnew { color: #3b88a8; }
 .enter-still .sl-hang { animation: sl-still var(--land) cubic-bezier(.16,.84,.3,1) both, sl-breathe 5s ease-in-out var(--land) infinite; }
 @keyframes sl-still { 0% { transform: translateY(-120px); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; } }
 @keyframes sl-breathe { 50% { transform: rotate(.6deg); } }
@@ -177,13 +160,12 @@
 .sm-sign.here .sm-flag { background: #16263a; color: #fff; }
 .sm-sign.here .sm-plate::after, .sm-row.here .sm-plate::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #c8322a; animation: sm-here 2.2s ease-out infinite; }
 .sm-sign.locked .sm-plate { opacity: .75; box-shadow: 0 0 0 1px #16263a22; }
-.sm-lock { position: absolute; scale: var(--sm-ik, 1); transform-origin: 0 0; transition: opacity .3s .25s; white-space: nowrap; padding: 5px 12px; border-radius: 99px; background: #16263ae6; color: #fff; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; box-shadow: 0 3px 10px #0b1d3340; pointer-events: none; }
 .sm-sign.diamond .sm-plate { box-shadow: 0 0 0 2.5px #bfe9f7, 0 0 0 3.5px #7fcbe3, 0 1.5px 3px 2px #0b1d3333; }
 .sm-sign.diamond .sm-plate::before, .sm-row.diamond .sm-plate::before { background: conic-gradient(from 45deg, #fff0 0 20%, #fff 25%, #fff0 30% 45%, #fff 50%, #fff0 55% 70%, #fff 75%, #fff0 80% 95%, #fff 100%); border-radius: 50%; inset: -9px; animation: sm-twinkle 2.6s ease-in-out infinite; mix-blend-mode: screen; pointer-events: none; }
 /* the whole mountain, and the first part of the way in: marks only (small), each run's name on
    it, no flags. Further in, each course's name shows where there is room for it. */
 .sm-plate, .sm-pips { transition: transform .35s, opacity .3s; }
-.sm-flag.sm-off, .sm-page.sm-stale .sm-flag, .sm-page.sm-stale .sm-lock, .sm-page.far .sm-flag, .sm-page.far .sm-lock, .sm-page.far .sm-pips { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.sm-flag.sm-off, .sm-page.sm-stale .sm-flag, .sm-page.far .sm-flag, .sm-page.far .sm-pips { opacity: 0; pointer-events: none; transition: opacity .12s; }
 .sm-page.far .sm-sign .sm-plate { transform: scale(.5); }
 .sm-page.far .sm-sign.here .sm-plate { transform: scale(.7); }
 .sm-run { position: absolute; scale: var(--sm-ik, 1); transform-origin: 0 0; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: 99px; background: #fffffff2; box-shadow: 0 1px 3px #0b1d3338, 0 0 0 .5px #16263a14; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity .15s; cursor: pointer; }
@@ -253,7 +235,7 @@
 .sm-back { flex: none; min-height: 40px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #c8322a; font: inherit; font-size: 16px; white-space: nowrap; }
 .sm-back:active { background: #16263a12; }
 .sm-back + .sm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* the medal ladder on the finish card (CARDS.ladder) */
+/* the medal ladder on the finish card (its ladder) */
 .sl-ladder { display: flex; flex-direction: column; gap: 2px; width: min(100%, 300px); padding: 8px 8px; border-radius: 14px; background: #16263a0d; }
 .sl-rung { display: grid; grid-template-columns: 18px 1fr auto; gap: 9px; align-items: center; padding: 6px 8px; border-radius: 9px; font-size: 14.5px; line-height: 1.2; text-align: left; }
 .sl-rung b { font-variant-numeric: tabular-nums; font-weight: 600; }

@@ -48,6 +48,3 @@ test('the human thumb steers far more smoothly than the hint line', () => {
   assert.ok(smoother >= 25, `smoother on ${smoother} of ${M.lastCourse()} courses`);
 });
 
-test('today’s loop is kept for side by side', () => {
-  assert.equal(C.SHOT_V1.mode, 'old');
-});

@@ -1,16 +1,12 @@
 // Slalom's snow: the ground itself, the marks on it, and the skier's tracks. Look only: the
 // rules never read any of this.
 //
-// surface: 'today' (a plain wash, as through 0.50.0), 'groomed' (corduroy left by the
-// groomer: fine lines down the fall line, in lanes a machine wide), 'powder' (soft wind
-// ripples, shadowed on their downhill side). light: 0 to 1, how much the light shows the
-// lie of the hill (broad soft rolls). sparkle: 0 to 1, glints where the sun catches crystals.
-// marks: 'today' (short curved dashes), 'tracks' (faint old tracks of skiers gone before),
-// 'none'. tracks: your own, 'today' (two even lines) or 'real' (thin crisp lines when you
-// carve, a broad brushed band when you skid, kept apart across the way you're going).
-// depth: 0 to 1, how much a track reads as cut into the snow. fade: older track is fainter.
-export const GROUND_V1 = { surface: 'today', light: 0, sparkle: 0, marks: 'today', tracks: 'today', depth: 0, fade: false };
-export const GROUND = { ...GROUND_V1, surface: 'groomed', light: 0.5, sparkle: 0.3, marks: 'tracks', tracks: 'real', depth: 0.6, fade: true };   // Jack's picks, 2026-12-12
+// Jack's picks (2026-12-12): groomed corduroy (fine lines down the fall line, in lanes a machine
+// wide), faint old tracks of skiers gone before, and your own tracks as real ones (thin crisp
+// lines when you carve, a broad brushed band when you skid), older track fainter.
+// light: 0 to 1, how much the light shows the lie of the hill (broad soft rolls). sparkle: 0 to 1,
+// glints where the sun catches crystals. depth: 0 to 1, how much a track reads as cut into the snow.
+export const GROUND = { light: 0.5, sparkle: 0.3, depth: 0.6 };
 export const setGround = o => Object.assign(GROUND, o);
 
 // A number from 0 to 1 that is always the same for the same n.
@@ -38,62 +34,42 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
     }
   }
 
-  if (G.surface === 'groomed') {
-    // corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a
-    // little offset and its own tint, with a soft seam where two passes meet
-    const lane = 24;
-    for (let L = 0; L * lane < 100; L++) {
-      const x0 = L * lane + (hash(L) - 0.5) * 2, off = hash(L + 0.4) * 1.3;
-      g.fillStyle = L % 2 ? 'rgba(150,172,195,.035)' : 'rgba(255,255,255,.1)';
-      g.fillRect(sx(x0), 0, lane * u, h);
-      g.strokeStyle = 'rgba(150,172,195,.085)'; g.lineWidth = 0.2 * u;
-      g.beginPath();
-      for (let x = x0 + off; x < x0 + lane - 0.4; x += 1.3) { g.moveTo(sx(x), 0); g.lineTo(sx(x), h); }
-      g.stroke();
-      g.strokeStyle = 'rgba(140,160,185,.12)'; g.lineWidth = 0.45 * u;
-      g.beginPath(); g.moveTo(sx(x0), 0); g.lineTo(sx(x0), h); g.stroke();
-    }
-    // a few small clumps the groomer left, each with its shadow down and to the right
-    for (let k = Math.floor(top / 5) - 1; k <= Math.floor(bottom / 5) + 1; k++) {
-      if (hash(k * 1.7 + 0.3) > 0.3) continue;
-      const x = sx(hash(k * 2.3) * 100), y = sy(k * 5 + hash(k * 3.1) * 5), r = (0.18 + 0.2 * hash(k * 4.7)) * u;
-      g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();   // (few: about ten a screen)
-    }
-  } else if (G.surface === 'powder') {
-    // wind ripples: low soft drifts, each a thin crescent: lit on its upwind face, a soft
-    // shadow in its lee
-    for (let k = Math.floor(top / 8) - 1; k <= Math.floor(bottom / 8) + 1; k++) {
-      const x = hash(k) * 110 - 10, len = 10 + hash(k + 0.5) * 16, y = k * 8 + hash(k + 0.25) * 6, bow = 0.6 + hash(k + 0.6) * 0.9, th = 0.5 + hash(k + 0.8) * 0.5;
-      const crescent = (dy, t) => { g.beginPath(); g.moveTo(sx(x), sy(y + dy)); g.quadraticCurveTo(sx(x + len / 2), sy(y + dy - bow - t), sx(x + len), sy(y + dy)); g.quadraticCurveTo(sx(x + len / 2), sy(y + dy - bow + t), sx(x), sy(y + dy)); g.fill(); };
-      g.fillStyle = 'rgba(140,165,192,.12)'; crescent(0.45, th);
-      g.fillStyle = 'rgba(255,255,255,.55)'; crescent(-0.15, th * 0.6);
-    }
+  // corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a
+  // little offset and its own tint, with a soft seam where two passes meet
+  const lane = 24;
+  for (let L = 0; L * lane < 100; L++) {
+    const x0 = L * lane + (hash(L) - 0.5) * 2, off = hash(L + 0.4) * 1.3;
+    g.fillStyle = L % 2 ? 'rgba(150,172,195,.035)' : 'rgba(255,255,255,.1)';
+    g.fillRect(sx(x0), 0, lane * u, h);
+    g.strokeStyle = 'rgba(150,172,195,.085)'; g.lineWidth = 0.2 * u;
+    g.beginPath();
+    for (let x = x0 + off; x < x0 + lane - 0.4; x += 1.3) { g.moveTo(sx(x), 0); g.lineTo(sx(x), h); }
+    g.stroke();
+    g.strokeStyle = 'rgba(140,160,185,.12)'; g.lineWidth = 0.45 * u;
+    g.beginPath(); g.moveTo(sx(x0), 0); g.lineTo(sx(x0), h); g.stroke();
+  }
+  // a few small clumps the groomer left, each with its shadow down and to the right
+  for (let k = Math.floor(top / 5) - 1; k <= Math.floor(bottom / 5) + 1; k++) {
+    if (hash(k * 1.7 + 0.3) > 0.3) continue;
+    const x = sx(hash(k * 2.3) * 100), y = sy(k * 5 + hash(k * 3.1) * 5), r = (0.18 + 0.2 * hash(k * 4.7)) * u;
+    g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();   // (few: about ten a screen)
   }
 
-  if (G.marks === 'today') {
-    // marks in the snow, so the hill can be seen to move even with nothing else in view
-    g.strokeStyle = 'rgba(169,188,205,.38)'; g.lineWidth = 0.5 * u; g.lineCap = 'round';
-    for (let k = Math.floor(top / 14) - 1; k <= Math.floor(bottom / 14) + 1; k++) {
-      const x = hash(k) * 100, len = 4 + hash(k + 0.5) * 9, y = k * 14 + hash(k + 0.25) * 10;
-      g.beginPath(); g.moveTo(sx(x), sy(y)); g.quadraticCurveTo(sx(x + len / 2), sy(y - 1.1), sx(x + len), sy(y)); g.stroke();
-    }
-  } else if (G.marks === 'tracks') {
-    // the tracks of skiers gone before: a few lazy S-curves down the hill, each one fading in
-    // and out, faint enough never to be mistaken for the way to go
-    g.strokeStyle = 'rgba(150,172,193,.13)'; g.lineWidth = 0.28 * u; g.lineCap = 'round';
-    for (let k = Math.floor(top / 120) - 1; k <= Math.floor(bottom / 120) + 1; k++) {
-      for (let j = 0; j < 2; j++) {
-        const n = k * 2 + j, x0 = 10 + hash(n) * 80, amp = 6 + hash(n + 0.2) * 10, per = 30 + hash(n + 0.4) * 25, ph = hash(n + 0.6) * 6.3, y0 = k * 120 + hash(n + 0.8) * 60, len = 70 + hash(n + 0.1) * 60;
-        if (y0 > bottom + 4 || y0 + len < top - 4) continue;
-        for (const o of [-0.7, 0.7]) {
-          g.beginPath();
-          for (let y = y0; y <= y0 + len; y += 2) {
-            const x = x0 + amp * Math.sin((y / per) * Math.PI * 2 + ph) + o;
-            if (y === y0) g.moveTo(sx(x), sy(y)); else g.lineTo(sx(x), sy(y));
-          }
-          g.stroke();
+  // the tracks of skiers gone before: a few lazy S-curves down the hill, each one fading in
+  // and out, faint enough never to be mistaken for the way to go
+  g.strokeStyle = 'rgba(150,172,193,.13)'; g.lineWidth = 0.28 * u; g.lineCap = 'round';
+  for (let k = Math.floor(top / 120) - 1; k <= Math.floor(bottom / 120) + 1; k++) {
+    for (let j = 0; j < 2; j++) {
+      const n = k * 2 + j, x0 = 10 + hash(n) * 80, amp = 6 + hash(n + 0.2) * 10, per = 30 + hash(n + 0.4) * 25, ph = hash(n + 0.6) * 6.3, y0 = k * 120 + hash(n + 0.8) * 60, len = 70 + hash(n + 0.1) * 60;
+      if (y0 > bottom + 4 || y0 + len < top - 4) continue;
+      for (const o of [-0.7, 0.7]) {
+        g.beginPath();
+        for (let y = y0; y <= y0 + len; y += 2) {
+          const x = x0 + amp * Math.sin((y / per) * Math.PI * 2 + ph) + o;
+          if (y === y0) g.moveTo(sx(x), sy(y)); else g.lineTo(sx(x), sy(y));
         }
+        g.stroke();
       }
     }
   }
@@ -140,21 +116,6 @@ export function tracks(g, u, trail, o, down, sx, sy, surf = null) {
     g.restore();
   }
   const G = GROUND;
-  if (G.tracks !== 'real') {
-    g.strokeStyle = 'rgba(150,172,193,.8)'; g.lineWidth = 0.42 * u; g.lineJoin = 'round';
-    for (const off of [-1.25, 1.25]) {
-      g.beginPath();
-      let pen = false;
-      for (const p of trail) {
-        if (p.gap) { pen = false; continue; }
-        if (pen) g.lineTo(sx(p.x + off), sy(p.y)); else g.moveTo(sx(p.x + off), sy(p.y));
-        pen = true;
-      }
-      if (pen && !down) g.lineTo(sx(o.x + off), sy(o.y));
-      g.stroke();
-    }
-    return;
-  }
   // Real tracks, drawn as runs of points between gaps (jumps, falls).
   const runs = [[]];
   for (const p of trail) { if (p.gap) { if (runs[runs.length - 1].length) runs.push([]); } else runs[runs.length - 1].push(p); }
@@ -178,7 +139,7 @@ export function tracks(g, u, trail, o, down, sx, sy, surf = null) {
     });
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], da = dirs[i - 1], db = dirs[i];
-      const age = G.fade ? Math.max(0.15, (seen + i) / total) : 1;
+      const age = Math.max(0.15, (seen + i) / total);
       const k = (skid[i - 1] + skid[i]) / 2, half = 1.3, on = surf ? surf(b.x, b.y) : null;
       if (on === 'deep') {
         // one trench through deep snow: shade along its bottom, its far wall lit

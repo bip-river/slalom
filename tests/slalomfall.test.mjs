@@ -1,7 +1,7 @@
 // Slalom falls: sliding on after a hit, grazing without falling, getting up by steps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newCourse, step, steer, FALL, FALL_V1, TUNE, hitRadius } from '../js/games/slalom.js';
+import { newCourse, step, steer, FALL, TUNE, hitRadius } from '../js/games/slalom.js';
 
 function atTree(course = 1, dx = 0, speed = 34) {
   const S = newCourse(course), t = S.obs.filter(o => o.kind === 'tree' && o.y > 120).sort((a, b) => a.y - b.y)[0];
@@ -12,17 +12,17 @@ function atTree(course = 1, dx = 0, speed = 34) {
 function run(S, secs, f) { const ev = []; for (let i = 0; i < secs * 60 && !S.ended; i++) { steer(S, S.tx); for (const e of step(S, 1 / 60)) { ev.push(e); f && f(e, S); } } return ev; }
 const withFall = (o, fn) => { const keep = { ...FALL }; Object.assign(FALL, o); try { fn(); } finally { Object.assign(FALL, keep); } };
 
-test('falls are as Jack picked; as before when set back', () => {
-  assert.deepEqual(FALL, { slide: 1, stumble: 0.8, getup: 'steps' });
-  const keep = { ...FALL }; Object.assign(FALL, FALL_V1);
-  const { S, t } = atTree();
-  let at = null;
-  run(S, 0.5, e => { if (e.fall) at = S.y; });
-  assert.ok(at != null, 'hit the tree');
-  assert.equal(S.fall.dist, 0, 'stopped dead');
-  assert.ok(S.y - at < 0.01);
-  assert.ok(t);
-  Object.assign(FALL, keep);
+test('falls are as Jack picked; with no slide the skier stops dead', () => {
+  assert.deepEqual(FALL, { slide: 1, stumble: 0.8 });
+  withFall({ slide: 0, stumble: 0 }, () => {
+    const { S, t } = atTree();
+    let at = null;
+    run(S, 0.5, e => { if (e.fall) at = S.y; });
+    assert.ok(at != null, 'hit the tree');
+    assert.equal(S.fall.dist, 0, 'stopped dead');
+    assert.ok(S.y - at < 0.01);
+    assert.ok(t);
+  });
 });
 
 test('a slide carries the skier on, slowing, and stops short of the next gate', () => {

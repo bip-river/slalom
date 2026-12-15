@@ -10,7 +10,7 @@ await G(async () => { window.__m = await import('./js/games/slalom.js'); });
 // the first course that holds each thing (courses are relaid now and then, so look them up)
 const firstWith = await G(() => { const m = window.__m, has = {
   crest: S => S.crests.length, fork: S => S.gates.some(g => g.alt), zone: S => S.ramps.some(r => r.zone), berm: S => S.patches.some(p => p.kind === 'berm') };
-  const out = {}; for (const k in has) for (let n = 1; n <= m.lastCourse() && !out[k]; n++) if (m.courseOn(n) && has[k](m.newCourse(n))) out[k] = n;
+  const out = {}; for (const k in has) for (let n = 1; n <= m.lastCourse() && !out[k]; n++) if (has[k](m.newCourse(n))) out[k] = n;
   return out; });
 console.log('courses:', JSON.stringify(firstWith));
 for (const [what, n] of Object.entries(firstWith)) {
