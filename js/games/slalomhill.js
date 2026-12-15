@@ -193,7 +193,7 @@ export const setJumps = o => Object.assign(JUMPS, o);
 // from the middle of the hill outward, so the narrow way is the short one. He found the narrow
 // way "too easy": narrow is its width against an ordinary fork's, and its approach is packed
 // to ice.
-export const FORKS = { narrow: 0.85 };
+export const FORKS = { narrow: 0.85, top: 1.5 };   // top: the island's top rock keeps this much more room from every way (was 1, 2026-12-15)
 export const setForks = o => Object.assign(FORKS, o);
 // Tree chutes (Jack's picks, 2026-12-12): a lane through a wood. The inside row stands back a
 // little, unevenly, with a second row of trees and birches behind it; the lane's own packed snow
@@ -513,7 +513,12 @@ export function gustAt(S, y = S.y) {
 //     above the fastest line, and dunder keeps it at least that many seconds under gold, so every
 //     course leaves about the same room (0.35 to 0.45 s) over the fastest line. dfloor: never
 //     closer than this to the fastest line. look, lean: how the fastest line skis.
-export const SETTER = { gap: 1.5, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondswing: 1.2, sink: null, after: 1.3, pondgap: 0.75, dpos: 0.5, dshare: 0.015, dunder: 0.3, dfloor: 0.15 };   // Jack's picks, 2026-12-13 (all my read), Diamond 2026-12-14
+export const SETTER = { gap: 1.5, stack: 32, h: 20, o: 7, look: 0.16, lean: 0.6, pondswing: 1.2, sink: null, after: 1.3, pondgap: 0.85, dpos: 0.5, dshare: 0.015, dunder: 0.3, dfloor: 0.15, setedge: 4.5 };   // Jack's picks, 2026-12-13 (all my read), Diamond 2026-12-14
+// h was 18: the hint line then brushed a sideways gate's top flag on Hairpin Alley and The Summit,
+// and a late thumb its bottom flag; 20 clears both (bug hunt, 2026-12-15)
+// setedge: how far inside the pond's setting-up gate the hint line takes it. With 3.5 (like any
+// gate) and pondgap 0.75, a thumb a quarter second late missed the setting-up gates on the
+// Spring finale (bug hunt, 2026-12-15); now 4.5, and pondgap 0.85 gives the turn a little longer.
 export const setSetter = o => Object.assign(SETTER, o);
 export const setPond = o => Object.assign(POND, o);
 export const TIGHT = { edge: 2.2, lean: 0.6 };   // the fastest line: how near a gate's flags it passes
@@ -872,15 +877,22 @@ export function addGate(S) {
     const c = at(CRESTS.place), side = gate.x < c.x ? -1 : 1;
     S.crests.push({ x: r1(c.x), y: r1(c.y), side, ...(S.sig === 'rollers' ? { far: 1 } : {}) });
     // just over the top, on the far side from the arrow: clear of the straight way by a skier and more
-    const y = Math.min(c.y + g.speed * CRESTS.hop * (0.85 + 0.1 * hash01(c.y)), gate.y - 8), lx = G.x + (gate.x - G.x) * (y - G.y) / (gate.y - G.y);
-    const x = clamp(side > 0 ? Math.min(c.x + 2.5, lx - 7.5) : Math.max(c.x - 2.5, lx + 7.5), 4, WIDE - 4);
+    // (clear of the straight way from every opening of the last gate, and from a closed gate's way out)
+    const y = Math.min(c.y + g.speed * CRESTS.hop * (0.85 + 0.1 * hash01(c.y)), gate.y - 8);
+    // (7.5 square to the way, so more across the hill on a way that runs across it)
+    const lxs = [[G.x, G.y], G.alt && [G.alt.x, G.y], G.alt2 && [G.alt2.x, G.y], G.closed && G.out && [G.out.x, G.out.y]].filter(Boolean).map(([fx, fy]) => {
+      const dy = (gate.y - fy) || 1, sl = (gate.x - fx) / dy;
+      return fx + sl * (y - fy) - side * 10.5 * Math.hypot(1, sl);
+    });
+    const x = clamp(side > 0 ? Math.min(c.x + 2.5, ...lxs) : Math.max(c.x - 2.5, ...lxs), 4, WIDE - 4);
     S.obs.push({ x: r1(x), y: r1(y), r: 2.4, kind: 'rock', crest: true });
   } else if (what === 'fork') {
     // An island of trees between each two neighboring ways, bending with the ways into them
     // (from the last gate), each tree only where every way from every opening of the last gate
     // to every opening of this one stays clear.
     const ways = [{ x: gate.x, w: gate.w }, alt, alt2].filter(Boolean).sort((p, q) => p.x - q.x);
-    const from = [G.x, G.alt && G.alt.x, G.alt2 && G.alt2.x].filter(v => v != null), to = ways.map(o => o.x);
+    // (after a closed gate the line leaves from its way out, not from its flags)
+    const from = [[G.x, G.y], G.alt && [G.alt.x, G.y], G.alt2 && [G.alt2.x, G.y], G.closed && G.out && [G.out.x, G.out.y]].filter(Boolean), to = ways.map(o => o.x);
     const pathX = (edge, y) => G.x + (edge - G.x) * (y - G.y) / ((gate.y - G.y) || 1);
     const ups = [1, 6.5, 12.5, 18];
     for (let i = 0; i + 1 < ways.length; i++) {
@@ -888,7 +900,8 @@ export function addGate(S) {
       ups.forEach((up, k) => {
         const y = gate.y - up, x = (pathX(A.x + A.w / 2, y) + pathX(B.x - B.w / 2, y)) / 2 + (hash01(n + k) - 0.5) * 1.2;
         const o = k === 3 ? { x, y, r: 2.4, kind: 'rock' } : { x, y, r: 3.2, kind: 'tree' };
-        if (from.some(f => to.some(t => distToSegment(o.x, o.y, f, G.y, t, gate.y) < o.r * 1.4 + SKIER + 1))) return;
+        // (the rock at the island's top stands where the ways part: it keeps a skier's turn more room)
+        if (from.some(f => to.some(t => distToSegment(o.x, o.y, f[0], f[1], t, gate.y) < o.r * 1.4 + SKIER + (k === 3 ? FORKS.top : 1)))) return;
         S.obs.push({ ...o, x: r1(o.x), y: r1(o.y) });
         keep.push([x, y, 7]);
       });
@@ -1001,10 +1014,12 @@ export function addGate(S) {
     if (G.alt && distToSegment(ox, oy, G.alt.x, G.y, gate.x, gate.y) < clear) continue;            // and on from it
     if (G.alt || gate.alt) {
       // every way: from each opening of the last gate to each opening of this one
-      const from = [G.x, G.alt && G.alt.x, G.alt2 && G.alt2.x].filter(v => v != null), to = [gate.x, gate.alt && gate.alt.x, gate.alt2 && gate.alt2.x].filter(v => v != null);
-      if (from.some(a => to.some(b => distToSegment(ox, oy, a, G.y, b, gate.y) < clear))) continue;
+      const from = [[G.x, G.y], G.alt && [G.alt.x, G.y], G.alt2 && [G.alt2.x, G.y], G.closed && G.out && [G.out.x, G.out.y]].filter(Boolean), to = [gate.x, gate.alt && gate.alt.x, gate.alt2 && gate.alt2.x].filter(v => v != null);
+      if (from.some(a => to.some(b => distToSegment(ox, oy, a[0], a[1], b, gate.y) < clear))) continue;
     }
     if (S.obs.some(o => o.kind !== 'log' && Math.hypot(o.x - ox, o.y - oy) < 8)) continue;
+    // nor hard by a flag of the last gate or this one (The Summit had a tree half a unit off a pole)
+    if ([[G.x, G.y, G.w], [gate.x, gate.y, gate.w]].some(([gx, gy, gw]) => gw > 0 && Math.abs(oy - gy) < 6 && Math.abs(ox - gx) < gw / 2 + 7)) continue;
     if (keep.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear)) continue;          // where a cornice's flyers land
     if ((S.ridges || []).some(r => oy > r.y0 - 4 && oy < r.y1 + 4)) continue;           // beside a ridge is the drop

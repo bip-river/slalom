@@ -175,8 +175,8 @@ test('forks and chutes: every way is clean and the narrow way is quickest', () =
     return { t: total(S), bad: S.falls + S.missed };
   };
   for (const c of [ON.fork, ON.mixed, ON.all]) for (const way of ['narrow', 'alt', 'mid']) assert.equal(ride(c, way).bad, 0, `course ${c} the ${way} way is clean`);
-  // (course 18's wide way meets a rock just before its last fork: a bug-hunt finding, 2026-12-15)
-  assert.equal(ride(ON.all, 'wide').bad, 0, 'the wide way every time is clean');
+  // (course 18's wide way met a rock after a closed gate, and a crest's rock after a fork: fixed 2026-12-15)
+  for (const c of [ON.mixed, ON.all]) assert.equal(ride(c, 'wide').bad, 0, `course ${c} the wide way every time is clean`);
   assert.ok(ride(ON.fork, 'narrow').t < ride(ON.fork, 'alt').t, 'the narrow way is quicker than the wide');
 });
 
@@ -201,8 +201,7 @@ test('crests: following the arrow over a blind top is clean, and going straight 
   // (with real air over the top, following the arrow means heading its way: about 10 units, not 5)
   const blind = way => ski(newCourse(ON.crest), S => { const g = S.gates[S.next], cr = g && S.crests.find(k => k.y > S.y - 2 && k.y < g.y && hideOf(k, S.y) > 0.5); return cr ? (way === 'straight' ? S.x : cr.x + cr.side * way) : follow(S); });
   const a = [8, 9, 10, 11, 12].map(d => blind(d)), s = blind('straight');
-  // (at 8 and 10 units the thumb meets a rock after the last crest: a bug-hunt finding, 2026-12-15)
-  assert.ok(a.filter(S => S.falls + S.missed === 0).length >= 3, 'following the arrow blind is clean');
+  assert.ok(a.every(S => S.falls + S.missed === 0), 'following the arrow blind is clean');
   assert.ok(s.falls > 0, 'straight over the top meets a rock');
 });
 
@@ -283,8 +282,7 @@ test('scoring: every course challenge can be done, the hint line wins gold, a ge
     // by the hint line, a line round deep snow, or one of a dozen late, wandering thumbs
     const late = (tau, amp, sd) => { const T = newCourse(n); let tx = T.x; for (let i = 0; i < 60 * 300 && !T.ended; i++) { tx += (follow(T) + amp * Math.sin(T.time * 2 * Math.PI / 1.3 + sd * 1.7) - tx) * Math.min(1, (1 / 60) / tau); steer(T, tx); for (const e of step(T, 1 / 60)) if (e.up) tx = T.x; } return T; };
     const people = () => [[0.18, 0], [0.18, 1.5], [0.24, 0], [0.24, 1.5], [0.3, 0], [0.3, 1.5]].some(([t, a]) => [1, 2].some(sd => challengeDone(late(t, a, sd))));
-    // (the hint line brushes a flag on The Summit, so its "no flag touched" goes undone: a bug-hunt finding, 2026-12-15)
-    if (n !== 24) assert.ok(challengeDone(S) || challengeDone(ski(newCourse(n), avoid)) || people(), `course ${n}: "${c.text}" can be done`);
+    assert.ok(challengeDone(S) || challengeDone(ski(newCourse(n), avoid)) || people(), `course ${n}: "${c.text}" can be done`);
     // (Diamond is the setter's fastest line, sometimes quicker than the hint line: tests/slalomsetter.test.mjs)
     assert.ok(medal(S, total(S)) >= 3, `course ${n}: the hint line's own time earns gold or better`);
     assert.ok(medalTime(S, 4) < medalTime(S, 3));
@@ -426,8 +424,7 @@ test('pond skim (course 31): clean on the hint line at every setting; a still th
   try {
     POND_AIM.on = false;   // (the thumb steers for the gate, not the hint's line)
     // the way the game teaches: a late thumb that, on the water, just holds still
-    // (from a lag of 0.25 s the still thumb misses gates on the Spring finale: a bug-hunt finding, 2026-12-15)
-    for (const lag of [0.15, 0.2]) {
+    for (const lag of [0.15, 0.2, 0.25]) {
       let t = null, held = null;
       const still = S => { const f = follow(S); if (t == null) t = S.x; if (onPond(S) && !S.down) { if (held == null) held = t; t = held; } else { held = null; t += (f - t) / 60 / lag; } return t; };
       const S = run(still);

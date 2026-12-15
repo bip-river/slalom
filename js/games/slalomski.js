@@ -598,7 +598,8 @@ export function follow(S) {
   }
   if (g.setup) {
     // the gate before a pond: through its side nearest the pond's line, to be straight at the water
-    to = { x: g.x + clamp(after.x - g.x, -room, room), y: g.y };
+    const r = Math.max(0, g.w / 2 - SETTER.setedge);
+    to = { x: g.x + clamp(after.x - g.x, -r, r), y: g.y };
   } else if (p0.setup) {
     // across the pond: as straight as both gates allow
     const r0 = Math.max(0, p0.w / 2 - 3.5);
