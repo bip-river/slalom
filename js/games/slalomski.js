@@ -7,7 +7,7 @@ import {
   GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
   SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
-  inPatch, inZoneAt, landHow, logHit, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
+  inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
   rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
@@ -108,7 +108,9 @@ export function step(S, dt) {
     }
     return ev;
   }
-  const g = grade(S, passed(S));
+  // (the gate you're on by its number: a run started deeper down goes at that pace from its start;
+  // through 0.10.0 Start at only laid the gates out at that grade and skied at the easy start's speed)
+  const g = grade(S, (S.from || 0) + passed(S));
   const flying = S.air > 0;
   const y0 = S.y;
   if (flying) {
@@ -439,23 +441,32 @@ export function step(S, dt) {
   if (timed(S)) {
     if (S.y >= S.finish) { S.ended = true; ev.push({ finish: true }); }
   } else {
-    if (!S.free && chancesLeft(S) === 0) { S.ended = true; ev.push({ out: true }); }
-    while (S.gen.y < S.y + 320) addGate(S);
-    // What is well behind is forgotten.
-    while (S.gates.length && S.gates[0].y < S.y - 90 && S.next > 0) { S.gates.shift(); S.next--; }
-    while (S.obs.length && S.obs[0].y < S.y - 90) S.obs.shift();
-    for (const k of ['patches', 'ramps', 'crests', 'cornices']) while (S[k] && S[k].length && S[k][0].y < S.y - 90) S[k].shift();
-    while (S.chutes && S.chutes.length && S.chutes[0].y1 < S.y - 90) S.chutes.shift();
-    while (S.ridges && S.ridges.length && S.ridges[0].y1 < S.y - 90) S.ridges.shift();
-    while (S.walls && S.walls.length && S.walls[0].y1 < S.y - 90) S.walls.shift();
-    while (S.flats && S.flats.length && S.flats[0].y1 < S.y - 90) S.flats.shift();
-    while (S.slush && S.slush.length && S.slush[0].y1 < S.y - 90) S.slush.shift();
-    while (S.ponds && S.ponds.length && S.ponds[0].y1 < S.y - 90) S.ponds.shift();
-    while (S.gusts && S.gusts.length && S.gusts[0].y1 < S.y - 90) S.gusts.shift();
-    while (S.skates && S.skates.length && S.skates[0].y < S.y - 90) S.skates.shift();
-    while (S.creeks && S.creeks.length && S.creeks[0].y < S.y - 90) S.creeks.shift();
+    if (!S.free && !S.planner && chancesLeft(S) === 0) { S.ended = true; ev.push({ out: true }); }
+    if (S.light === 'cycle') Object.assign(S, lightOf2(S));
+    // (the Open hill's hidden setter lays nothing out itself: lookChunk does it, a stretch at a time)
+    if (S.look) lookFeed(S); else if (!S.planner) while (S.gen.y < S.y + 320) addGate(S);
+    forget(S);
   }
   return ev;
+}
+// What is well behind is forgotten (the Open hill never ends).
+export function forget(S) {
+  while (S.gates.length && S.gates[0].y < S.y - 90 && S.next > 0) { S.gates.shift(); S.next--; }
+  while (S.obs.length && S.obs[0].y < S.y - 90) S.obs.shift();
+  for (const k of ['ramps', 'crests', 'cornices']) while (S[k] && S[k].length && S[k][0].y < S.y - 90) S[k].shift();
+  // (a patch goes once its far end is behind: a mogul field or a frozen lake is long, and went
+  // from under you while you were still on it)
+  if (S.patches && S.patches.length && S.patches[0].y < S.y - 90) S.patches = S.patches.filter(q => q.y + (q.ry || 0) >= S.y - 90);
+  while (S.chutes && S.chutes.length && S.chutes[0].y1 < S.y - 90) S.chutes.shift();
+  while (S.ridges && S.ridges.length && S.ridges[0].y1 < S.y - 90) S.ridges.shift();
+  while (S.walls && S.walls.length && S.walls[0].y1 < S.y - 90) S.walls.shift();
+  while (S.flats && S.flats.length && S.flats[0].y1 < S.y - 90) S.flats.shift();
+  while (S.slush && S.slush.length && S.slush[0].y1 < S.y - 90) S.slush.shift();
+  while (S.ponds && S.ponds.length && S.ponds[0].y1 < S.y - 90) S.ponds.shift();
+  while (S.gusts && S.gusts.length && S.gusts[0].y1 < S.y - 90) S.gusts.shift();
+  while (S.skates && S.skates.length && S.skates[0].y < S.y - 90) S.skates.shift();
+  while (S.creeks && S.creeks.length && S.creeks[0].y < S.y - 90) S.creeks.shift();
+  for (const k of ['lakes', 'lifts']) while (S[k] && S[k].length && S[k][0].y1 < S.y - 90) S[k].shift();
 }
 
 // The line a good skier takes: through each gate a little to the side the next turn is
@@ -469,10 +480,12 @@ export function step(S, dt) {
 // the next gate is nearly straight below, there's no trough that way, and the way stays straight.
 const TROUGHS = new WeakMap();   // each run's ways through, worked out once (kept out of saves)
 function troughWay(S, i) {
-  const B = MOGULS.size, key = B + ':' + i;
+  // (keyed by the gate itself, not its place in the list: on the Open hill the gates behind are
+  // dropped and the list shifts, so a place-keyed memo gave a later gate an earlier one's way)
+  const g = S.gates[i], prev = S.gates[i - 1] || { x: WIDE / 2, y: 0 };
+  const B = MOGULS.size, key = B + ':' + (g ? g.n + ':' + g.y + ':' + prev.y : i);
   let memo = TROUGHS.get(S); if (!memo) TROUGHS.set(S, memo = {});
   if (key in memo) return memo[key];
-  const g = S.gates[i], prev = S.gates[i - 1] || { x: WIDE / 2, y: 0 };
   let way = null;
   if (g && S.patches && Math.abs(g.x - prev.x) / ((g.y - prev.y) || 1) >= 0.3) {
     const at = y => prev.x + (g.x - prev.x) * (y - prev.y) / ((g.y - prev.y) || 1);
@@ -642,7 +655,7 @@ export function follow(S) {
   for (const p of S.patches || []) {
     if (p.kind !== 'camber') continue;
     const d = Math.hypot((on - p.x) / (p.rx + 3), (ahead - p.y) / (p.ry + 4)), k = clamp((1 - d) / 0.35, 0, 1);
-    if (k > 0) { on -= k * p.side * CAMBER.slip * Math.min(1.2, S.speed / grade(S, passed(S)).speed) / TUNE.follow; break; }
+    if (k > 0) { on -= k * p.side * CAMBER.slip * Math.min(1.2, S.speed / grade(S, (S.from || 0) + passed(S)).speed) / TUNE.follow; break; }
   }
   // in a squall, aim into the wind by as much as it pushes
   if (S.gusts && S.gusts.length) on -= gustAt(S, ahead) / TUNE.follow;
