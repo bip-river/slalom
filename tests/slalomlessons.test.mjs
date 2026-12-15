@@ -117,3 +117,21 @@ test('practice: named spots, a gate before the trouble; on a clean run the new t
   assert.ok(M.spotsOf(M.newCourse(1)).every(q => q.why !== 'thing'), 'Wide Open has no new thing to name');
   assert.equal(M.practiceRun(M.newCourse(1), 1).practice, 1, 'from the top');
 });
+
+test('free ride: no chances, nothing ends it, the hill settles at an easy pace', () => {
+  assert.equal(M.FREE.on, true); assert.equal(M.FREE_V1.on, false);
+  const S = M.newRun('open', 0, 12345); S.free = true; S.started = true;
+  S.missed = 5; S.falls = 2;
+  for (let i = 0; i < 60 * 40; i++) M.step(S, 1 / 60);
+  assert.equal(S.ended, false, 'misses and falls never end a free ride');
+  assert.equal(M.topItems(S)[0][0], 'Free ride');
+  const T = M.newRun('open', 0, 12345); T.started = true; T.missed = 3;
+  M.step(T, 1 / 60);
+  assert.equal(T.ended, true, 'a scored run still ends at three');
+  // pace: far down the hill a free ride's gates come no faster than at the cap
+  const far = M.newRun('open', 0, 7), scored = M.newRun('open', 0, 7); far.free = true;
+  assert.ok(M.gradeOf(far, 300).speed < M.gradeOf(scored, 300).speed, 'far down, a free ride is slower');
+  assert.equal(M.gradeOf(far, 300).speed, M.gradeOf(far, M.FREE.cap).speed, 'and stays at the cap');
+  assert.equal(M.gradeOf(far, 20).speed, M.gradeOf(scored, 20).speed, 'the start is the same');
+  assert.ok(M.FREE.cap < 90, 'settles before the hill is at full difficulty');
+});

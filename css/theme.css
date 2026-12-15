@@ -304,3 +304,12 @@ html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef
   .sl-prac-line { color: #9fb0bd; }
   .sl-prac-line:active { background: #ffffff12; }
 }
+
+/* FREE: Scored | Free ride on the Open hill's start card. The card stays light whatever the
+   phone's mode (dark only at night), so the switch follows the card, not the phone. */
+.rt-banner .sl-free { width: min(100%, 260px); margin: 2px auto 0; background: #16263a14; box-shadow: inset 0 0 0 1px #16263a1f; }
+.rt-banner .sl-free button { color: #16263a; white-space: nowrap; }
+.rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
+html.sl-night .rt-banner .sl-free { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
+html.sl-night .rt-banner .sl-free button { color: #e9eef2; }
+html.sl-night .rt-banner .sl-free button[aria-checked="true"] { color: #fff; }

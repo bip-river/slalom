@@ -694,11 +694,19 @@ const OPEN_ORDER = ['single', 'tight', 'flush', 'moguls', 'deep', 'berm', 'fork'
 export const openFeatures = n => (EXTRA.on ? OPEN_ORDER.slice(0, 3).concat(['delay'], OPEN_ORDER.slice(3, 6), thingOn('bridge') ? ['bridge'] : [], OPEN_ORDER.slice(6, 9), thingOn('camber') ? ['camber'] : [], OPEN_ORDER.slice(9, 11), thingOn('wall') ? ['wall'] : [], OPEN_ORDER.slice(11), thingOn('flat') ? ['flat'] : [], thingOn('slush') ? ['slush'] : [], thingOn('pond') ? ['pond'] : []) : OPEN_ORDER).slice(0, Math.max(0, Math.floor((n - 10) / 15)));
 
 export const timed = S => S.mode !== 'open';
+// Free ride on the Open hill (Jack, 2026-12-14 9:00 PM MT; lessons C4, my read): no chances, no
+// score, nothing ends the run, the music plays. The hill settles at the pace of gate `cap` (between
+// Green and Blue) and stops getting faster; the new things still come in for variety. Picked on
+// the Open hill's start card or in the menu, and remembered. FREE_V1 = scored only.
+export const FREE_V1 = { on: false, cap: 90 };
+export const FREE = { on: true, cap: 55 };
+export const freeOn = () => FREE.on && store.get('opt:slalom:free', false) === true;
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 
 // How hard the hill is, from 0 (course 1) to 1 (course 6); the open hill gets there by
 // gate 90 and then only gets faster.
 function grade(S, n) {
+  if (S.free) n = Math.min(n, FREE.cap);   // free ride: the hill settles at an easy cruise
   const t = timed(S) ? hardness(S) : Math.min(1, n / 90);
   const extra = S.mode === 'open' ? Math.min(14, Math.max(0, n - 90) * 0.1) : 0;
   // the narrowing courses: gates go from a little wider than usual to much narrower
@@ -707,6 +715,7 @@ function grade(S, n) {
     swing: (11 + 11 * Math.min(1, t) + 6 * Math.max(0, t - 1)) * (S.swingx || 1), dy: (56 + 8 * t + extra * 0.8) * (S.dyx || 1) };
 }
 
+export const gradeOf = (S, n) => grade(S, n);   // for tests
 // A random number from the run's own seed, kept in the run so a saved run carries on the same.
 function rnd(S) {
   const a = (S.rs = (S.rs + 0x6D2B79F5) | 0);
@@ -1692,7 +1701,7 @@ export function step(S, dt) {
   if (timed(S)) {
     if (S.y >= S.finish) { S.ended = true; ev.push({ finish: true }); }
   } else {
-    if (chancesLeft(S) === 0) { S.ended = true; ev.push({ out: true }); }
+    if (!S.free && chancesLeft(S) === 0) { S.ended = true; ev.push({ out: true }); }
     while (S.gen.y < S.y + 320) addGate(S);
     // What is well behind is forgotten.
     while (S.gates.length && S.gates[0].y < S.y - 90 && S.next > 0) { S.gates.shift(); S.next--; }
@@ -2178,6 +2187,10 @@ export const setMiss = o => Object.assign(MISS, o);
 // last gate was missed (on the run's clock); best: the Open hill's best score.
 export function topItems(S, s = {}, missAt = null, best = 0) {
   const T = TOPBAR;
+  if (!timed(S) && S.free) {
+    const m = Math.floor(S.time / 60), sec = Math.floor(S.time % 60);
+    return [['Free ride', ''], ['Time', `${m}:${String(sec).padStart(2, '0')}`], ['Gates', fmtNum(S.made)]];
+  }
   if (!timed(S)) {
     const left = chancesLeft(S);
     return [['Gates', fmtNum(S.made)], ['Chances', T.chances === 'dots' ? '\u25cf'.repeat(left) + '\u25cb'.repeat(Math.max(0, CHANCES - left)) : left], ['Best', fmtNum(Math.max(S.made, best || 0))]];
@@ -2726,7 +2739,7 @@ export default class Slalom {
       (SLUSH.on ? 'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' : '') +
       (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
-      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
+      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + (FREE.on ? ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' : '') + `\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -2788,6 +2801,7 @@ export default class Slalom {
     this.loop.hold();
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
     if (PRACTICE.on && this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
+    if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
     // QUICK: the same course again, already started this session: counted in, no card
     this.quickNext = !!(QUICK.on && old && timed(this.S) && runKey(old) === runKey(this.S) && (this.seen.has(runKey(this.S)) || this.S.practice));
@@ -2839,6 +2853,7 @@ export default class Slalom {
   intro() {
     const S = this.S, s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
+      if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like.';
       if (SCORE.goals) return `${CHANCES} chances. Goals: ${openGoals(s.goalLevel || 0).map(g => g.text + ((s.goalDone || []).includes(g.id) ? ' ✓' : '')).join('; ')}.`;
       return `${CHANCES} chances.${s.bestScore == null ? '' : ` Best ${fmtNum(s.bestScore)} gates.`}`;
     }
@@ -2861,6 +2876,7 @@ export default class Slalom {
   // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
   introMore() {
     const S = this.S;
+    if (S.mode === 'open' && FREE.on) return this.freeSwitch();
     if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
     const box = el('div', { class: 'sl-start' });
     if (CARDS.start === 'picture') {
@@ -2873,6 +2889,24 @@ export default class Slalom {
     if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
     return box;
   }
+  // FREE: Scored | Free ride, on the Open hill's start card (taps here don't start the run).
+  freeSwitch() {
+    const row = el('div', { class: 'sl-free set-speed', role: 'radiogroup', 'aria-label': 'Open hill' });
+    for (const [free, name] of [[false, 'Scored'], [true, 'Free ride']]) {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!this.S.free === free), text: name });
+      b.addEventListener('click', e => { e.stopPropagation(); this.setFree(free); });
+      row.append(b);
+    }
+    for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
+    return el('div', { class: 'sl-start' }, row);
+  }
+  setFree(free) {
+    store.set('opt:slalom:free', !!free);
+    if (this.mode !== 'open') return;
+    if (this.S && this.S.started && !this.S.ended && !this.S.free && passed(this.S) >= 3) { this.draw(0); return; }   // a scored run under way keeps going; the next one follows the pick
+    this.newRun();
+  }
+
   held() { this.wrap.classList.remove('sl-going'); this.drag = null; this.keys = 0; haptics.dragging(false); this.showBanner(); this.save(); this.draw(0); }
 
   go() {
@@ -3203,7 +3237,7 @@ export default class Slalom {
   record(S) {
     const key = keyOf(S.mode, S.course);
     const s = S.mode === 'daily' ? dailyStats(S.day) : stats.get(key);
-    if (S.recorded || S.practice) { S.recorded = true; return { best: false, medal: 0, stats: s }; }
+    if (S.recorded || S.practice || S.free) { S.recorded = true; return { best: false, medal: 0, stats: s }; }
     S.recorded = true;
     s.played++;
     s.gates = (s.gates || 0) + S.made;
@@ -3494,6 +3528,7 @@ export default class Slalom {
       { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
+      ...(FREE.on && this.mode === 'open' ? [{ label: 'Open hill', seg: [[false, 'Scored'], [true, 'Free ride']].map(([free, name]) => ({ label: name, checked: () => freeOn() === free, onTap: () => this.setFree(free) })) }] : []),
       ...(SKIER_PICK.menu ? [{ label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) }] : []),
       PACE.menu
         ? { label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) }
