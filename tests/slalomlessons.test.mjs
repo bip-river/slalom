@@ -82,3 +82,31 @@ test('lessons round 2: the pace ghost menu picks Next medal, Your best or Off', 
     }
   } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
 });
+
+test('practice: starts past gate k-1 at the line\'s speed, and nothing counts', () => {
+  assert.equal(M.PRACTICE.on, true); assert.equal(M.PRACTICE_V1.on, false);
+  for (const n of [3, 12, 20]) {
+    const S = M.newCourse(n), k = Math.min(7, S.gates.length);
+    const P = M.practiceRun(S, k);
+    assert.equal(P.practice, k);
+    assert.equal(P.next, k - 1, `course ${n}: the next gate is gate ${k}`);
+    assert.ok(P.y >= P.gates[k - 2].y && P.y < P.gates[k - 1].y, `course ${n}: between gate ${k - 1} and gate ${k}`);
+    assert.ok(P.speed > 0, 'already moving');
+    assert.equal(P.time, 0); assert.equal(P.missed, 0); assert.equal(P.falls, 0); assert.equal(P.started, false);
+    assert.equal(M.passed(P), k - 1);
+    assert.deepEqual(M.topItems(P)[2], ['Practice', 'no medal']);
+    assert.ok(P.gates.every(g => g.at == null || g.at <= 0), 'gates passed on the way down are in the past');
+  }
+  const S = M.newCourse(5);
+  assert.equal(M.practiceRun(S, 1).practice, 2, 'gate 1 is a whole run: practice starts at 2 or later');
+  assert.equal(M.practiceRun(S, 999).practice, S.gates.length);
+});
+
+test('practice: the suggested gate is the first trouble', () => {
+  const S = M.newCourse(5), n = S.gates.length;
+  assert.equal(M.troubleGate(S), Math.ceil(n / 2), 'a clean run: halfway');
+  S.gates[5].state = 2;
+  assert.equal(M.troubleGate(S), 6, 'the first gate missed');
+  S.gates[5].state = 1;
+  assert.equal(M.troubleGate(S, [{ x: 50, y: (S.gates[2].y + S.gates[3].y) / 2 }]), 4, 'the gate after the first fall');
+});

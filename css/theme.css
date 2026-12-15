@@ -247,3 +247,19 @@ html.sl-night .bar-name:active { background: #ffffff1c; }
 html.sl-night .sheet-seg, html.sl-night .set-speed { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff1f; }
 html.sl-night .sheet-seg button, html.sl-night .set-speed button { color: #e9eef2; }
 .sheet-seg button[aria-pressed="true"], .set-speed button[aria-checked="true"], html.sl-night .sheet-seg button[aria-pressed="true"], html.sl-night .set-speed button[aria-checked="true"] { color: #fff; }
+
+/* PRACTICE: "Practice from gate − 7 +  [Practice]" on the finish and practice cards */
+.sl-prac { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px; padding: 10px 12px; border-radius: 14px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; text-align: left; }
+.sl-prac-say { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.2; }
+.sl-prac-say small { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
+.sl-prac-pick { display: flex; align-items: center; gap: 2px; flex: none; }
+.sl-prac-step { width: 34px; height: 34px; border: 0; border-radius: 10px; background: #16263a14; color: var(--ink); font: 500 20px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-step:disabled { opacity: .35; cursor: default; }
+.sl-prac-n { min-width: 28px; text-align: center; font: 600 18px/1 Jost, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.sl-prac-go { flex: none; min-height: 40px; min-width: 52px; padding: 0 12px; border: 1.5px solid var(--race); border-radius: 10px; background: transparent; color: var(--race); font: 600 15px/1 Jost, system-ui, sans-serif; cursor: pointer; }
+.sl-prac-go:active { background: var(--race); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  .sl-prac { background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1a; }
+  .sl-prac-step { background: #ffffff14; color: #e9eef2; }
+  .sl-prac-go { border-color: var(--race-hi); color: var(--race-hi); }
+}

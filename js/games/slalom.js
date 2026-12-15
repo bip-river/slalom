@@ -2188,6 +2188,7 @@ export function topItems(S, s = {}, missAt = null, best = 0) {
   const flash = T.flash && missAt != null && !S.ended && S.time - missAt < FLASH_FOR;
   if (flash) time = `+${PENALTY} s`;
   const clock = flash && MISS.bar ? ['Time', time, 'sl-miss'] : ['Time', time];
+  if (S.practice) return [gate, clock, ['Practice', 'no medal']];
   if (T.items !== 'goal') return [gate, ['Missed', S.missed], clock];
   const have = (s && s.medal) || 0;
   const goal = have < topMedal() ? [`For ${have + 1 === 4 ? MEDALS[4] : MEDALS[have + 1].toLowerCase()}`, fmtRun(medalTime(S, have + 1)).slice(0, -1)] : ['Best', s && s.bestTime != null ? fmtRun(s.bestTime).slice(0, -1) : '\u2013'];
@@ -2553,6 +2554,37 @@ export function paceGhost(S, m = 3) {
   }
   return paces.get(key);
 }
+// Practice from a gate (Jack, 2026-12-14 7:30 PM MT, "proceed with a"; lessons page C3, my read):
+// the finish card offers a gate to start from; the hint line skis you there unseen, then you take
+// over at its speed after a 3-2-1. Nothing counts: no medal, no times, no ghost, no stats. Retry
+// repeats the practice until Full run (or another course). PRACTICE_V1 = whole runs only.
+export const PRACTICE_V1 = { on: false };
+export const PRACTICE = { on: true };
+export function practiceRun(S0, k) {
+  const T = S0.mode === 'daily' ? newDaily(S0.day) : newCourse(S0.course);
+  k = clamp(k | 0, 2, T.gates.length);
+  for (let i = 0; i < 60 * 300 && T.next < k - 1 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
+  // the clock starts again at 0, so every moment stamped on the way down moves back with it
+  const t0 = T.time, back = o => {
+    if (Array.isArray(o)) { for (const q of o) if (q && typeof q === 'object') back(q); return; }
+    for (const [key, v] of Object.entries(o)) {
+      if (typeof v === 'number' && (key === 'at' || (o === T ? /At$|^faT$/.test(key) : o === T.sk && (key === 't' || key === 'last')))) o[key] = v - t0;
+      else if (v && typeof v === 'object' && key !== 'gen') back(v);
+    }
+  };
+  back(T);
+  Object.assign(T, { time: 0, made: k - 1, missed: 0, falls: 0, streak: 0, bestStreak: 0, touched: 0, bonus: 0, flow: 0, started: false, ended: false, practice: k });
+  delete T.tally;
+  return T;
+}
+// Where to suggest practicing: the first gate missed, else the first gate after a fall, else halfway.
+export function troubleGate(S, falls = []) {
+  const n = S.gates.length, miss = S.gates.findIndex(g => g.state === 2);
+  if (miss >= 0) return clamp(miss + 1, 2, n);
+  if (falls.length) { const i = S.gates.findIndex(g => g.y > falls[0].y); if (i >= 0) return clamp(i + 1, 2, n); }
+  return clamp(Math.ceil(n / 2), 2, n);
+}
+
 // Where a kept run was at `time` on its own clock: { x, y, lean }, or null once it has finished.
 export function ghostPlace(G, time) {
   if (!G || !G.x || !G.x.length || time < 0) return null;
@@ -2605,6 +2637,7 @@ export default class Slalom {
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
     this.ghostMode = paceMode();
+    this.practiceAt = 0;            // PRACTICE: the gate the runs start from, 0 for whole runs
     // who skies: was the player's pick in the menu (Woman / Man); Jack, 2026-12-14 7:25 PM MT:
     // "remove woman vs man option", so it is the woman for everyone (SKIER_PICK.menu brings it back)
     setWho(SKIER_PICK.menu ? store.get('opt:slalom:skier', 'woman') : 'woman');
@@ -2662,7 +2695,7 @@ export default class Slalom {
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal` + (CLEAN.gates <= 3 ? ', and gold also needs every gate' : '') + `. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
-      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
+      'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + (PRACTICE.on ? ' To practice a hard part, pick a gate on the finish card and tap Practice: the run starts there, and nothing counts. Retry practices again; Full run on the practice card goes back to the whole course.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time, gate by gate, against a good clean run.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' : '') + '\n' : '') +
       'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice is fast, but you can hardly turn on it. A ramp carries you over a log, with no steering in the air.\n' +
@@ -2726,16 +2759,17 @@ export default class Slalom {
     if (old && old.started && !old.ended) this.record(old);
     clearTimeout(this.endTimer);
     // TRIES: the run just left joins this session's tries at its course
-    if (TRIES.count && old && old.started && timed(old) && this.tape && this.tape.x.length > 4) {
+    if (TRIES.count && old && old.started && timed(old) && !old.practice && this.tape && this.tape.x.length > 4) {
       const k = runKey(old), list = this.tries.get(k) || [];
       list.unshift({ x: this.tape.x, y: this.tape.y, falls: this.falls.slice() });
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
+    if (PRACTICE.on && this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     this.S.assist = assistSpeed();
     // QUICK: the same course again, already started this session: counted in, no card
-    this.quickNext = !!(QUICK.on && old && timed(this.S) && runKey(old) === runKey(this.S) && this.seen.has(runKey(this.S)));
+    this.quickNext = !!(QUICK.on && old && timed(this.S) && runKey(old) === runKey(this.S) && (this.seen.has(runKey(this.S)) || this.S.practice));
     this.tape = timed(this.S) ? { x: [], y: [] } : null;
     store.del('save:slalom');
     sound.play('deal');
@@ -2799,6 +2833,7 @@ export default class Slalom {
     const S = this.S;
     if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
     if (S.started) this.banner.show('Paused', 'The skier is waiting.');
+    else if (S.practice) this.banner.show('Practice', `From gate ${S.practice} of ${S.gates.length}. No medal, no times kept.`);
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
     this.hintState();
   }
@@ -2959,6 +2994,49 @@ export default class Slalom {
     this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || this.banner.shown });
   }
 
+  // PRACTICE: "Practice from gate − 7 +" with its button, for the finish and practice cards.
+  practicePick(S, at, own = true) {
+    const n = S.gates.length;
+    let k = clamp(at, 2, n);
+    const num = el('b', { class: 'sl-prac-n', 'aria-live': 'polite' });
+    const less = el('button', { type: 'button', class: 'sl-prac-step', 'aria-label': 'Earlier gate', text: '−' });
+    const more = el('button', { type: 'button', class: 'sl-prac-step', 'aria-label': 'Later gate', text: '+' });
+    const set = v => { k = clamp(v, 2, n); num.textContent = String(k); less.disabled = k <= 2; more.disabled = k >= n; };
+    less.addEventListener('click', () => set(k - 1));
+    more.addEventListener('click', () => set(k + 1));
+    set(k);
+    const go = own ? el('button', { type: 'button', class: 'sl-prac-go', text: 'Go' }) : null;
+    if (go) go.addEventListener('click', () => { const sc = go.closest('.scrim'); if (sc) sc.remove(); this.practiceAt = k; this.newRun(); });
+    const node = el('div', { class: 'sl-prac' },
+      el('span', { class: 'sl-prac-say' }, own ? 'Practice from gate' : 'From gate', el('small', { text: 'No medal' })),
+      el('span', { class: 'sl-prac-pick' }, less, num, more), ...(go ? [go] : []));
+    node.gate = () => k;
+    return node;
+  }
+
+  // The end of a practice: how it went, practice again, or back to whole runs.
+  practiceCard(S) {
+    const from = S.practice, n = S.gates.length, of = n - from + 1, made = S.made - (from - 1);
+    const clean = !S.missed && !S.falls, pick = this.practicePick(S, from, false);
+    this.shell.dialog({
+      title: clean ? 'Every gate, no falls!' : 'Practice done',
+      text: `Gates ${from} to ${n}: ${made} of ${of} made.`,
+      node: pick, nodeFirst: false,
+      center: true,
+      rows: [
+        ['Time from gate ' + from, fmtRun(total(S))],
+        ...(S.missed ? [['Missed gates', S.missed]] : []),
+        ...(S.falls ? [['Falls', S.falls]] : []),
+      ],
+      ...(FINISH.bar ? { shut: true, stick: true } : {}),
+      actions: [
+        ...(FINISH.bar ? [] : [{ label: 'Close' }]),
+        { label: 'Full run', onTap: () => { this.practiceAt = 0; this.newRun(); } },
+        { label: 'Practice', primary: true, onTap: () => { this.practiceAt = pick.gate(); this.newRun(); } },
+      ],
+    });
+  }
+
   end() {
     const S = this.S;
     haptics.dragging(false);
@@ -2981,6 +3059,7 @@ export default class Slalom {
     sound.play(fanfare ? 'clear' : rec.best ? 'win' : timed(S) ? 'clear' : 'over', { delay: 0.25 });
     this.endTimer = setTimeout(() => {
       if (this.dead || this.S !== S) return;
+      if (S.practice) { this.practiceCard(S); return; }
       if (timed(S)) {
         const clean = !S.missed && !S.falls;
         const after = S.mode === 'course' ? nextCourse(S.course) : null, more = after != null;
@@ -2996,6 +3075,7 @@ export default class Slalom {
         const at = atOf(rec.medal > 0 ? have : 0);
         if (CARDS.chips && S.mode === 'course') bits.push(CARD.chips(goals, false, CEREMONY.chips === 'ring' ? fresh : null, at));
         if (CARDS.splits && this.gaps && this.gaps.some(v => v != null)) bits.push(CARD.splits(splitsOf(this.gaps), 'a good clean run'));
+        if (PRACTICE.on && CARDS.finish === 'clean') bits.push(this.practicePick(S, troubleGate(S, this.falls)));
         const node = bits.length ? el('div', { class: 'sl-finish' }, ...bits) : null;
         const won = fresh.filter(Boolean).length;
         if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: CEREMONY.chips === 'ring' ? won : 0, best: rec.best, at, ...cerSound() });
@@ -3065,7 +3145,7 @@ export default class Slalom {
   record(S) {
     const key = keyOf(S.mode, S.course);
     const s = S.mode === 'daily' ? dailyStats(S.day) : stats.get(key);
-    if (S.recorded) return { best: false, medal: 0, stats: s };
+    if (S.recorded || S.practice) { S.recorded = true; return { best: false, medal: 0, stats: s }; }
     S.recorded = true;
     s.played++;
     s.gates = (s.gates || 0) + S.made;
@@ -3128,7 +3208,7 @@ export default class Slalom {
   pickGhost() {
     const S = this.S;
     this.ghost = null;
-    if (!S || !timed(S)) return;
+    if (!S || !timed(S) || S.practice) return;
     const kept = store.get(ghostKey(S));
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
     const won = statsOf(S.mode, S.course).medal || 0;
@@ -3226,6 +3306,7 @@ export default class Slalom {
   }
 
   setRun(mode, course = this.course) {
+    this.practiceAt = 0;
     this.mode = mode;
     this.course = course;
     store.set('opt:slalom:mode', mode);
