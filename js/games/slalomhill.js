@@ -104,7 +104,7 @@ export const setMoguls = o => Object.assign(MOGULS, o);
 // line through the gate turns, so riding a little wide puts you on it, and the hint line rides
 // its low side. bank: how hard the wall turns you back toward the inside, the higher up it you
 // are. sling: speed gained riding high, as the wall turns your speed instead of scrubbing it.
-export const BERM = { bank: 60, sling: 0.3 };
+export const BERM = { bank: 60, sling: 0.5 };   // sling 0.3 through 0.9.0; 0.5 Jack's pick, 2026-12-15
 // Banks that matter (Jack, 2026-12-15: "I find myself never trying to ski the banks cuz I don't
 // notice a consequence if I don't"). Measured then: skipping all 22 banks of The Gully cost 0.22 s
 // (0.01 s a bank), and a late thumb that rode them hit the rocks and trees just outside (5 falls)
@@ -113,13 +113,15 @@ export const BERM = { bank: 60, sling: 0.3 };
 //     chopped-up scraped snow: your top speed there is this share of the usual, and the skis grip
 //     less (chopGrip). 1 = plain snow, as through 0.9.0.
 //   carry: how long (s) the speed a bank gives you takes to fade (to about a third; 0.9 through 0.9.0).
+//   fade: below this share of extra speed it is gone at once (0 through 0.9.0; a long carry
+//     otherwise reached a kicker two gates on and sent the hint line long on Super-G).
 //   clear: how far out past the bank's lip trees and rocks stand back (hill units beyond the lip;
 //     0 = as through 0.9.0, when one could stand just past it).
 //   spray: snow thrown off the wall while you ride it high, and streaks while its speed lasts.
-export const BANKS_MORE = { chop: 1, chopGrip: 1, carry: 0.9, clear: 0, spray: false };
-export const BANKS_MORE_V1 = { ...BANKS_MORE };
-export const BERM_V1 = { ...BERM };
-export const BANKS_MORE_READ = { chop: 0.82, chopGrip: 0.75, carry: 1.2, clear: 6, spray: true };
+export const BANKS_MORE = { chop: 0.82, chopGrip: 0.75, carry: 1.2, fade: 0.05, clear: 6, spray: true };   // Jack's picks, 2026-12-15
+export const BANKS_MORE_V1 = { chop: 1, chopGrip: 1, carry: 0.9, fade: 0, clear: 0, spray: false };
+export const BERM_V1 = { bank: 60, sling: 0.3 };
+export const BANKS_MORE_READ = { chop: 0.82, chopGrip: 0.75, carry: 1.2, fade: 0.05, clear: 6, spray: true };
 export const BERM_READ = { bank: 60, sling: 0.5 };
 export const setBanksMore = o => Object.assign(BANKS_MORE, o);
 export const setBerm = o => Object.assign(BERM, o);
@@ -187,7 +189,11 @@ export const landHow = (z, S, inZone) => { const q = zoneUV(z, S.x, S.y); return
 // where the skis are going, in sideways speed) skids them: they slide out wide the way you were
 // going (slide, in units per second, dying over hold), and the scrape takes loss of your speed.
 // Start turns early and gently and they hold. (0 = never.)
-export const ICE = { grip: 1, drift: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4 };   // Jack's picks, 2026-12-13
+// lake: the drift on the frozen lake itself (Jack, 2026-12-15 picked drift 0.35 so the patches
+// at the gates bite; a whole course of it at 0.35 leaves no clean line through the lake's wide
+// swings, measured: the hint line slides into the trees at 0.25 and up, so the lake keeps 0.15).
+export const ICE = { grip: 1, drift: 0.35, lake: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4 };   // Jack's picks, 2026-12-13 + 2026-12-15
+export const driftOf = S => (S.sig === 'lake' ? ICE.lake ?? ICE.drift : ICE.drift);
 export const setIce = o => Object.assign(ICE, o);
 // Patches of ice and moguls (Jack, 2026-12-14: "small mogul and ice patches don't really seem to
 // offer a challenge"; the hint line crossed most in under a second). size: times as big as
@@ -207,8 +213,8 @@ export const PATCH = { size: 1.5, at: 0.5, swing: 1, from: 1 };
 //   fork: the narrow way's icy approach at a fork: times as long and as wide (1 = 5.5 by 10).
 //   from: big patches with the gate after them swung far across (PATCH) from courses this hard
 //     (null: PATCH.from, Black and up; 0.5 takes in Blue's First Light and Today's course from Wednesday).
-export const ICY = { place: 'between', size: 1, fork: 1, from: null };
-export const ICY_V1 = { ...ICY };
+export const ICY = { place: 'gate', size: 1.8, fork: 2.2, from: 0.5 };   // Jack's picks, 2026-12-15
+export const ICY_V1 = { place: 'between', size: 1, fork: 1, from: null };
 export const ICY_READ = { place: 'gate', size: 1.35, fork: 1.6, from: 0.5 };
 export const setIcy = o => Object.assign(ICY, o);
 export const setPatch = o => Object.assign(PATCH, o);
@@ -301,21 +307,21 @@ export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
 export const FEATURES = {
   single: { name: 'single flags', how: 'A gate with only one flag. Pass it on the side the flag points to.' },
   deep: { name: 'deep snow', how: 'It slows you down. Go around it when you can.' },
-  ice: { name: 'ice', how: 'It’s fast, and your skis slide wide after every turn. Start each turn early.' },
+  ice: { name: 'ice', how: 'Patches of ice sit right at the gates. They’re fast, and your skis slide wide after every turn, so start each turn early.' },
   tight: { name: 'tight pairs', how: 'Two narrow gates close together. Set up for both at once.' },
   jump: { name: 'jumps', how: 'Hit the ramp to clear the log. You can’t steer in the air.' },
   moguls: { name: 'moguls', how: 'Bumps lift you, so you can only steer in the dips between them. Turn early.' },
   flush: { name: 'hairpins', how: 'Sideways gates: both flags stand one above the other. Cross between them from one side to the other, weaving down the line.' },
   fork: { name: 'forks', how: 'Trees split a gate in two. The narrow side is the short way; the wide side is easier but longer.' },
   crest: { name: 'blind crests', how: 'You can’t see over a crest until you’re on it. The sign on top points to the next gate. Fast over the top, you fly: go the arrow’s way before the top, because a rock waits where a straight line lands.' },
-  berm: { name: 'banked turns', how: 'Ride high on the banked snow round the turn and you come out faster.' },
+  berm: { name: 'banked turns', how: 'Ride high on the banked snow round the turn and you come out faster. Cut inside it and you skid through chopped snow.' },
   chute: { name: 'tree chutes', how: 'A lane through the trees that closes in as it goes, and from Black on bends. Stay in the middle.' },
   landing: { name: 'landing zones', how: 'Long jumps. Keep your speed up to the ramp and land in the marked zone to take 0.3 seconds off your time. From Black on, some ramps are angled: ski off the lip the way it points, because that’s the way you fly.' },
   cornice: { name: 'cornices', how: 'A lip of snow over a drop, with no ramp. Wherever you cross it, you fly, so line up before the edge.' },
   ridge: { name: 'ridges', how: 'A raised lane with drops on both sides, narrowing as it goes. Crumbling snow warns you near the edge. Leave the lane and you fall.' },
   delay: { name: 'gates far across', how: 'Some gates sit far across the hill. Start the turn early and make one big round arc.' },
   wall: { name: 'the wall', how: 'A steep drop: you speed up fast and its gates sit far across. Start each turn early and make it round.' },
-  pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Set your line before the water, then hold your thumb still and you skim across. Turn on the water, or come in slow, and you sink and wade out.' },
+  pond: { name: 'meltwater ponds', how: 'Spring meltwater pools across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it. Some ponds you cross straight, some at an angle. Come in slow and you sink and wade out.' },
   slush: { name: 'slush', how: 'Soft wet spring snow. It slows you, and a sharp, jerky turn makes it grab your skis: you lurch and lose speed, or fall. Turn early, smooth and round.' },
   flat: { name: 'flats', how: 'A nearly level stretch: you slow down until you stop. Skate across it: flick your thumb a little one way, then the other, again and again. Each flick pushes you on.' },
   camber: { name: 'sidehills', how: 'The slope tilts away from the turn, so your skis slide out toward the outside. Come in high, start the turn early, and steer against the slide.' },
@@ -344,7 +350,7 @@ export const SIGS = {
   alley: { name: 'Hairpin Alley', how: 'Sideways gates stacked straight down, again and again. Weave across between each pair of flags.' },
   fork3: { name: 'The Forks', how: 'Narrow, middle or wide. The narrow way is quickest.' },
   rollers: { name: 'Roller Coaster', how: 'Crest after crest, each hiding the next two gates. Trust the arrows.' },
-  gully: { name: 'The Gully', how: 'Banked snow round every turn. Ride it high and keep your speed.' },
+  gully: { name: 'The Gully', how: 'Banked snow round every turn. Ride it high and keep your speed. Cut inside and the chopped snow slows you.' },
   cornice: { name: 'The Cornice', how: 'A lip of snow over a drop: you fly off it wherever you cross. At dusk.' },
   narrows: { name: 'The Narrows', how: 'Tree chutes that close in as you go.' },
   kickers: { name: 'Big Air', how: 'Long jumps one after another, and each landing zone is smaller.' },
@@ -361,7 +367,7 @@ export const SIGS = {
   pond: { name: 'Pond Skim', how: FEATURES.pond.how },
   gust: { name: 'Squall', how: 'Gusts sweep across an open ridge. Watch the blowing snow, and aim into the wind.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 2, 13: 2, 15: 3, 16: 2, 17: 2, 18: 6, 19: 3, 20: 3, 21: 4, 22: 3, 23: 4, 24: 8 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow; 2026-12-14 (challenge): 15, 18, 19, 20, 21, 22, 24 relaid by real crest air, turned kickers, closing chutes, bigger patches
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 3, 13: 3, 15: 3, 16: 2, 17: 3, 18: 7, 19: 4, 20: 3, 21: 4, 22: 4, 23: 4, 24: 9, 31: 2 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow; 2026-12-14 (challenge): 15, 18, 19, 20, 21, 22, 24 relaid by real crest air, turned kickers, closing chutes, bigger patches; 2026-12-15 (banks, ice, ponds that matter): 12, 13, 17, 18, 19, 22, 24, 31 relaid by ice at the gates, clear ground past banks, angled ponds
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -509,8 +515,8 @@ export const POND = { len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line:
 //     steer on it and turning dug the skis in; 0: not at all, as in the air). Low grip holds the
 //     line you came onto the water on, so you set your angle before the water; turning on the
 //     water still digs in (POND.edge), but the end of the turn onto it no longer counts.
-export const SKIM = { mix: 0, angle: 0.6, from: 0.6, grip: 1 };
-export const SKIM_V1 = { ...SKIM };
+export const SKIM = { mix: 0.5, angle: 0.6, from: 0.6, grip: 0 };   // Jack's picks, 2026-12-15
+export const SKIM_V1 = { mix: 0, angle: 0.6, from: 0.6, grip: 1 };
 export const SKIM_READ = { mix: 0.5, angle: 0.6, from: 0.6, grip: 0 };
 export const setSkim = o => Object.assign(SKIM, o);
 // Squalls (course 32, Backcountry; Jack 2026-12-13: gusts that push you, on one course, the same
@@ -1049,7 +1055,7 @@ export function addGate(S) {
     // the narrow way's approach, packed to ice by everyone taking it: fast, but you can hardly
     // turn on it, so line up before you reach it
     const f = ICY.fork, p = at(1 - 0.28 * Math.sqrt(f));
-    S.patches.push({ kind: 'ice', x: r1(p.x), y: r1(p.y), rx: r1(5.5 * Math.sqrt(f)), ry: r1(10 * f) });
+    S.patches.push({ kind: 'ice', x: r1(p.x), y: r1(p.y), rx: r1(5.5 * Math.sqrt(f)), ry: r1(10 * f), at: 'fork' });
   }
   if (S.sig === 'field' && G.n === 3) {
     // one long field of moguls, wall to wall, over the middle of the course
@@ -1205,7 +1211,7 @@ export function newDaily(day) {
     if (k >= tries) return S;
     const T = structuredClone(S);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
-    if (!T.falls && !T.missed) return S;
+    if (!T.falls && !T.missed && !T.touched) return S;   // no flag brushed either (2026-12-15)
   }
 }
 export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();

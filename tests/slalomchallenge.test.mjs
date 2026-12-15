@@ -56,11 +56,12 @@ test('challenge: chutes close in toward their gate, and bend from Black on', () 
 });
 
 test('challenge: from Black on, ice and mogul patches are half as big again', () => {
-  const big = [18, 24].flatMap(n => M.newCourse(n).patches.filter(p => (p.kind === 'ice' || p.kind === 'moguls') && p.rx > 6));
+  const big = [18, 24].flatMap(n => M.newCourse(n).patches.filter(p => (p.kind === 'ice' || p.kind === 'moguls') && p.rx > 6 && p.at !== 'fork'));   // (a fork's strip of ice has its own size: ICY.fork)
   assert.ok(big.length >= 3);
   for (const p of big) assert.ok(p.kind === 'ice' ? p.rx >= 16 : p.rx >= 22, `${p.kind} ${p.rx} wide`);
   const blue = M.newCourse(12).patches.filter(p => p.kind === 'ice');
-  for (const p of blue) assert.ok(p.rx <= 15, 'Blue keeps its patches');
+  // (and ice from Blue's First Light up too, at its gates: ICY.from, Jack's pick 2026-12-15)
+  assert.ok(blue.length >= 2 && blue.every(p => p.at === 'gate' && p.rx >= 16 * M.ICY.size), 'Blue ice is big too');
 });
 
 test('challenge: over a crest at speed you fly two to three times as long as before', () => {

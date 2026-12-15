@@ -4,7 +4,7 @@
 import { clamp } from '../core/util.js';
 import {
   AIR, BANK, BANKS, BANKS_MORE, BERM, BONUS, BRIDGE, CAMBER, CRESTS, EDGE, FALL, FLAG_HIT, FLATS,
-  GRACE, ICE, ICE_AIM, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
+  GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
   SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
   inPatch, inZoneAt, landHow, logHit, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
@@ -154,7 +154,7 @@ export function step(S, dt) {
     const glide = SKIM.grip < 1 && S.ponds && S.ponds.length && onPond(S);
     S.vx += clamp(want - S.vx, -carve * (glide ? SKIM.grip : 1), carve * (glide ? SKIM.grip : 1));
     // on ice the body keeps sliding the old way when the skis turn (ICE.drift)
-    if (on === 'ice' && ICE.drift) S.slip = (S.slip || 0) - (S.vx - vx0) * ICE.drift;
+    if (on === 'ice' && driftOf(S)) S.slip = (S.slip || 0) - (S.vx - vx0) * driftOf(S);
     // too sharp a turn on ice skids: the skis slide out wide and scrape off speed (ICE.skid)
     S.need = on === 'ice' ? Math.abs(want - S.vx) : 0;
     if (on === 'ice' && ICE.skid && S.need > ICE.skid && !(S.skidAt > S.time - 0.45) && Math.abs(S.vx) > 6) {
@@ -234,6 +234,8 @@ export function step(S, dt) {
     }
     // the speed a bank's wall gave you carries on out of the turn, fading over about a second
     if (BERM.sling) S.sling = Math.max(banked * BERM.sling, (S.sling || 0) * Math.exp(-dt / BANKS_MORE.carry));
+    // ...and once it's too little to feel, it's gone (BANKS_MORE.fade), so it never reaches a kicker two gates on
+    if (S.sling && S.sling < (BANKS_MORE.fade || 0)) S.sling = 0;
     if (on === 'moguls' && MOGULS.flow) {
       // a row passed: clean if the skier stayed off the mounds' tops (lower 60%) all through it
       const B = MOGULS.size, row = Math.floor((S.y - B / 2) / B);
@@ -620,7 +622,7 @@ export function follow(S) {
   // in slush, look further ahead and lean less: smooth, round turns
   const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
   // on slippery ice, start each turn early (ICE_AIM.look)
-  const icy = (ICE.drift > 0 || ICE.skid > 0) && under(S) === 'ice';
+  const icy = (driftOf(S) > 0 || ICE.skid > 0) && under(S) === 'ice';
   const zig = g.kind === 'closed' || p0.kind === 'closed';      // through a flush: look further ahead, the turns come quick
   const ahead = S.y + S.speed * (zig ? SETTER.look : sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
@@ -671,7 +673,7 @@ export function follow(S) {
   // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
   // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)
   // on ice, steer against the slide (ICE.drift): where the slide will carry you, aim the other way
-  if (S.slip && ICE.drift) aim = clamp(aim - S.slip * ICE.hold * ICE_AIM.counter, EDGE, WIDE - EDGE);
+  if (S.slip && driftOf(S)) aim = clamp(aim - S.slip * ICE.hold * ICE_AIM.counter, EDGE, WIDE - EDGE);
   // into a turned ramp (ANGLED): on its line, already going its way when the lip comes
   if (lining && rp.tan && S.y < rp.y) {
     const lx = rp.x + rp.tan * (S.y - rp.y);

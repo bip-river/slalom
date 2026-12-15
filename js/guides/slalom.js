@@ -42,7 +42,7 @@ const FIELD = [
   ['alley', 'flush', ['Come in above the first flag.', 'Cross between the two flags.', 'Out below, on to the next.']],
   ['fork3', 'fork', ['Narrow, middle or wide way.', 'The narrow way is quickest.']],
   ['rollers', 'crest', ['Over the top, trust the arrow.', 'Head its way before you fly.']],
-  ['gully', 'berm', ['Ride the bank, low and round.']],
+  ['gully', 'berm', ['Ride the bank. Inside is chopped.']],
   ['cornice', 'cornice', ['Line up before the edge.']],
   ['narrows', 'chute', ['Stay mid-lane through the trees.', 'It closes in. Small moves.']],
   ['kickers', 'landing', ['Keep speed. Land in the zone.', 'Angled ramp? Ski off the way it points.']],
@@ -53,7 +53,7 @@ const FIELD = [
   ['wall', 'wall', ['Steep and fast. Turn early.']],
   ['flat', 'flat', ['It flattens out and slows you.', 'Flick your thumb side to side.']],
   ['slush', 'slush', ['Smooth, round turns. No yanking.']],
-  ['pond', 'pond', ['Finish turning before the water.', 'Hold your thumb still.', 'Out on the far side.']],
+  ['pond', 'pond', ['Be on your line first.', 'Skis can’t turn on water.', 'Out on the far side.']],
   ['gust', 'gust', ['Blowing snow? Aim into the wind.']],
 ];
 const courseOf = sig => { for (let n = 1; n <= lastCourse(); n++) if (sigOf(n) === sig) return n; return null; };
