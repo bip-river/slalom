@@ -660,7 +660,8 @@ function stretchOn(S, G) {
   G.stDone = (G.stDone || []).filter(k => ok.includes(k));
   let left = ok.filter(k => !G.stDone.includes(k));
   if (!left.length) { G.stDone = []; left = ok; }
-  const sig = left[Math.floor(rnd(S) * left.length)];
+  let sig = left[Math.floor(rnd(S) * left.length)];
+  if (STRETCH.force && STRETCHES[STRETCH.force]) sig = STRETCH.force;   // (the options page: every stretch this one)
   G.stDone.push(sig);
   G.stId = (G.stId || 0) + 1;
   G.st = { sig, n: 0, id: G.stId, ...STRETCHES[sig] };
@@ -692,7 +693,14 @@ const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 // to Double black's width (wide) and its extra speed (fast), more gates with a thing on them
 // (share), then it holds there. Gate 160 (the Double black start) is at t 1.18. on: false is as
 // through 0.10.0.
-export const OPEN_CLIMB = { on: true, top: 1.35, to: 230, wide: 0.8, fast: 7, share: 0.75 };
+// Then (Jack, 2026-12-15 1:10 PM MT: "does not feel like double black by/after gate 230, it's
+// too easy"): measured, gate 240 on was The Summit's width, gap, swing and speed, but its long
+// stretches of a course's idea without the hill's own things (open glade, birches, rhythm, giant
+// slalom) were rests, and it stopped climbing. Now it climbs on past Double black (to `top` by
+// gate `to`), the idea stretches carry the hill's own things too from Double black on (rest:
+// false), and the woods thicken (trees: how many more trees at the top). OPEN_CLIMB_011 is 0.11.0.
+export const OPEN_CLIMB = { on: true, top: 1.5, to: 350, wide: 0.74, fast: 9, share: 0.85, rest: false, trees: 1.3 };
+export const OPEN_CLIMB_011 = { on: true, top: 1.35, to: 230, wide: 0.8, fast: 7, share: 0.75, rest: true, trees: 1 };
 export const OPEN_CLIMB_V1 = { ...OPEN_CLIMB, on: false };
 // The Open hill's day (Jack, 2026-12-15: "I want everything in there"; then "it should rotate
 // through all light in logical order and duration"): it starts at first light and goes round,
@@ -799,6 +807,45 @@ function rampTan(S, G, g, a, c, rx, gate) {
   return pick[Math.floor(h2 * 997) % pick.length];
 }
 
+// Lift stations (Jack, 2026-12-15 1:10 PM MT: a lift can't just start and stop; give it what's at
+// the bottom and top of a real lift). On the Open hill a lift stretch now has a top station above
+// its first tower (the bullwheel the chairs come round, the unload ramp, the operator's hut) and a
+// bottom station below its last gate (the drive bullwheel, the loading line, the maze, the hut).
+// What you'd hit stands in for them as hidden blocks; slalomlift.js paints them. up: how far above
+// the first tower the top station stands; room: how much further down the first gate comes for it;
+// down: how far below the last gate the bottom station stands; gap: how much further down the gate
+// after it comes. by: how far out from the lift's middle the gates on either side of a station
+// stand (so you ski past it, never through it); lane: how far out the line must be as it passes
+// the top station (where it stands between the gate above and the first gate is worked out from
+// this). on: false is as 0.11.0 (the chairs start and stop in the air).
+export const STATIONS = { on: true, up: 48, room: 40, down: 42, gap: 44, by: 26, lane: 22 };
+export const setStations = o => Object.assign(STATIONS, o);
+export const LIFT_KINDS = ['double', 'triple', 'quad', 'six'];
+// each lift its own: what kind of chair, its colours, its hut (from its place on the hill, so a
+// saved run and the setter see the same)
+export const liftLook = (S, id) => {
+  const h = k => hash01(S.seed * 0.013 + id * 7.31 + k * 3.7);
+  // up: which cable the chairs ride up (-1 the left); the bottom station's maze and hut stand on
+  // that side, and you ski past it on the other
+  return { kind: STATIONS.kind || LIFT_KINDS[Math.floor(h(1) * LIFT_KINDS.length)], paint: Math.floor(h(2) * 4), hut: Math.floor(h(3) * 3), up: h(4) < 0.5 ? -1 : 1 };
+};
+// a station's ground, where nothing else stands (trees, rocks, logs)
+const STATION_ZONE = { x: 34, up: 22, down: 20 };
+const inStation = (S, x, y) => (S.lifts || []).some(l => Math.abs(x - WIDE / 2) < STATION_ZONE.x && [l.top, l.bottom].some(sy => sy != null && y > sy - STATION_ZONE.up && y < sy + STATION_ZONE.down));
+const outBy = (x, side, m) => (side * (x - WIDE / 2) >= m ? x : WIDE / 2 + side * m);
+// what you'd hit at a station: its steel and housing across the middle, the ramp or the maze on
+// the loading/unloading side, the hut on the other
+// (work: the side its hut and maze stand on; up: the side the chairs ride up, the ramp's)
+function stationBlocks(S, end, y, up, work) {
+  const c = WIDE / 2;
+  S.obs = S.obs.filter(o => !(['tree', 'rock', 'birch', 'log'].includes(o.kind) && Math.abs(o.x - c) < STATION_ZONE.x && o.y > y - STATION_ZONE.up && o.y < y + STATION_ZONE.down));
+  for (const dx of [-12, -6, 0, 6, 12]) S.obs.push({ kind: 'block', x: c + dx, y: r1(y), r: 4.2 });
+  if (end === 'top' && up === work) for (const dy of [6, 11]) S.obs.push({ kind: 'block', x: c + up * 13, y: r1(y + dy), r: 4 });
+  if (end === 'bottom') for (const [dx, dy] of [[13, 9], [19, 11]]) S.obs.push({ kind: 'block', x: c + up * dx, y: r1(y + dy), r: 4 });
+  S.obs.push({ kind: 'block', x: c + work * 21, y: r1(y - 1), r: 3.6 });
+  S.obs.sort((p, q) => p.y - q.y);
+}
+
 // Sets the next gate below the last, on the other side, and scatters trees and rocks
 // beside the way to it. Nothing is ever put in the straight path between two gates, so
 // every gate can be made. On a course with new things, the way to a gate may also have
@@ -815,6 +862,8 @@ export function addGate(S) {
     const narrow = sig === 'narrowing' ? 1.15 - 0.4 * Math.min(1, sn / Math.max(1, st.len - 1)) : 1;
     g = { ...g, width: g.width * (d.wide || 1) * narrow, dy: g.dy * (d.dyx || 1), swing: g.swing * (d.swingx || 1) };
     feat = st.feat || [];
+    // (from Double black on, a stretch with no things of its own carries the hill's: no rests)
+    if (!feat.length && !OPEN_CLIMB.rest && climbOf(S, G.n) > 0.25) { feat = openFeatures(G.n); st.p = st.p || OPEN_CLIMB.share * 0.7; }
   }
   // the setter's last resort where nothing else skis clean (LOOK.plain): plain, wide gates, few trees
   const plain = G.plain > 0;
@@ -823,6 +872,7 @@ export function addGate(S) {
   const stacked = G.flush > 0;              // a gate of a hairpin or flush, after its first
   G.tight = false;
   G.side = -G.side;
+  if (G.keepSide) { G.side = G.keepSide; delete G.keepSide; }   // (round a lift station on the side you came down)
   let x, y, w = g.width;
   if (second) {
     w *= 0.75;
@@ -842,7 +892,12 @@ export function addGate(S) {
     // Lift towers stand evenly, as on a real lift: one level with every other gate, which
     // swings out wide round it. The gate between falls anywhere in the middle of the span.
     const span = 2 * g.dy;
-    if (sn % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = st ? (st.base == null ? (st.base = G.y + g.dy) : st.base) + (sn / 2) * span : START + (G.n / 2) * span; }
+    // (on the Open hill, the lift's top station stands above its first tower: the first gate comes
+    // on the side you're on, and room is left for the station)
+    const ends = st && STATIONS.on;
+    if (ends && sn === 0) { st.look = liftLook(S, st.id); G.side = st.pass = Math.sign(G.x - WIDE / 2) || -st.look.up; }
+    if (ends && sn === st.len - 1) G.side = -st.look.up;   // (past the bottom station on the side away from its maze)
+    if (sn % 2 === 0) { x = WIDE / 2 + G.side * g.swing * (0.8 + 0.2 * rnd(S)); y = st ? (st.base == null ? (st.base = G.y + g.dy + (STATIONS.on ? STATIONS.room : 0)) : st.base) + (sn / 2) * span : START + (G.n / 2) * span; }
     else { x = WIDE / 2 + G.side * g.swing * (0.6 + 0.4 * rnd(S)); y = G.y + span * (0.4 + 0.2 * rnd(S)); }
   } else {
     const swing = g.swing * (sig === 'lake' && sn >= 4 && sn <= 9 ? ICE.turns : 1);
@@ -852,6 +907,10 @@ export function addGate(S) {
     x = G.c + (straight ? 0 : G.side * swing * (0.7 + 0.3 * rnd(S)));
     y = G.y + (G.n ? g.dy * (0.9 + 0.25 * rnd(S)) : START);
   }
+  if (G.gapNext && !second && !stacked) { y += G.gapNext; delete G.gapNext; G.calm = 1; }   // (below a lift's bottom station)
+  // a gate just above or below a lift station: out past it on one side, nothing else at it
+  const calm = (st && sig === 'lift' && STATIONS.on && (sn === 0 || sn === st.len - 1)) || G.calm;
+  delete G.calm;
   if (MOGULS.offline && !second && !stacked && G.n >= 2 && S.patches
     && S.patches.some(q => q.kind === 'moguls' && inPatch({ ...q, rx: q.rx - 8, ry: q.ry - 8 }, x, y))
     && (G.mog = (G.mog || 0) + 1) % MOGULS.offline === 0) {
@@ -862,7 +921,7 @@ export function addGate(S) {
   }
   let what = null;
   const climb = climbOf(S, G.n), share = st ? st.p || 0 : (climb ? 0.45 + climb * (OPEN_CLIMB.share - 0.45) : S.p || (S.mix ? 0.6 : 0.45)) * (S.count ? 0.5 + Math.min(1, G.n / (S.count - 1)) : 1);
-  if (feat.length && !second && !stacked && G.n >= 2 && rnd(S) < Math.min(0.95, share)) {
+  if (feat.length && !second && !stacked && !calm && G.n >= 2 && rnd(S) < Math.min(0.95, share)) {
     // A mixed course takes its things in turn, so each one comes up; the others draw one.
     what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
     // The summit is a journey: a few gates of each pair of things, in turn, as night falls.
@@ -905,7 +964,7 @@ export function addGate(S) {
   else if (what === 'pond') what = null;
   // no two gates in a row overlap across the hill (SETTER.gap): a straight run can't thread both
   const closedHere = stacked || what === 'flush';
-  if (SETTER.gap != null && G.n > 0 && !closedHere && !G.closed && !G.single && what !== 'single' && what !== 'pond'
+  if (SETTER.gap != null && G.n > 0 && !closedHere && !calm && !G.closed && !G.single && what !== 'single' && what !== 'pond'
       && what !== 'landing' && !G.setup) {
     const need = ((G.w || w) + w) / 2 + SETTER.gap, d = x - G.x;
     if (Math.abs(d) < need) {
@@ -945,6 +1004,15 @@ export function addGate(S) {
     if (three) alt2 = { x: r1(x - o * (nw / 2 + 13 + mw / 2)), w: r1(mw), o: -o };
     if (!fits(alt.x, aw) || (alt2 && !fits(alt2.x, mw))) alt = alt2 = null;
     if (alt) w = nw; else what = null;
+  }
+  if (calm) {
+    x = clamp(outBy(x, G.side, STATIONS.by), w / 2 + 6, WIDE - w / 2 - 6);
+    if (st && sig === 'lift' && sn === 0) {
+      // the top station stands where the line from the gate above to this one is out past it
+      const a = G.side * (G.x - WIDE / 2), b = G.side * (x - WIDE / 2);
+      const f = a >= STATIONS.lane ? 0.3 : clamp((STATIONS.lane - a) / Math.max(1, b - a) + 0.08, 0.3, 0.85);
+      st.topY = r1(G.y + f * (y - G.y));
+    }
   }
   const gate = { n: G.n + 1, x: r1(x), y: r1(y), w: r1(w), state: 0 };
   if (closedHere) {
@@ -1173,18 +1241,34 @@ export function addGate(S) {
   if (sig === 'lift' && sn % 2 === 0) {
     // a chairlift tower in the middle, level with the gate the line swings out to
     S.obs.push({ kind: 'tower', x: WIDE / 2, y: r1(gate.y), r: 2 });
-    if (st) { const l = S.lifts[S.lifts.length - 1]; if (l && l.n === st.id) l.y1 = r1(gate.y + 40); else S.lifts.push({ n: st.id, y0: r1(gate.y - 60), y: r1(gate.y - 60), y1: r1(gate.y + 40) }); }
+    if (st) {
+      const l = S.lifts[S.lifts.length - 1];
+      if (l && l.n === st.id) l.y1 = r1(gate.y + 40);
+      else if (STATIONS.on) {
+        // the top station: where the chairs come round and riders unload
+        const ty = st.topY != null ? st.topY : r1(gate.y - STATIONS.up), look = st.look || liftLook(S, st.id), work = -(st.pass || -look.up);
+        S.lifts.push({ n: st.id, y0: ty, y: ty, y1: r1(gate.y + 40), top: ty, look, work });
+        stationBlocks(S, 'top', ty, look.up, work);
+      } else S.lifts.push({ n: st.id, y0: r1(gate.y - 60), y: r1(gate.y - 60), y1: r1(gate.y + 40) });
+    }
+  }
+  if (sig === 'lift' && st && STATIONS.on && sn === st.len - 1) {
+    // the bottom station, below the last gate: where riders load; the next gate comes on this side
+    const l = S.lifts[S.lifts.length - 1];
+    if (l && l.n === st.id) { const by = r1(gate.y + STATIONS.down); l.y1 = by; l.bottom = by; stationBlocks(S, 'bottom', by, l.look.up, l.look.up); }
+    G.gapNext = STATIONS.gap; G.keepSide = Math.sign(gate.x - WIDE / 2) || 1;
   }
   if (sig === 'open' && sn === 0) {
     // one lone pine, off the line, on the way to the first gate
     S.obs.push({ kind: 'tree', big: 1, x: r1(gate.x < WIDE / 2 ? 74 : 26), y: st ? r1(gate.y - 22) : 38, r: 4 });
   }
   const clear = gate.w / 2 + 5.5 + Math.max(0, 1 - g.t) * 7 + (sig === 'birch' ? -1.5 : 0);
-  const tries = Math.round((3 + 5 * Math.min(1, g.t)) * (sig === 'open' || plain ? 0.3 : sig === 'birch' ? 2.4 : 1));
+  const tries = Math.round((3 + 5 * Math.min(1, g.t)) * (sig === 'open' || plain ? 0.3 : sig === 'birch' ? 2.4 : 1) * (1 + climbOf(S, G.n) * ((OPEN_CLIMB.trees || 1) - 1)));
   for (let k = 0; k < tries; k++) {
     const ox = 3 + 94 * rnd(S), oy = G.y + rnd(S) * (gate.y - G.y), rock = rnd(S) < 0.25;
     if (oy < 28) continue;
     if (distToSegment(ox, oy, G.x, G.y, gate.x, gate.y) < clear) continue;
+    if (STATIONS.on && S.lifts && S.lifts.length && inStation(S, ox, oy)) continue;
     if (gate.alt && distToSegment(ox, oy, G.x, G.y, gate.alt.x, gate.y) < clear) continue;          // the long way round a fork
     if (G.alt && distToSegment(ox, oy, G.alt.x, G.y, gate.x, gate.y) < clear) continue;            // and on from it
     if (G.alt || gate.alt) {
@@ -1337,8 +1421,11 @@ function lookTry(S, k) {
   // (where the setter's skier picks up next time: `see` above this stretch's last gate, before
   // the hint line can see anything past it; never above where it started)
   const cap = Math.max(T.y + 0.01, Math.min(passY(hold), last.y - LOOK.see));
-  return { k, keep, T, last, cap, H1: null, pre: null, i: 0, bad0: T.missed + T.falls + (T.touched || 0) };
+  return { k, keep, T, last, cap, H1: null, pre: null, i: 0, bad0: badOf(T) };
 }
+// what the setter's skier got wrong: gates missed, falls, flags touched, trees brushed (a miss or
+// a fall counts for more: given only bad tries, the setter keeps one with a brush over one with a fall)
+const badOf = T => 3 * (T.missed + T.falls) + (T.touched || 0) + (T.tally ? T.tally.stumble : 0);
 const passY = g => (g.kind === 'closed' ? g.out.y : g.y);
 function lookChunk(S, all = false) {
   const L = S.look;
@@ -1353,12 +1440,12 @@ function lookChunk(S, all = false) {
       if (!c.H1 && T.y <= c.cap && T.y >= c.cap - 3) c.pre = structuredClone(T);
       steer(T, follow(T));
       const evs = step(T, 1 / 60);
-      if (LOOK.debug) for (const e of evs) if (e.fall || (e.gate && !e.made) || e.pole) (T.fails || (T.fails = [])).push((e.fall ? 'F' + (e.fall.kind || '') : e.pole ? 'touch' : 'M' + e.gate.n) + '@' + Math.round(T.y));
+      if (LOOK.debug) for (const e of evs) if (e.fall || (e.gate && !e.made) || e.pole || e.stumble) (T.fails || (T.fails = [])).push((e.fall ? 'F' + (e.fall.kind || '') : e.pole ? 'touch' : e.stumble ? 'S' + (e.stumble.kind || '') : 'M' + e.gate.n) + '@' + Math.round(T.y));
       if (!c.H1 && T.y > c.cap) c.H1 = c.pre || structuredClone(T);
     }
     if (steps <= 0 && !(c.i >= 60 * 30 || T.ended || T.y >= passY(last) + 1)) return false;
     // this try is done
-    const bad = T.missed + T.falls + (T.touched || 0) - c.bad0;
+    const bad = badOf(T) - c.bad0;
     if (bad && LOOK.debug) (L.why || (L.why = [])).push({ k: c.k, h0: Math.round(L.H.y), at: Math.round(T.y), fails: (T.fails || []).join(',') });
     if (!W.best || bad < W.best.bad) W.best = { P: c.keep, T: c.H1 || structuredClone(T), bad };
     W.cur = null; W.k++;

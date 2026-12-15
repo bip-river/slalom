@@ -33,6 +33,7 @@ import {
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
+import { WILD } from './slalomwild.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
   VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countBeep, countPace, courseKey, courseName, dailyLine,
@@ -46,6 +47,7 @@ import {
 export * from './slalomhill.js';
 export * from './slalomski.js';
 export * from './slalomscore.js';
+export * from './slalomwild.js';
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -795,9 +797,12 @@ export default class Slalom {
     const share = S.started && !S.ended && S.down === 0 ? speedShare(S) : 0;
     const want = VIEW.ahead && !this.calm ? clamp((share - VIEW.from) / Math.max(0.05, 1 - VIEW.from), 0, 1) : 0;
     this.lift += (want - this.lift) * (VIEW.ease > 0 ? Math.min(1, dtv / VIEW.ease) : 1);
+    // with a grizzly after you, the view drops back so you can see her coming (WILD.view)
+    const B = S.bear, chased = !!B && ['wake', 'run', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
+    this.back = (this.back || 0) + ((chased ? 1 : 0) - (this.back || 0)) * Math.min(1, dtv / 0.6);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail,
-      at: VIEW.ahead ? this.lift * VIEW.ahead : 0,
+      at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
       calm: this.calm,
       rush: VIEW.streaks && !this.calm && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
       tries: TRIES.count && timed(S) ? (this.tries.get(runKey(S)) || []).slice(0, TRIES.count) : null,

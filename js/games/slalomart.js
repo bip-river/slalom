@@ -9,6 +9,10 @@ import * as T from './slalomterrain.js';
 import * as TR from './slalomtrees.js';
 import * as TH from './slalomthings.js';
 import * as K from './slalomkit.js';
+import * as LF from './slalomlift.js';
+import * as BR from './slalomwildart.js';
+const clamp01 = v => Math.max(0, Math.min(1, v));
+import { WILD, FOG, wakeOf, fogAt, auroraOn } from './slalomwild.js';
 export { GROUND, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -763,7 +767,7 @@ export function drawScene(g, view, S, o) {
 
   // the shadows of trees and rocks, and the hollow round each one's foot
   for (const t of S.obs) {
-    if (t.kind === 'log' || t.y < top - 6 || t.y > bottom + 12) continue;
+    if (t.kind === 'log' || t.kind === 'block' || t.y < top - 6 || t.y > bottom + 12) continue;
     g.save(); g.translate(sx(t.x), sy(t.y));
     const n = t.x * 3 + t.y, tall = t.kind === 'tower' ? 11 : t.kind === 'rock' ? 1.5 : t.kind === 'birch' ? 7 : 8 * P.drawnSize('tree', n) * (t.big ? 1.35 : 1);
     if (t.kind === 'tree' || t.kind === 'birch') {
@@ -849,13 +853,18 @@ export function drawScene(g, view, S, o) {
   }
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 24) C.ground(g, u, c, sx, sy, w);
 
+  // a grizzly's den: a drift you'd hardly see (or the hole she came out of)
+  for (const d of S.dens || []) if (d.y > top - 8 && d.y < bottom + 8) { g.save(); g.translate(sx(d.x), sy(d.y)); BR.drawDen(g, u, d, S.time, WILD.look || 1); g.restore(); }
   // everything standing on the snow, far to near
   const things = [];
-  for (const t of S.obs) if (t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
+  if (S.bear && S.bear.y > top - 10 && S.bear.y < bottom + 10) things.push({ y: S.bear.y, bear: S.bear });
+  for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
+  // an Open hill lift's two stations, where its riders get on and off
+  for (const l of S.lifts || []) for (const end of ['top', 'bottom']) if (l[end] != null && l[end] > top - 24 && l[end] < bottom + 22) things.push({ y: l[end], station: end, l });
   for (const q of S.gates) if (q.alt && q.y > top - 30 && q.y < bottom + 30) for (const sg of forkSigns(q)) things.push({ y: sg.y, sign: sg });
   things.push({ y: o.y, me: true });
   things.sort((a, b) => a.y - b.y);
@@ -876,6 +885,12 @@ export function drawScene(g, view, S, o) {
       else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); TH.drawLog(g, u, S, it.t, dpr); }
       else if (k === 'rock') TH.drawRock(g, u, S, it.t, 1.25 * P.drawnSize('rock', n) / 1.075, dpr);
       else if (k === 'tower') K.drawTower(g, u * 1.3, P.LIFT.scale, hitRadius(it.t) / 1.3, P.LIFT.pad, towerNo(S, it.t), dpr);
+    } else if (it.bear) {
+      g.translate(sx(it.bear.x), sy(it.bear.y));
+      BR.drawBear(g, u, it.bear, S.time, wakeOf(S, it.bear), !!o.calm);
+    } else if (it.station) {
+      g.translate(sx(WIDE_ / 2), sy(it.y));
+      LF.drawStation(g, u * 1.3, P.LIFT.scale, it.station, it.l.look, it.station === 'top' ? it.l.work : it.l.look.up, dpr);
     } else if (it.gate) {
       const q = it.gate, y = sy(q.y), G = GATES, missed = q.state === 2, limp = missed ? Math.min(1, (S.time - (q.at || 0)) / 0.5) : 0;
       const color = limp ? mixHex(q.n % 2 ? RED : NAVY, '#9aa3ad', limp * 0.75) : q.n % 2 ? RED : NAVY;
@@ -1003,12 +1018,26 @@ export function drawScene(g, view, S, o) {
   const cable = [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale];
   if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, cable);
   // (an Open hill stretch under a lift: its chairs only over that stretch)
-  for (const l of S.lifts || []) if (l.y1 > top && l.y0 < bottom) { g.save(); g.beginPath(); g.rect(-1e4, sy(Math.max(top, l.y0)), 2e4, sy(Math.min(bottom, l.y1)) - sy(Math.max(top, l.y0))); g.clip(); P.chairs(g, u, sx, sy, top, bottom, S.time, cable); g.restore(); }
+  // (with its stations, from bullwheel to bullwheel, and its own kind of chair)
+  for (const l of S.lifts || []) {
+    const a = l.top != null ? l.top - LF.wheelUp : l.y0, b = l.bottom != null ? l.bottom - LF.wheelUp : l.y1;
+    if (b <= top || a >= bottom) continue;
+    g.save(); g.beginPath(); g.rect(-1e4, sy(Math.max(top, a)), 2e4, sy(Math.min(bottom, b)) - sy(Math.max(top, a))); g.clip();
+    P.chairs(g, u, sx, sy, top, bottom, S.time, cable, l.look ? { seats: LF.seatsOf(l.look.kind), up: l.look.up } : undefined); g.restore();
+  }
+  // a whiteout: the hill white ahead of you (the Open hill's cloud)
+  if (S.fogs && S.fogs.length) BR.drawFog(g, w, view.h, u, sy(o.y), fogAt(S, o.y), FOG.see, S.time);
+  // she's behind you, off the top: where she is, at the top edge
+  if (S.bear && S.bear.y < top + 2 && ['run', 'lunge', 'miss'].includes(S.bear.phase) && top - S.bear.y < 70) {
+    g.save(); g.translate(0, sy(top)); BR.drawBehind(g, u, sx(S.bear.x), clamp01(1 - (top - S.bear.y) / 70), S.time); g.restore();
+  }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
     C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
+  // the northern lights, on some Open hill nights
+  if (S.mode === 'open' && S.light === 'cycle' && S.dark > 0.5 && S.gates[S.next] && auroraOn(S, S.gates[S.next].n)) BR.drawAurora(g, w, view.h, Math.min(1, (S.dark - 0.5) * 2) * (o.calm ? 0.6 : 1), o.calm ? 0 : S.time, S.seed % 97);
 
   // the strip across the top: how far down, each gate made or missed, the pace
   const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;

@@ -11,6 +11,7 @@ import {
   rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
+import { wildStep } from './slalomwild.js';
 
 // A course's time with its penalties, to a hundredth.
 // A long jump landed in its zone takes BONUS off.
@@ -78,6 +79,11 @@ export function step(S, dt) {
   if (S.ended) return ev;
   S.started = true;
   S.time += dt;
+  // the Open hill's wild things: a den on the line, a grizzly after you (never the setter's skier)
+  if (S.mode === 'open' && !S.planner) {
+    const w = wildStep(S, dt, ev, { step, follow, steer });
+    if (w && w.knock) { goDown(S, 'bear', w.knock, null); ev.push({ fall: { kind: 'bear', x: w.knock.x, y: w.knock.y } }); return ev; }
+  }
   if (S.down > 0) {
     // Getting up after a fall: the skier picks themselves up and steps back onto the clear
     // line between the gates, then sets off straight down it (Jack, 2026-12-11: in the
