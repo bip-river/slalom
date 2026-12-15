@@ -41,7 +41,7 @@ test('setter: Diamond sits halfway between gold and the fastest line, and asks f
       sum += gold - d;
       assert.equal(M.medal(S, d), 4);
       assert.equal(M.medal({ ...S, falls: 1 }, d), 3, 'a fall rules Diamond out');
-      assert.equal(M.medal({ ...S, missed: 1 }, d), 3, 'a missed gate rules Diamond out');
+      assert.equal(M.medal({ ...S, missed: 1 }, d), M.CLEAN.gates <= 3 ? 2 : 3, 'a missed gate rules Diamond out (and gold: CLEAN)');
     }
     assert.ok(sum / M.lastCourse() > 0.5 && sum / M.lastCourse() < 0.9, `on average ${(sum / M.lastCourse()).toFixed(2)} s under gold`);
   } finally { M.setSetter(was); }

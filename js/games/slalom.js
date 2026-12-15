@@ -2033,6 +2033,7 @@ export function nextGoal(S, s, ladder = false) {
     return (s.medal || 0) >= topMedal() ? 'Everything here is done. Beat your best.' : '';
   }
   const t = total(S), have = s.medal || 0, top = topMedal();
+  if (S.missed && have < 3 && missedOut(S, 3) && t <= medalTime(S, 3)) return `Next: gold. You were fast enough, so do it again with every gate.`;
   if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
   if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
   if (have === 3 && top === 4 && slowed(S) && !dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough: now at full game speed (Settings).';
@@ -2133,7 +2134,13 @@ const diamondAt = S => {
 export const medalTime = (S, m) => Math.round((m === 4 ? diamondAt(S) : par(S) + marginOf(S, m)) * 100) / 100;
 // a missed gate or a fall rules Diamond out (SETTER.dclean); the other medals go by time alone
 const dirty = S => !!(SETTER.dclean && (S.missed || S.falls));
-export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S)))).find(m => time <= medalTime(S, m)) || 0);
+// What a missed gate costs (Jack, 2026-12-15, round 2 of the lessons page, my read): a miss still
+// adds PENALTY seconds and can still win bronze or silver, but gold and up need every gate, so
+// skipping a gate far off the fast line never buys gold. CLEAN_V1 = medals by time alone.
+export const CLEAN_V1 = { gates: 5 };
+export const CLEAN = { gates: 3 };
+export const missedOut = (S, m) => m >= CLEAN.gates && S.missed > 0;
+export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S))) && !missedOut(S, m)).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
@@ -2217,13 +2224,13 @@ export function ladderOf(S, s) {
   const t = total(S), have = s.medal || 0, top = topMedal(), next = have < top ? have + 1 : 0;
   const gap = m => Math.max(0.01, Math.round((t - medalTime(S, m)) * 100) / 100);
   const need = m => {
-    const slow = t > medalTime(S, m), clean = m === 4 && dirty(S);
+    const slow = t > medalTime(S, m), clean = m === 4 && dirty(S), gates = m < 4 && missedOut(S, m);
     if (!slow && m === 4 && !clean && slowed(S)) return 'Fast enough: now at full game speed';
-    if (!slow) return clean ? 'Fast enough: now every gate, no falls' : '';
-    return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : '');
+    if (!slow) return clean ? 'Fast enough: now every gate, no falls' : gates ? 'Fast enough: now every gate' : '';
+    return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : m >= CLEAN.gates && S.missed ? ', with every gate' : '');
   };
   const rungs = [];
-  for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: m === 4 && have < 4 ? 'and every gate, no falls' : '' });
+  for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: m === 4 && have < 4 ? 'and every gate, no falls' : m >= CLEAN.gates && have < m ? 'and every gate' : '' });
   const slips = [S.missed ? `+${S.missed * PENALTY} s for ${S.missed} missed gate${S.missed === 1 ? '' : 's'}` : '', S.falls ? `${S.falls} fall${S.falls === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
   // rungs run fastest first: your run stands just above the first medal time it beats
   let at = rungs.findIndex(q => q.time >= t);
@@ -2513,6 +2520,17 @@ export function gapShows(i, n, v, last, was, G = GAPS) {
 // rather than straight lines (measured: it moves the ghost under half a unit; not offered).
 export const GHOSTS_V1 = { target: 'best', smooth: false };
 export const GHOSTS = { ...GHOSTS_V1, target: 'next' };   // Jack's pick, 2026-12-12
+// What the pace ghost races is the player's choice in the menu (Jack, 2026-12-15, round 2 of the
+// lessons page, my read): Next medal (GHOSTS.target, the default), Your best, or Off. With no best
+// run kept yet, Your best races the next medal until there is one. PACE_V1 = the old On/Off switch.
+export const PACE_V1 = { menu: false };
+export const PACE = { menu: true };
+export const PACE_MODES = [['next', 'Medal'], ['best', 'Best'], ['off', 'Off']];   // short: fits the menu on the smallest iPhone
+export const paceMode = () => {
+  const v = store.get('opt:slalom:ghost', true);
+  if (v === false || v === 'off') return 'off';
+  return PACE.menu && v === 'best' ? 'best' : 'next';
+};
 export const setGhosts = o => Object.assign(GHOSTS, o);
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
@@ -2584,7 +2602,7 @@ export default class Slalom {
     const mode = store.get('opt:slalom:mode', 'course');
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
-    this.ghostOn = store.get('opt:slalom:ghost', true) !== false;
+    this.ghostMode = paceMode();
     setWho(store.get('opt:slalom:skier', 'woman'));   // who skies: the player's pick in the menu
     this.trail = [];
     this.lineTo = 0;               // the hint line shows until this gate has been passed
@@ -2639,7 +2657,7 @@ export default class Slalom {
 
   get rules() {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
-      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
+      `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + (MAP.on ? 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' : '') + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal` + (CLEAN.gates <= 3 ? ', and gold also needs every gate' : '') + `. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge (named before you start). The finish card names your next goal. Retry starts the course again at once' + (QUICK.on ? ': once you’ve skied a course, it skips the card and counts you in, 3, 2, 1 (tap the snow to go sooner)' : '') + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
       (CARDS.start === 'picture' ? 'Start card: a moving picture shows the course’s new thing, and chips show its four goals. They turn gold when you win them. ' + (CARDS.splits ? 'The finish card shows where you gained and lost time, gate by gate, against a good clean run.' : '') + '\n' : '') +
       (TOPBAR.items === 'goal' ? 'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + (TOPBAR.strip ? 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' : '') + '\n' : '') +
@@ -2651,7 +2669,7 @@ export default class Slalom {
       (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
       `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. You can turn it off in the menu (Pace ghost).';
+      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
   start() {
@@ -2733,15 +2751,7 @@ export default class Slalom {
     this.falls = [];
     this.lift = 0;
     this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
-    if (timed(S)) {
-      const kept = store.get(ghostKey(S));
-      if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
-      // racing a medal's pace until you've won it here, then your best
-      const won = statsOf(S.mode, S.course).medal || 0;
-      this.ghostVs = 'your best';
-      if (GHOSTS.target === 'gold' && won < 3) { this.ghost = paceGhost(S, 3); this.ghostVs = 'gold'; }
-      if (GHOSTS.target === 'next' && won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
-    }
+    this.pickGhost();
     this.fit();
     this.refresh();
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
@@ -2897,7 +2907,7 @@ export default class Slalom {
         else sound.play('gatemiss');
         sound.progress(progress(S));
         // (a miss shows its own red chip, not a green "ahead" against the ghost: MISS.chip)
-        if (this.ghostOn && this.ghost && (e.made || !MISS.chip)) {
+        if (this.ghostMode !== 'off' && this.ghost && (e.made || !MISS.chip)) {
           const t = ghostTimeAt(this.ghost, e.gate.y);
           const v = t != null ? Math.round((S.time - t) * 10) / 10 : null, i = (e.gate.n || S.gates.indexOf(e.gate) + 1) - 1;
           if (v != null && gapShows(i, S.gates.length, v, this.gapLast ?? -1, this.gapWas)) {
@@ -3109,10 +3119,25 @@ export default class Slalom {
     this.dpr = dpr;
   }
 
+  // The run the pace ghost skis (PACE): a medal's pace until you've won it here, then your best;
+  // or, with Your best picked, your best whenever there is one.
+  pickGhost() {
+    const S = this.S;
+    this.ghost = null;
+    if (!S || !timed(S)) return;
+    const kept = store.get(ghostKey(S));
+    if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
+    const won = statsOf(S.mode, S.course).medal || 0;
+    this.ghostVs = 'your best';
+    if (this.ghostMode === 'best' && this.ghost) return;
+    if (GHOSTS.target === 'gold' && won < 3) { this.ghost = paceGhost(S, 3); this.ghostVs = 'gold'; }
+    if (GHOSTS.target === 'next' && won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
+  }
+
   // Where the kept run was at this moment of its own clock, with its tail and how strongly
   // to show it (by how near it is to the skier).
   ghostAt(time) {
-    if (!this.ghostOn) return null;
+    if (this.ghostMode === 'off') return null;
     const p = ghostPlace(this.ghost, time);
     if (!p) return null;
     p.show = ghostShown(p, this.S ? this.S.y : p.y);
@@ -3311,6 +3336,15 @@ export default class Slalom {
     this.shell.sheet({ title: r < RUNS.length ? RUNS[r] + ' run' : allRuns()[r], items: this.courseItems(r) });
   }
 
+  // Pace ghost from the menu: Off at once; a new pick of what to race shows from the next run (or
+  // now, before GO). Kept as true / false / 'best' so older saves still read.
+  setPace(k) {
+    this.ghostMode = k;
+    store.set('opt:slalom:ghost', k === 'off' ? false : k === 'best' ? 'best' : true);
+    if (this.S && !this.S.started && k !== 'off') this.pickGhost();
+    this.draw(0);
+  }
+
   menu() {
     this.loop.hold();
     return [
@@ -3318,7 +3352,9 @@ export default class Slalom {
       ...(MAP.next && this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
       { label: 'Skier', seg: ['woman', 'man'].map(w => ({ label: w === 'man' ? 'Man' : 'Woman', checked: () => (LOOK.who || 'woman') === w, onTap: () => { setWho(w); store.set('opt:slalom:skier', w); this.draw(0); } })) },
-      { label: 'Pace ghost', hint: this.ghostOn ? 'On' : 'Off', onTap: () => { this.ghostOn = !this.ghostOn; store.set('opt:slalom:ghost', this.ghostOn); this.draw(0); } },
+      PACE.menu
+        ? { label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) }
+        : { label: 'Pace ghost', hint: this.ghostMode !== 'off' ? 'On' : 'Off', onTap: () => this.setPace(this.ghostMode === 'off' ? 'next' : 'off') },
       { label: 'Statistics', onTap: () => this.showStats() },
       { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
       { label: 'Strategy', hint: guideHint('slalom'), onTap: () => this.shell.guide('slalom') },
