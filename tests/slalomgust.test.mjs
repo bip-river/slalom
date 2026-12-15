@@ -23,10 +23,10 @@ test('squalls: a thumb held still is blown off its line; steering into the wind 
   assert.equal(calm.missed, 0, 'without the wind the same thumb makes them all');
 }));
 
-test('squalls: only on their own course, never on the Open hill or Today\'s course', () => withGust({}, () => {
+test('squalls: on their own course and deep on the Open hill, never on other courses or Today\'s course', () => withGust({}, () => {
   for (let n = 1; n <= 31; n++) assert.equal(M.newCourse(n).gusts.length, 0, `course ${n}`);
   for (let d = 1; d <= 30; d++) assert.equal(M.newDaily(d * 13).gusts.length, 0, `day ${d}`);
-  assert.ok(!M.openFeatures(1000).includes('gust'));
+  assert.ok(M.openFeatures(1000).includes('gust') && !M.openFeatures(150).includes('gust'));
 }));
 
 test('squalls: Jack\'s picks are the default (all my read)', () => {

@@ -576,12 +576,14 @@ function kicker(g, u, r) {
 export const LIGHT = { reach: 1, lantern: 1.2, dark: 1 };
 export const setLight = o => Object.assign(LIGHT, o);
 // How dark it is here, 0 (day) to 1 (night). Dusk is 0 in the shading but counts as half dark.
-const darkOf = (S, o) => S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
+const darkOf = (S, o) => S.light === 'cycle' ? Math.max(0, ((S.dark || 0) - 0.5) * 2) : S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
+// the Open hill's day (OPEN_DAY): 0 day, 0.5 dusk, 1 night
+const duskOf = S => (S.light === 'cycle' ? S.dark || 0 : 0);
 // Where the shadow of a thing at (x, y) falls: a list, one per light that reaches it.
 function shadowsAt(S, o, x, y) {
-  if (!S.light) return P.SUN;
-  if (S.light === 'dawn') return { a: 0.95, k: 1.9, alpha: 0.9 };
-  if (S.light === 'dusk') return { a: 1.05, k: 2.1, alpha: 0.75 };
+  if (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3))) return P.SUN;
+  if (S.light === 'dawn' || (S.light === 'cycle' && !S.dark)) return { a: 0.95, k: 1.9, alpha: 0.9 };
+  if (S.light === 'dusk' || (S.light === 'cycle' && S.dark <= 0.5)) return { a: 1.05, k: 2.1, alpha: 0.75 };
   const k = darkOf(S, o), out = [];
   if (k < 1) out.push({ a: 1.05, k: 2.1, alpha: 0.75 * (1 - k) });
   // the lamp: shadows thrown away from the skier, longer the further off, gone past its reach
@@ -605,7 +607,9 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   // k: how dark, 0 at dusk to 1 at night. Nightfall goes from one to the other on the way down.
   const k = darkOf(S, o);
   const night = k > 0.5, mix = (a, b) => a + (b - a) * k;
-  if (S.light === 'dawn') {
+  if (S.light === 'cycle' && !S.dark && !S.dawn) return;
+  if (S.light === 'dawn' || (S.light === 'cycle' && !S.dark)) {
+    if (S.light === 'cycle') g.globalAlpha = S.dawn;
     // first light: a golden wash, brighter where the sun comes over the hill
     const sx0 = 0.12;
     const sky = g.createLinearGradient(w, 0, w * 0.6, h);
@@ -614,6 +618,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     const sun = g.createRadialGradient(w * sx0, 0, 0, w * sx0, 0, w * 0.7);
     sun.addColorStop(0, 'rgba(255,232,190,.55)'); sun.addColorStop(1, 'rgba(255,232,190,0)');
     g.fillStyle = sun; g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
     return;
   }
   const lampOnly = S.sig === 'lamp';
@@ -629,6 +634,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   sky.addColorStop(0, `rgba(${c([58, 44, 92, dk(0.42)], [10, 18, 38, dk(0.86)])})`); sky.addColorStop(1, `rgba(${c([120, 70, 80, dk(0.3)], [14, 24, 48, dk(0.8)])})`);
   d.fillStyle = sky; d.fillRect(0, 0, w, h);
   d.globalCompositeOperation = 'destination-out';
+  const fade = S.light === 'cycle' ? Math.min(1, duskOf(S) * 2) : 1;   // (the Open hill's dusk comes on gently)
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
   // a head torch: a beam thrown ahead the way the skier is heading, and a small pool round them
   const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 52 : mix(46, 36)) * LIGHT.reach * u;   // lamp only: a little further
@@ -644,7 +650,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     for (const [x, py] of xs) { lamps.push([sx(x), sy(py) - 6 * u]); hole(sx(x), sy(py) - 3 * u, 11 * LIGHT.lantern * u, mix(0.6, 0.85)); }
   }
   d.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(shade, 0, 0); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0); g.restore();
   g.save(); g.globalCompositeOperation = 'lighter';
   for (const [x, y] of lamps) {
     const gr = g.createRadialGradient(x, y, 0, x, y, 3 * u);
@@ -700,7 +706,7 @@ export function drawScene(g, view, S, o) {
 
   // the snow itself: its surface, the light on it, and the marks on it
   // by dusk and night, glints show only where the lamp or a lantern lights the snow
-  const dark = S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : S.light === 'dusk' ? 0.5 : 0;
+  const dark = S.light === 'cycle' ? duskOf(S) : S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : S.light === 'dusk' ? 0.5 : 0;
   const lit = !dark ? null : (x, y) => {
     let best = Math.max(0, 1 - Math.hypot(x - o.x, y - o.y - 10) / (S.sig === 'lamp' ? 38 : 32));
     if (S.sig !== 'lamp') for (const q of S.gates) if (Math.abs(q.y - y) < 12) best = Math.max(best, 1 - Math.min(Math.hypot(q.x - q.w / 2 - x, q.y - 3 - y), Math.hypot(q.x + q.w / 2 - x, q.y - 3 - y)) / 11);
@@ -993,7 +999,10 @@ export function drawScene(g, view, S, o) {
 
   for (const b of S.gusts || []) if (b.y1 > top - 2 && b.y0 < bottom + 2) gustDrift(g, u, w, S, b, sy);
   P.lifeDraw(g, u, sx, sy, S);
-  if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale]);
+  const cable = [50 - 3.6 * 1.3 * P.LIFT.scale, 50 + 3.6 * 1.3 * P.LIFT.scale];
+  if (S.sig === 'lift') P.chairs(g, u, sx, sy, top, bottom, S.time, cable);
+  // (an Open hill stretch under a lift: its chairs only over that stretch)
+  for (const l of S.lifts || []) if (l.y1 > top && l.y0 < bottom) { g.save(); g.beginPath(); g.rect(-1e4, sy(Math.max(top, l.y0)), 2e4, sy(Math.min(bottom, l.y1)) - sy(Math.max(top, l.y0))); g.clip(); P.chairs(g, u, sx, sy, top, bottom, S.time, cable); g.restore(); }
   for (const c of S.crests || []) {
     if (c.y < top - 4 || c.y > bottom + 2) continue;
     C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));

@@ -10,7 +10,7 @@
 //           Backcountry and Spring after Blue). The clock runs from the first push to the
 //           finish; a missed gate adds PENALTY seconds. Best time and a medal per course.
 //   daily   Today's course: new each day and the same all day.
-//   open    the Open hill: never ends and gets faster. A missed gate or a fall uses up one
+//   open    the Open hill: never ends, climbs to Double black. A missed gate or a fall uses up one
 //           of CHANCES; the score is the number of gates made. Free ride keeps no score.
 //
 // Jack asked for a skier on snow "like SkiFree" (2026-12-07). This is that kind of game,
@@ -137,7 +137,7 @@ export default class Slalom {
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
-      `Open hill: It starts easy, never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' + `\n\n` +
+      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day passes as you ski: dawn, day, dusk, then night by your lamp. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -523,7 +523,7 @@ export default class Slalom {
   refresh() {
     const S = this.S;
     // dusk and night courses darken the frame too (css/theme.css), so the lamp stays the brightest thing
-    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', !!S && /^(dusk|night|nightfall)$/.test(S.light || ''));
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', !!S && (/^(dusk|night|nightfall)$/.test(S.light || '') || (S.light === 'cycle' && S.dark >= 0.25)));
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
     this.hintState();
@@ -956,7 +956,7 @@ export default class Slalom {
     this.shell.dialog({
       title: s.name,
       node: box, nodeFirst: true,
-      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : `It starts easy, keeps getting faster and never ends. ${CHANCES} chances.`,
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : `It starts easy, climbs to Double black and never ends. ${CHANCES} chances.`,
       center: true,
       rows: [['Best', best || 'Not yet skied']],
       actions: [

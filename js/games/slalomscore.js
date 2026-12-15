@@ -531,7 +531,7 @@ export const slowed = S => (S.assist || 1) < 1;
 export const VIEW = { ahead: 0.06, from: 0.7, ease: 0.6, streaks: 0.6 };
 export const setView = o => Object.assign(VIEW, o);
 // How near the course's top speed the skier is now, 0 to 1 (for the view and the streaks).
-export const speedShare = S => { const gr = S && S.gates && S.gates.length ? grade(S, Math.min(passed(S), S.gates.length - 1)) : null; return gr && gr.speed ? clamp(S.speed / gr.speed, 0, 1.2) : 0; };
+export const speedShare = S => { const gr = S && S.gates && S.gates.length ? grade(S, S.mode === 'open' ? (S.from || 0) + passed(S) : Math.min(passed(S), S.gates.length - 1)) : null; return gr && gr.speed ? clamp(S.speed / gr.speed, 0, 1.2) : 0; };
 // How often the gap to the pace ghost shows (Jack, 2026-12-14: "too frequent"): at about a
 // quarter, half and three quarters of the way down, and when you go from ahead to behind (or
 // back), no closer than flip gates after the last one. hold: seconds it shows.
