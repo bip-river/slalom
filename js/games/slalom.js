@@ -701,6 +701,17 @@ export const timed = S => S.mode !== 'open';
 export const FREE_V1 = { on: false, cap: 90 };
 export const FREE = { on: true, cap: 55 };
 export const freeOn = () => FREE.on && store.get('opt:slalom:free', false) === true;
+// OPEN_START (Jack, 2026-12-15, "your read" on the daily review): a Scored run on the Open hill
+// can start deeper, once your best has reached that far: at the pace of Blue (gate 30), Black
+// (gate 90) or Double black (gate 160). The gates above count toward the score, so a best stays a
+// best however you started. goals: a goal done mid-run says so at once. card: the run's end is a
+// calm card like a course's, with Retry. OPEN_START_V1 = from the top only, the old card.
+export const OPEN_START_V1 = { on: false, at: [[0, 'Top']], goals: false, card: false };
+export const OPEN_START = { on: true, at: [[0, 'Top'], [30, 'Blue'], [90, 'Black'], [160, 'Double black']], goals: true, card: true };
+// the starts open to you, by your best score
+export const openStarts = best => OPEN_START.at.filter(([n]) => n === 0 || (OPEN_START.on && (best || 0) >= n));
+// the Open hill's score: the gates made, and the gates above a deeper start
+export const openScore = S => (S.from || 0) + S.made;
 const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 
 // How hard the hill is, from 0 (course 1) to 1 (course 6); the open hill gets there by
@@ -1229,6 +1240,9 @@ export function newRun(mode, course, seed, spec = null) {
     }
   } else {
     Object.assign(S, { patches: [], ramps: [], crests: [], chutes: [], cornices: [], ridges: [], creeks: [], walls: [], flats: [], slush: [], ponds: [], gusts: [], air: 0, jumps: 0, bonus: 0 });
+    // a deeper start (OPEN_START): the hill as it is that far down, its first gate where the top's is
+    const from = spec && spec.from > 0 ? spec.from | 0 : 0;
+    if (from) { S.from = from; S.gen.n = from; S.gen.y = START - grade(S, from).dy; }
     while (S.gen.y < 320) addGate(S);
   }
   return S;
@@ -1251,26 +1265,64 @@ export function newDaily(day) {
   return S;
 }
 // 'week': like a newspaper puzzle, easiest on Monday and hardest on Sunday. Weekdays draw
-// only on what Green and Blue have; Saturday skis like Black, Sunday like Double black.
+// only on what Green and Blue have (and the far-across gates); Saturday skis like Black, Sunday
+// like Double black.
 const WEEK = [
   /* Sun */ { t: 1.25, n: 3, ...DOUBLE }, /* Mon */ { t: 0.2, n: 1 }, /* Tue */ { t: 0.4, n: 1 }, /* Wed */ { t: 0.55, n: 2 },
   /* Thu */ { t: 0.7, n: 2 }, /* Fri */ { t: 0.85, n: 2, any: true }, /* Sat */ { t: 1.08, n: 3, ...BLACK },
 ];
 const EASY = ['single', 'deep', 'ice', 'tight', 'jump'];
+// DAILY (Jack, 2026-12-15, "your read" on the daily review): deck: Monday to Thursday deal their
+// six things from one deck shuffled for the week, so no thing comes twice in those four days
+// (before, each day drew on its own and tight pairs came on 5 days of 9); Friday's two are any but
+// Thursday's. like: the run each weekday plays like, shown as its mark on Today's sign and card.
+// v: the version of the daily courses (a day's best from an older version is not today's).
+export const DAILY_V1 = { deck: false, like: false, v: 1 };
+export const DAILY = { deck: true, like: true, v: 2 };
+const DECK = [...EASY, 'delay'];
+const LIKE = [3, 0, 0, 1, 1, 1, 2];        // Sun..Sat: Double black, Green, Green, Blue, Blue, Blue, Black
 export const weekdayOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).getDay();
+// days since 1 January 1970 (a Thursday), for the week a date is in
+const daysOf = day => Math.round(Date.UTC(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100) / 864e5);
+export const likeOf = day => LIKE[weekdayOf(day)];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const weekdayName = day => WEEKDAYS[weekdayOf(day)];
+// The week's deck: Monday's thing, Tuesday's, Wednesday's two, Thursday's two.
+export function weekDeck(day) {
+  const week = Math.floor((daysOf(day) - 4) / 7), h = { rs: (week * 7919 + 13) | 0 }, deck = DECK.slice();
+  rnd(h);
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd(h) * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  return deck;
+}
+const DEALT = { 1: [0, 1], 2: [1, 2], 3: [2, 4], 4: [4, 6] };   // Mon..Thu: the deck's slice
+// (Friday to Sunday: draw `again` > 0 gives another pick, for a day whose first won't ski clean)
+export function dailyThings(day, again = 0) {
+  const wd = weekdayOf(day), w = WEEK[wd];
+  if (!DAILY.deck) return null;
+  if (DEALT[wd]) return weekDeck(day).slice(...DEALT[wd]);
+  const h = { rs: (day * 13 + 5 + again * 104729) | 0 };
+  rnd(h);
+  const thu = wd === 5 ? weekDeck(day).slice(...DEALT[4]) : [];
+  const pool = thingsNow().filter(f => !thu.includes(f)), feat = [];
+  while (feat.length < w.n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
+  return feat;
+}
 function weekDaily(day) {
   const w = WEEK[weekdayOf(day)], h = { rs: day | 0 };
   rnd(h);
   const pool = w.any || w.fast ? thingsNow() : EASY.slice();
   const { n, any, ...dials } = w;
   // the same day always gives the same course; one the hint line can't ski clean is
-  // drawn again (Jack's rule: every course clean on the hint line)
+  // drawn again (Jack's rule: every course clean on the hint line); with the deck, a weekday keeps
+  // its things and only the layout is drawn again, a weekend day picks again every fourth draw
+  const tries = DAILY.deck ? 16 : 8;
   for (let k = 0; ; k++) {
-    const feat = [];
+    const dealt = dailyThings(day, k >> 2);
+    const feat = dealt ? dealt.slice() : [];
     while (feat.length < n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
     const S = newRun('daily', 0, (day * 31 + 7 + k * 977) | 0, { ...dials, gates: 20 + Math.floor(rnd(h) * 5), feat: Object.keys(FEATURES).filter(f => feat.includes(f)), mix: n > 2 });
     S.day = day;
-    if (k >= 8) return S;
+    if (k >= tries) return S;
     const T = structuredClone(S);
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
     if (!T.falls && !T.missed) return S;
@@ -2129,6 +2181,8 @@ const GENTLE = [0, 14, 7, 2.5];
 const marginOf = (S, m) => {
   if (m === 4) return SCORE.past;                                    // the medal past gold: the line's own time
   if (SCORE.gentle && S.mode === 'course' && S.course <= 2) return GENTLE[m];
+  // (Today's course on a weekend wins gold as close to par as the Black and Double black courses do)
+  if (m === 3 && S.mode === 'daily' && DAILY.like && S.gold != null) return S.gold;
   return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
 };
 export const topMedal = () => (SCORE.past != null ? 4 : 3);
@@ -2152,7 +2206,7 @@ export const missedOut = (S, m) => m >= CLEAN.gates && S.missed > 0;
 export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S))) && !missedOut(S, m)).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
-export const progress = S => clamp(timed(S) ? S.y / S.finish : S.made / 40, 0, 1);
+export const progress = S => clamp(timed(S) ? S.y / S.finish : openScore(S) / 40, 0, 1);
 // How fast, for the music: 0 standing, about 0.75 at a Blue course's cruising speed, 1 on the wall.
 export const flowOf = v => clamp((v - 8) / 74, 0, 1);
 
@@ -2193,7 +2247,7 @@ export function topItems(S, s = {}, missAt = null, best = 0) {
   }
   if (!timed(S)) {
     const left = chancesLeft(S);
-    return [['Gates', fmtNum(S.made)], ['Chances', T.chances === 'dots' ? '\u25cf'.repeat(left) + '\u25cb'.repeat(Math.max(0, CHANCES - left)) : left], ['Best', fmtNum(Math.max(S.made, best || 0))]];
+    return [['Gates', fmtNum(openScore(S))], ['Chances', T.chances === 'dots' ? '\u25cf'.repeat(left) + '\u25cb'.repeat(Math.max(0, CHANCES - left)) : left], ['Best', fmtNum(Math.max(openScore(S), best || 0))]];
   }
   const gate = ['Gate', `${Math.min(passed(S) + (S.ended ? 0 : 1), S.gates.length)} of ${S.gates.length}`];
   const t = total(S);
@@ -2403,10 +2457,27 @@ const cap = t => t[0].toUpperCase() + t.slice(1);
 const goalLine = s => goalsMet(s).map((m, i) => (GOALS[i] || 'Challenge') + (m ? ' ✓' : ' –')).join('  ');
 const listOf = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const dateOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-// Today's statistics for the course of the day: yesterday's best is not today's.
+// Today's statistics for the course of the day: yesterday's best is not today's, and nor are
+// yesterday's goals (before 0.7, "Every gate" and "No falls" stayed ticked from any day before).
+// What carries over: the days skied, the days with a medal, and the last day's result (prev).
 function dailyStats(day = dayOf()) {
   const s = stats.get('slalom-daily');
-  return s.day === day ? s : { ...s, day, bestTime: null, medal: 0 };
+  if (s.day === day && (s.v || 1) === DAILY.v) return s;
+  if (!DAILY.like) return s.day === day ? s : { ...s, day, bestTime: null, medal: 0 };
+  const same = s.day === day;        // today, from an older version of the daily courses
+  const prev = !same && s.day && s.bestTime != null ? { day: s.day, time: s.bestTime, medal: s.medal || 0 } : s.prev || null;
+  return { played: 0, won: 0, streak: 0, bestStreak: 0, bestTime: null, bestScore: null, day, v: DAILY.v, days: s.days || 0, medals: s.medals || 0,
+    ...(prev ? { prev } : {}), ...(same && s.bestTime != null ? { counted: true } : {}), ...(same && s.medal ? { medaled: true } : {}) };
+}
+export const dailyStatsOf = dailyStats;   // for tests
+// the day before a date, as a date number
+const dayBefore = day => { const d = new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100); d.setDate(d.getDate() - 1); return dayOf(d); };
+// "Yesterday: 0:27.9, silver. Days skied: 12." (DAILY.like), or ''
+export function dailyLine(s, day = dayOf()) {
+  if (!DAILY.like) return '';
+  const y = s.prev && s.prev.day === dayBefore(day) ? `Yesterday: ${fmtRun(s.prev.time).slice(0, -1)}${s.prev.medal ? ', ' + MEDALS[s.prev.medal].toLowerCase() : ''}.` : '';
+  const d = (s.days || 0) >= 2 ? `Days skied: ${fmtNum(s.days)}.` : '';
+  return [y, d].filter(Boolean).join(' ');
 }
 const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course)));
 // A course's three goals (Jack's picks, 2026-12-11): every gate, no falls, gold. A clean run
@@ -2469,8 +2540,9 @@ export function mapSigns(here = {}) {
     });
   });
   const d = dailyStats(), o = stats.get('slalom-open');
-  out.push({ id: 'daily', run: 'daily', name: 'Today’s course', runName: dateOf(dayOf()), open: true, medal: d.medal || 0, goals: null,
-    best: d.bestTime == null ? dateOf(dayOf()) : fmtRun(d.bestTime), here: here.mode === 'daily' });
+  const today = dayOf(), like = DAILY.like ? likeOf(today) : null;
+  out.push({ id: 'daily', run: 'daily', name: 'Today’s course', runName: like != null ? `${weekdayName(today)}: like ${RUNS[like]}` : dateOf(today), open: true, medal: d.medal || 0, goals: null,
+    best: d.bestTime == null ? (like != null ? `Like ${RUNS[like]}` : dateOf(today)) : fmtRun(d.bestTime), here: here.mode === 'daily', ...(like != null ? { like } : {}) });
   out.push({ id: 'open', run: 'open', name: 'Open hill', runName: 'Never ends', open: true, medal: 0, goals: null,
     best: o.bestScore == null ? 'Never ends' : `${fmtNum(o.bestScore)} gates`, here: here.mode === 'open' });
   return out;
@@ -2645,6 +2717,8 @@ export function ghostTimeAt(G, y) {
   return null;
 }
 // One course (or one day's course): what QUICK and TRIES keep things by.
+// a kept daily run is today's course only if it was skied on today's version of the daily courses
+const sameDaily = (kept, S) => kept.day === S.day && (kept.v || 1) === DAILY.v;
 export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
 const ghostKey = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
 
@@ -2738,8 +2812,8 @@ export default class Slalom {
       (FLATS.on ? 'Spring: Opens with bronze on every Blue course too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' : '') +
       (SLUSH.on ? 'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' : '') +
       (POND.on ? 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n' : '') +
-      'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.\n' +
-      `Open hill: It never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + (FREE.on ? ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' : '') + `\n\n` +
+      'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + (DAILY.like ? ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' : '') + '\n' +
+      `Open hill: It starts easy, never ends and keeps getting faster, and the deeper you go the more new things come in. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + (OPEN_START.on ? ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' : '') + (FREE.on ? ' Or pick Free ride on its start card (or in the menu): no chances and no score, it settles at an easy pace, and nothing ends it.' : '') + `\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -2799,7 +2873,7 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
-    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed());
+    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? null : { from: this.openFrom() });
     if (PRACTICE.on && this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
@@ -2824,11 +2898,14 @@ export default class Slalom {
     this.falls = [];
     this.lift = 0;
     this.lineGhost = CARDS.splits && timed(S) ? paceGhost(S, topMedal()) : null;
+    // the Open hill's goals not yet done (OPEN_START.goals), for the word as each is done
+    const os = S.mode === 'open' && !S.free && SCORE.goals && OPEN_START.goals ? stats.get('slalom-open') : null;
+    this.goalsLeft = os ? openGoals(os.goalLevel || 0).filter(g => !(os.goalDone || []).includes(g.id)) : null;
     this.pickGhost();
     this.fit();
     this.refresh();
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
-    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode));
+    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode === 'daily' && DAILY.like ? likeOf(S.day) : S.mode));
     this.draw(0);
     if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
     sound.progress(progress(S));
@@ -2838,11 +2915,12 @@ export default class Slalom {
 
   askNew() {
     const S = this.S;
-    if (S && S.started && !S.ended && passed(S) >= 3) {
+    if (S && S.started && !S.ended && passed(S) >= 3 && !(OPEN_START.card && S.free)) {
       this.loop.hold();
       this.shell.dialog({
         title: 'Start over?',
-        text: 'This run won’t count.',
+        // (an Open hill run left part way still counts its gates toward your best: newRun records it)
+        text: OPEN_START.card && S.mode === 'open' ? 'Your gates so far still count toward your best.' : 'This run won’t count.',
         center: true,
         actions: [{ label: 'Keep going' }, { label: 'Start over', primary: true, onTap: () => this.newRun() }],
       });
@@ -2854,12 +2932,17 @@ export default class Slalom {
     const S = this.S, s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
       if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like.';
+      if (SCORE.goals && OPEN_START.on && CARDS.chips) return `${CHANCES} chances: a missed gate or a fall uses one.${S.from ? ` The ${fmtNum(S.from)} gates above count toward your score.` : ''}`;
       if (SCORE.goals) return `${CHANCES} chances. Goals: ${openGoals(s.goalLevel || 0).map(g => g.text + ((s.goalDone || []).includes(g.id) ? ' ✓' : '')).join('; ')}.`;
       return `${CHANCES} chances.${s.bestScore == null ? '' : ` Best ${fmtNum(s.bestScore)} gates.`}`;
     }
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
     const feat = S.feat || [];
-    if (S.mode === 'daily') return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
+    if (S.mode === 'daily') {
+      const more = dailyLine(s, S.day);
+      if (DAILY.like) return `${weekdayName(S.day)}, ${dateOf(S.day)}. Plays like ${RUNS[likeOf(S.day)]}: ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}${more ? ' ' + more : ''}`;
+      return `${dateOf(S.day)}. ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}`;
+    }
     const sig = SIGS[sigOf(S.course)];
     const ch = challengeOf(S), chal = ch && !CARDS.chips ? ` Challenge: ${ch.text.toLowerCase()}${s.challenge ? ' ✓' : ''}.` : '';
     return `${S.gates.length} gates. ${sig.how}${best}${chal}`;
@@ -2876,6 +2959,7 @@ export default class Slalom {
   // The start card's own pieces (CARDS): the new thing in a moving picture, and the goals.
   introMore() {
     const S = this.S;
+    if (S.mode === 'open' && OPEN_START.on) return this.openCard();
     if (S.mode === 'open' && FREE.on) return this.freeSwitch();
     if (!timed(S) || (CARDS.start !== 'picture' && !CARDS.chips)) return null;
     const box = el('div', { class: 'sl-start' });
@@ -2887,6 +2971,44 @@ export default class Slalom {
       box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
     }
     if (CARDS.chips) box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
+    return box;
+  }
+  // OPEN_START: where a Scored run on the Open hill starts (kept), if your best still reaches it
+  openFrom() {
+    const want = store.get('opt:slalom:openFrom', 0) | 0, best = stats.get('slalom-open').bestScore || 0;
+    return openStarts(best).some(([n]) => n === want) ? want : 0;
+  }
+  setStart(n) {
+    store.set('opt:slalom:openFrom', n | 0);
+    if (this.mode !== 'open' || (this.S && this.S.started && !this.S.ended)) { this.draw(0); return; }
+    this.newRun();
+  }
+  // a row of buttons on a start card (taps here don't start the run)
+  segRow(cls, label, opts, pick) {
+    const row = el('div', { class: cls + ' set-speed', role: 'radiogroup', 'aria-label': label });
+    for (const [val, name, on] of opts) {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!on), text: name });
+      b.addEventListener('click', e => { e.stopPropagation(); pick(val); });
+      row.append(b);
+    }
+    for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
+    return row;
+  }
+  // The Open hill's start card: Scored | Free ride; for a Scored run, where to start (once your
+  // best reaches deeper) and its three goals as chips.
+  openCard() {
+    const S = this.S, box = el('div', { class: 'sl-start' });
+    if (FREE.on) box.append(this.freeSwitch().firstChild);
+    if (S.free) return box;
+    const st = stats.get('slalom-open'), starts = openStarts(st.bestScore);
+    if (starts.length > 1) {
+      box.append(el('div', { class: 'sl-from-label', text: 'Start at' }));
+      box.append(this.segRow('sl-free sl-from', 'Start at', starts.map(([n, name]) => [n, name, (S.from || 0) === n]), n => this.setStart(n)));
+    }
+    if (SCORE.goals && CARDS.chips) {
+      const L = st.goalLevel || 0, done = st.goalDone || [];
+      box.append(CARD.chips(openGoals(L).map(g => ({ text: g.text, done: done.includes(g.id) }))));
+    }
     return box;
   }
   // FREE: Scored | Free ride, on the Open hill's start card (taps here don't start the run).
@@ -3025,7 +3147,18 @@ export default class Slalom {
       }
       if (e.finish || e.out) this.end();
     }
+    if (events.length && this.goalsLeft && this.goalsLeft.length) this.goalCheck();
     if (events.length || Math.round(S.time * 10) !== this.shownTenth) this.refresh();
+  }
+
+  // OPEN_START.goals: an Open hill goal done mid-run says so at once (it counts at the run's end)
+  goalCheck() {
+    const S = this.S, L = stats.get('slalom-open').goalLevel || 0;
+    for (const g of this.goalsLeft.slice()) {
+      if (!openGoalMet(S, g.id, L)) continue;
+      this.goalsLeft = this.goalsLeft.filter(q => q !== g);
+      this.shell.toast(`Goal done: ${g.text.replace(/^./, c => c.toLowerCase())}!`);
+    }
   }
 
   status() {
@@ -3216,6 +3349,23 @@ export default class Slalom {
             ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
           ],
         });
+      } else if (OPEN_START.card && CARDS.finish === 'clean') {
+        // the Open hill's end, calm like a course's (OPEN_START.card): the score big, how it stands
+        // to your best, the goals as quiet marks, Retry
+        const score = openScore(S), was = rec.was;
+        const big = el('div', { class: 'sl-big' }, el('div', { class: 'sl-time', text: `${fmtNum(score)} gates` }),
+          el('div', { class: 'sl-vs' + (rec.best ? ' up' : ''), text: was == null ? 'Your first run here' : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates` }));
+        const bits = [big];
+        if (rec.goals && rec.goals.length && CARDS.chips) { const c = CARD.chips(rec.goals.map(g => ({ text: g.text, done: g.done }))); c.classList.add('sl-marks'); bits.push(c); }
+        this.shell.dialog({
+          title: rec.best ? 'New best!' : 'Run over',
+          node: el('div', { class: 'sl-finish' }, ...bits), nodeFirst: true,
+          text: rec.level ? `All three goals done! New goals are on the start card.` : '',
+          center: true,
+          rows: [['Most in a row', fmtNum(S.bestStreak)]],
+          ...(FINISH.bar ? { shut: true, stick: true } : {}),
+          actions: [...(FINISH.bar ? [] : [{ label: 'Close' }]), { label: 'Retry', primary: true, onTap: () => this.newRun() }],
+        });
       } else {
         this.shell.dialog({
           title: rec.best ? 'New best!' : 'Run over',
@@ -3241,7 +3391,7 @@ export default class Slalom {
     S.recorded = true;
     s.played++;
     s.gates = (s.gates || 0) + S.made;
-    let best = false, earned = 0, challenge = false, goals = null, level = 0;
+    let best = false, earned = 0, challenge = false, goals = null, level = 0, was = null;
     if (timed(S) && S.ended) {
       s.won++;
       if (challengeDone(S) && !s.challenge) { s.challenge = true; challenge = true; }
@@ -3249,25 +3399,26 @@ export default class Slalom {
       if (!S.missed) s.allGates = true;
       if (!S.falls) s.noFalls = true;
       const t = total(S);
-      if (S.mode === 'daily' && s.bestTime == null) s.days = (s.days || 0) + 1;
+      if (S.mode === 'daily' && s.bestTime == null && !s.counted) s.days = (s.days || 0) + 1;
       if (s.bestTime == null || t < s.bestTime) { s.bestTime = t; best = true; }
       const m = medal(S, t);
       if (m > (s.medal || 0)) {
-        if (S.mode === 'daily' && !s.medal) s.medals = (s.medals || 0) + 1;      // days with a medal
+        if (S.mode === 'daily' && !s.medal && !s.medaled) s.medals = (s.medals || 0) + 1;      // days with a medal
         s.medal = m; earned = m;
       }
       // The kept ghost is the best run there is a recording of (whichever ghost this run raced).
       if (this.tape && this.tape.x.length) {
         const kept = store.get(ghostKey(S));
-        if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && kept.day !== S.day) || t <= kept.time) {
-          const run = { time: t, day: S.day || 0, x: this.tape.x, y: this.tape.y };
+        if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
+          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
           try { store.set(ghostKey(S), run); } catch { /* no room: the run still counts */ }
           if (!this.ghost || !this.ghost.pace) this.ghost = run;
         }
       }
     } else if (S.mode === 'open') {
+      was = s.bestScore;
       s.bestStreak = Math.max(s.bestStreak || 0, S.bestStreak);
-      if (S.made > 0 && stats.better(S.made, s.bestScore, false)) { s.bestScore = S.made; best = S.ended; }
+      if (openScore(S) > 0 && stats.better(openScore(S), s.bestScore, false)) { s.bestScore = openScore(S); best = S.ended; }
       if (SCORE.goals) {
         // three goals at a time; done ones stay done; all three bring the next level
         const L = s.goalLevel || 0, done = new Set(s.goalDone || []);
@@ -3276,7 +3427,7 @@ export default class Slalom {
       }
     }
     stats.put(key, s);
-    return { best, medal: earned, stats: s, challenge, goals, level };
+    return { best, medal: earned, stats: s, challenge, goals, level, was };
   }
 
   // ----- drawing -----
@@ -3302,7 +3453,7 @@ export default class Slalom {
     this.ghost = null;
     if (!S || !timed(S) || S.practice) return;
     const kept = store.get(ghostKey(S));
-    if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || kept.day === S.day)) this.ghost = kept;
+    if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || sameDaily(kept, S))) this.ghost = kept;
     const won = statsOf(S.mode, S.course).medal || 0;
     this.ghostVs = 'your best';
     if (this.ghostMode === 'best' && this.ghost) return;
@@ -3418,7 +3569,7 @@ export default class Slalom {
       return done ? `${done} of ${ns.length} finished · ${goals} of ${of} goals` : ns.length > 1 ? `${ns.length} courses` : courseName(ns[0]);
     };
     return [
-      { label: 'Today’s course', hint: d.bestTime == null ? dateOf(dayOf()) : fmtRun(d.bestTime) + (d.medal ? ' · ' + MEDALS[d.medal] : ''), checked: on('daily'), onTap: () => this.setRun('daily') },
+      { label: 'Today’s course', hint: d.bestTime == null ? (DAILY.like ? `${weekdayName(dayOf())}: like ${RUNS[likeOf(dayOf())]}` : dateOf(dayOf())) : fmtRun(d.bestTime) + (d.medal ? ' · ' + MEDALS[d.medal] : ''), checked: on('daily'), onTap: () => this.setRun('daily') },
       ...allRuns().map((name, r) => ({ label: r < RUNS.length ? name + ' run' : name, hint: runHint(r), checked: this.mode === 'course' && runOf(this.course) === r, onTap: () => this.pickCourse(r) })).filter((it, r) => coursesOf(r).length),
       { label: 'Open hill', hint: o.bestScore == null ? 'Never ends' : `${fmtNum(o.bestScore)} gates`, checked: on('open'), onTap: () => this.setRun('open') },
     ];
@@ -3495,7 +3646,7 @@ export default class Slalom {
     this.shell.dialog({
       title: s.name,
       node: box, nodeFirst: true,
-      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? 'One more course, new every day.' : `It never ends and keeps getting faster. ${CHANCES} chances.`,
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? (DAILY.like ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : 'One more course, new every day.') : OPEN_START.on ? `It starts easy, keeps getting faster and never ends. ${CHANCES} chances.` : `It never ends and keeps getting faster. ${CHANCES} chances.`,
       center: true,
       rows: [['Best', best || 'Not yet skied']],
       actions: [

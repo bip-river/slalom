@@ -417,7 +417,8 @@ function markSvg(look, size = 24, col) {
 }
 
 export const subOf = (s, marks, long) => (!s.open ? s.why : marks === 'full' ? [s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]}${long ? ' goals' : ''}` : ''].filter(Boolean).join(' · ') : marks === 'medal' ? s.best || '' : '');
-const lookOf = s => (s.run === 'daily' ? { mark: 'flag' } : s.run === 'open' ? { mark: 'bowl' } : RUN_LOOK[s.run]);
+// (Today's course shows the mark of the run it plays like that day, when it's given: s.like)
+const lookOf = s => (s.run === 'daily' ? (s.like != null && RUN_LOOK[s.like] ? RUN_LOOK[s.like] : { mark: 'flag' }) : s.run === 'open' ? { mark: 'bowl' } : RUN_LOOK[s.run]);
 // A run's mark on its own (the top bar shows it by the course's name): run is 0-5, 'daily' or 'open'.
 export const runMark = (run, size = 20) => markSvg(lookOf({ run }), size);
 const labelOf = s => [s.name, s.runName, s.open ? '' : s.why, s.medal ? ['', 'bronze', 'silver', 'gold', 'Diamond'][s.medal] + ' medal' : '', s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]} goals` : ''].filter(Boolean).join(', ');

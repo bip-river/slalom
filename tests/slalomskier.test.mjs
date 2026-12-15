@@ -381,7 +381,7 @@ test('courses: Jack\'s picks (climb, even, build, by weekday); every order, leng
       const day = 20261200 + d, S = newDaily(day);
       assert.deepEqual(newDaily(day).gates, S.gates, 'the same day, the same course');
       assert.ok(!ski(S).falls && !S.missed, `${day} clean`);
-      if (M.weekdayOf(day) >= 1 && M.weekdayOf(day) <= 4) assert.ok(S.feat.every(f => ['single', 'deep', 'ice', 'tight', 'jump'].includes(f)), 'weekdays: Green and Blue things only');
+      if (M.weekdayOf(day) >= 1 && M.weekdayOf(day) <= 4) assert.ok(S.feat.every(f => ['single', 'deep', 'ice', 'tight', 'jump', 'delay'].includes(f)), 'weekdays: Green and Blue things (and gates far across) only');
     }
     // Jack's picks together: still clean, and a run opened under the old layout stays open
     Object.assign(COURSE, COURSE_PICKED);
