@@ -32,12 +32,16 @@ test('open hill: a run started deeper down goes at that pace from the start', ()
   assert.ok(top > 75, 'top speed ' + top);
 });
 
-test('open hill: the day passes, dawn to night', () => {
+test('open hill: the day goes round, dawn, day, dusk, night and dawn again', () => {
   const l = M.lightOpen;
   assert.ok(l(0).dawn > 0.9 && l(0).dark === 0, 'first light');
   assert.ok(l(60).dawn === 0 && l(60).dark === 0, 'day');
   assert.ok(l(125).dark > 0 && l(125).dark < 0.5, 'dusk');
   assert.equal(l(200).dark, 1, 'night');
+  assert.ok(l(235).dark > 0 && l(235).dark < 0.6, 'the night thins before dawn');
+  assert.ok(l(250).dawn === 1 && l(250).dark === 0 && l(300).dawn === 0 && l(300).dark === 0, 'and round again: first light, then day');
+  const parts = Array.from({ length: 250 }, (_, n) => l(n)), count = f => parts.filter(f).length;
+  assert.ok(count(x => !x.dawn && !x.dark) > count(x => x.dark === 1), 'more day than night');
   const S = ski(M.newRun('open', 0, 5, { from: 160 }), 5);
   assert.equal(S.light, 'cycle'); assert.ok(S.dark > 0.5);
 });

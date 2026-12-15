@@ -694,20 +694,27 @@ const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 // through 0.10.0.
 export const OPEN_CLIMB = { on: true, top: 1.35, to: 230, wide: 0.8, fast: 7, share: 0.75 };
 export const OPEN_CLIMB_V1 = { ...OPEN_CLIMB, on: false };
-// The Open hill's day (Jack, 2026-12-15: "I want everything in there"): it starts at first light,
-// the dawn glow fading by gate `dawn`; dusk comes on from gate `dusk` (half dark at `dark`) and
-// it's night by your lamp and the gate lanterns from gate `night` on. on: false is daylight
+// The Open hill's day (Jack, 2026-12-15: "I want everything in there"; then "it should rotate
+// through all light in logical order and duration"): it starts at first light and goes round,
+// so many gates for each part: the dawn glow fading, full day, dusk coming on, night by your lamp
+// and the gate lanterns, then first light again, and round once more (250 gates a day). Day is
+// the longest part and dusk and the night before dawn come on gently. on: false is daylight
 // throughout, as through 0.10.0. lightOpen gives { dawn, dark }, each 0 to 1, at gate n.
-export const OPEN_DAY = { on: true, dawn: 30, dusk: 110, dark: 140, night: 170 };
+export const OPEN_DAY = { on: true, glow: 25, day: 85, dusk: 45, night: 60, predawn: 35 };
 export const OPEN_DAY_V1 = { ...OPEN_DAY, on: false };
 export const setOpenDay = o => Object.assign(OPEN_DAY, o);
 // the light where you are on the Open hill (kept on the run: S.dawn, S.dark)
 export const lightOf2 = S => { const l = lightOpen((S.from || 0) + S.made + S.missed); return { dawn: l.dawn, dark: l.dark }; };
 export const lightOpen = n => {
   if (!OPEN_DAY.on) return { dawn: 0, dark: 0 };
-  const D = OPEN_DAY, dawn = clamp(1 - n / D.dawn, 0, 1);
-  const dark = n < D.dusk ? 0 : n < D.dark ? 0.5 * (n - D.dusk) / (D.dark - D.dusk) : 0.5 + 0.5 * clamp((n - D.dark) / (D.night - D.dark), 0, 1);
-  return { dawn, dark };
+  const D = OPEN_DAY, len = D.glow + D.day + D.dusk + D.night + D.predawn;
+  let p = ((n % len) + len) % len;
+  if (p < D.glow) return { dawn: 1 - p / D.glow, dark: 0 };
+  p -= D.glow; if (p < D.day) return { dawn: 0, dark: 0 };
+  p -= D.day; if (p < D.dusk) return { dawn: 0, dark: p / D.dusk };
+  p -= D.dusk; if (p < D.night) return { dawn: 0, dark: 1 };
+  // (the night thins, and over its last half the first light comes up through it)
+  p -= D.night; return { dawn: Math.max(0, 2 * p / D.predawn - 1), dark: 1 - p / D.predawn };
 };
 export const setOpenClimb = o => Object.assign(OPEN_CLIMB, o);
 // how far up the climb past Black (0 at gate 90, 1 at OPEN_CLIMB.to and on)

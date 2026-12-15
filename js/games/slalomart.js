@@ -608,7 +608,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const k = darkOf(S, o);
   const night = k > 0.5, mix = (a, b) => a + (b - a) * k;
   if (S.light === 'cycle' && !S.dark && !S.dawn) return;
-  if (S.light === 'dawn' || (S.light === 'cycle' && !S.dark)) {
+  if (S.light === 'dawn' || (S.light === 'cycle' && S.dawn > 0)) {
     if (S.light === 'cycle') g.globalAlpha = S.dawn;
     // first light: a golden wash, brighter where the sun comes over the hill
     const sx0 = 0.12;
@@ -619,7 +619,8 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     sun.addColorStop(0, 'rgba(255,232,190,.55)'); sun.addColorStop(1, 'rgba(255,232,190,0)');
     g.fillStyle = sun; g.fillRect(0, 0, w, h);
     g.globalAlpha = 1;
-    return;
+    // (on the Open hill the first light comes up while the last of the night is still going)
+    if (S.light !== 'cycle' || !S.dark) return;
   }
   const lampOnly = S.sig === 'lamp';
   if (!shade && typeof document !== 'undefined') shade = document.createElement('canvas');
