@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. AUDIO follows the arcade's recordings pack number.
 
-const VERSION = '0.5.1';
+const VERSION = '0.6.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.11-1';
 const WAIT_MS = 2500;
