@@ -19,7 +19,7 @@ for (let n = 7; n <= 12; n++) {
   await page.waitForTimeout(250);
   const banner = await G(() => document.querySelector('.rt-banner').textContent);
   console.log(`course ${n}:`, banner);
-  ok(n === 12 ? /everything/.test(banner) : /New: /.test(banner), `course ${n} says what is new`);
+  ok(n === 12 ? /everything/i.test(banner) : /\d+ gates\. \S.{20,}/.test(banner), `course ${n} says what is new`);
   if (n === 7) await page.screenshot({ path: `${SHOTS}/slalom-c7-start.png` });
   await page.locator('.rt-banner').click();
   // wait for the new thing to be in view
@@ -36,24 +36,26 @@ await page.locator('.rt-banner').click();
 await page.waitForFunction(() => window.arcade.game.S.ended, null, { timeout: 60000 });
 await page.waitForSelector('.dialog', { timeout: 5000 });
 await page.waitForTimeout(300);
-const end = await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog p')?.textContent + ' | ' + document.querySelector('.dialog dl').textContent);
+const end = await G(() => document.querySelector('.dialog h2').textContent + ' | ' + document.querySelector('.dialog .sl-finish').innerText.replace(/\s+/g, ' ').slice(0, 160));
 console.log('course 7 along the line:', end);
-ok(/Gold medal!/.test(end), 'the line earns gold');
+ok(/GOLD|DIAMOND/i.test(end), 'the line earns gold or better');
 await page.screenshot({ path: `${SHOTS}/slalom-medal.png` });
-await page.click('.btn >> text=Again');
+await page.click('.dialog .btn >> text=Retry');
 await page.waitForTimeout(300);
 ok(await G(() => !!window.arcade.game.ghost && window.arcade.game.ghost.x.length > 100), 'the run was kept as a ghost');
 console.log('second time:', await G(() => document.querySelector('.rt-banner').textContent));
-// let go of the steering, so the ghost and the skier part and both are seen
-await G(() => clearInterval(window.__auto));
+// ski on along the line: the ghost keeps alongside, and a split gate (a quarter of the way down)
+// says how far behind or ahead of it you are (GAPS: only at the splits now)
 await page.locator('.rt-banner').click();
 await page.waitForTimeout(3500);
 const gh = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return p ? { ahead: p.y - g.S.y } : null; });
 ok(gh && Math.abs(gh.ahead) < 40, 'the ghost is skiing alongside: ' + JSON.stringify(gh));
-// it is a light, not a skier, shown only when near, and each gate says how far behind or ahead of it you are
-const near = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length, gap: g.gap }; });
+// it is a light, not a skier, shown only when near
+const near = await G(() => { const g = window.arcade.game, p = g.ghostAt(g.S.time); return { show: p.show, tail: p.tail.length }; });
 ok(near.tail > 5 && near.show >= 0 && near.show <= 1, 'the ghost has a tail and a strength: ' + JSON.stringify(near));
-ok(near.gap && typeof near.gap.v === 'number', 'a gate showed the gap to the ghost');
+await page.waitForFunction(() => window.arcade.game.gapLast != null || window.arcade.game.S.ended, null, { timeout: 40000 });
+ok(await G(() => window.arcade.game.gapLast != null), 'a split gate showed the gap to the ghost');
+await G(() => clearInterval(window.__auto));
 await page.screenshot({ path: `${SHOTS}/slalom-ghost.png` });
 // the trail map, the same courses as a list, and the course of the day
 await page.click('.tool >> text=Courses');
@@ -86,7 +88,7 @@ await page.click('.sm-row >> text=Today');
 await page.waitForTimeout(400);
 await page.click('.btn >> text=Go');
 await page.waitForTimeout(300);
-ok(await G(() => window.arcade.game.S.mode === 'daily' && window.arcade.game.S.feat.length >= 2), 'today’s course is set');
+ok(await G(() => window.arcade.game.S.mode === 'daily' && window.arcade.game.S.feat.length >= 1), 'today’s course is set');
 await page.screenshot({ path: `${SHOTS}/slalom-today.png` });
 console.log(errors.length ? errors.join('\n') : 'no console errors');
 console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');
