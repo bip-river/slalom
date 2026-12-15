@@ -118,7 +118,7 @@ export function openSettings(ctx, page = 'home') {
       return ['Settings', [
         ...group('Sound',
           // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
-          toggle('Music', 'The band', () => switches.music, hear(() => switches.setMusic(!switches.music)), 'music'),
+          toggle('Music', 'Plays under every run', () => switches.music, hear(() => switches.setMusic(!switches.music)), 'music'),
           toggle('Sounds', 'Skis, gates and the notes you play', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
           row(ctx.game ? `Music for ${ctx.game.name}` : 'Choose the music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses

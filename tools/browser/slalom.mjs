@@ -90,8 +90,33 @@ ok(/New best!|Clean run!|finished/.test(end.title), 'a finished course says so')
 ok(!!end.best, 'the finish is saved in the stats');
 await page.screenshot({ path: `${SHOTS}/slalom-end.png` });
 
-// the open hill
+// Retry on a course already skied: no card, a count-in (3, 2, 1, GO; Jack, 2026-12-15), then the run
 await page.click('.dialog-x');
+await page.waitForTimeout(200);
+await G(() => window.slalom.game.newRun());
+const c3 = await G(() => { const c = document.querySelector('.sl-count'); return c && { shown: !c.hidden, text: c.textContent, ring: !!c.querySelector('.slc-arc'), held: window.slalom.game.loop.held, card: !document.querySelector('.rt-banner') || document.querySelector('.rt-banner').hidden }; });
+ok(c3 && c3.shown && c3.text === '3' && c3.ring && c3.held && c3.card, 'Retry counts in from 3 in a ring, with no card: ' + JSON.stringify(c3));
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${SHOTS}/slalom-count.png` });
+const look = await G(() => { const c = document.querySelector('.sl-count'), w = document.querySelector('.sl-wrap').getBoundingClientRect(), r = c.getBoundingClientRect(); return { size: r.width, mid: (r.top + r.height / 2 - w.top) / w.height }; });
+ok(look.size >= 90 && look.size <= 145 && look.mid > 0.35 && look.mid < 0.55, 'the count is medium size, below the skier: ' + JSON.stringify(look));
+// 0.75 s a number, or on the music's beat (the 3 lasts up to about 1.2 s then)
+const t2 = await page.waitForFunction(() => document.querySelector('.sl-count').textContent === '2', null, { timeout: 1500 }).then(() => true, () => false);
+ok(t2 && await G(() => window.slalom.game.loop.held), 'then 2, still waiting');
+await page.waitForFunction(() => !window.slalom.game.loop.held, null, { timeout: 3000 });
+const goNow = await G(() => { const c = document.querySelector('.sl-count'); return { shown: !c.hidden, text: c.textContent, go: c.classList.contains('sl-go'), color: getComputedStyle(c.querySelector('b')).color }; });
+ok(goNow.shown && goNow.text === 'GO' && goNow.go && goNow.color === 'rgb(200, 50, 42)', 'then a red GO as the run starts: ' + JSON.stringify(goNow));
+await page.waitForTimeout(900);
+ok(await G(() => document.querySelector('.sl-count').hidden), 'GO goes away');
+// a tap on the snow goes at once
+await G(() => window.slalom.game.newRun());
+await page.waitForTimeout(150);
+await page.mouse.click(cx, cy);
+await page.waitForTimeout(50);
+ok(await G(() => !window.slalom.game.loop.held && document.querySelector('.sl-count').textContent === 'GO'), 'a tap during the count goes now, with GO');
+await G(() => window.slalom.game.loop.hold());
+
+// the open hill
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(400);
 // the Open hill's sign opens its card; Close leaves the map, and the course is set from the page
@@ -118,6 +143,19 @@ ok(await G(() => window.slalom.game.calm === true), 'Reduce Motion turns off the
 await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.waitForTimeout(100);
 ok(await G(() => window.slalom.game.calm === false), 'and back on when it is turned off');
 ok(await G(() => document.querySelector('.sl-canvas').getAttribute('aria-label') === 'The slope'), 'the slope has a name for VoiceOver');
+
+// the bar of buttons at the bottom is a bar (its layout went missing once, 2026-12-15)
+const tools = await G(() => { const t = document.querySelector('.tools'), r = t.getBoundingClientRect(), cs = getComputedStyle(t); return { h: r.height, flex: cs.display === 'flex', pad: parseFloat(cs.paddingTop) }; });
+ok(tools.flex && tools.h >= 52 && tools.pad >= 6, 'the buttons at the bottom sit in a padded bar: ' + JSON.stringify(tools));
+// on a night course the menus stay light, and their side-by-side choices keep dark ink
+await G(() => document.documentElement.classList.add('sl-night'));
+await G(() => document.getElementById('btn-settings').click());
+await page.waitForTimeout(300);
+const ink = await G(() => [...document.querySelectorAll('.set .set-speed button:not([aria-checked="true"])')].map(b => getComputedStyle(b).color));
+ok(ink.length === 3 && ink.every(c => c === 'rgb(22, 38, 58)'), 'Game speed choices are readable on a night course: ' + ink.join(' '));
+await G(() => document.querySelector('.set-x').click());
+await page.waitForTimeout(300);
+await G(() => document.documentElement.classList.remove('sl-night'));
 console.log(errors.length ? errors.join('\n') : 'no console errors');
 console.log(fail.length ? 'FAILED\n' + fail.join('\n') : 'all good');
 await browser.close();

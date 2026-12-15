@@ -1465,7 +1465,7 @@
   26.9
  ],
  "course 17 hint": {
-  "layout": "f3c1b2c3",
+  "layout": "b0e651f9",
   "ended": true,
   "frames": 1598,
   "time": 26.633,
@@ -1485,7 +1485,7 @@
   "path": "002560df"
  },
  "course 17 human": {
-  "layout": "f3c1b2c3",
+  "layout": "b0e651f9",
   "ended": true,
   "frames": 1597,
   "time": 26.617,
@@ -1505,15 +1505,15 @@
   "path": "54058cb8"
  },
  "course 17 sloppy": {
-  "layout": "f3c1b2c3",
+  "layout": "b0e651f9",
   "ended": true,
-  "frames": 1932,
-  "time": 32.2,
-  "total": 62.2,
-  "made": 17,
-  "missed": 10,
+  "frames": 1916,
+  "time": 31.933,
+  "total": 58.93,
+  "made": 18,
+  "missed": 9,
   "falls": 2,
-  "touched": 19,
+  "touched": 18,
   "bonus": 0,
   "jumps": 0,
   "score": null,
@@ -1522,35 +1522,35 @@
    "fall": 2,
    "finish": 1,
    "gate+last+made+streak": 27,
-   "mode+pole+square": 19,
-   "stumble": 5,
+   "mode+pole+square": 18,
+   "stumble": 2,
    "up": 2
   },
-  "path": "3e7fecf2"
+  "path": "49361172"
  },
  "course 17 still": {
-  "layout": "f3c1b2c3",
+  "layout": "b0e651f9",
   "ended": true,
-  "frames": 3887,
-  "time": 64.783,
-  "total": 133.78,
+  "frames": 2448,
+  "time": 40.8,
+  "total": 109.8,
   "made": 4,
   "missed": 23,
-  "falls": 18,
-  "touched": 3,
+  "falls": 7,
+  "touched": 1,
   "bonus": 0,
   "jumps": 0,
   "score": null,
   "medal": 0,
   "events": {
-   "fall": 18,
+   "fall": 7,
    "finish": 1,
    "gate+last+made+streak": 27,
-   "mode+pole+square": 3,
-   "stumble": 5,
-   "up": 18
+   "mode+pole+square": 1,
+   "stumble": 1,
+   "up": 7
   },
-  "path": "0003e5a6"
+  "path": "213967e0"
  },
  "course 17 medals": [
   34.63,
@@ -1559,7 +1559,7 @@
   26.72
  ],
  "course 18 hint": {
-  "layout": "51981861",
+  "layout": "1c2dde04",
   "ended": true,
   "frames": 1862,
   "time": 31.033,
@@ -1582,7 +1582,7 @@
   "path": "38567f43"
  },
  "course 18 human": {
-  "layout": "51981861",
+  "layout": "1c2dde04",
   "ended": true,
   "frames": 1861,
   "time": 31.017,
@@ -1605,7 +1605,7 @@
   "path": "309a25e0"
  },
  "course 18 sloppy": {
-  "layout": "51981861",
+  "layout": "1c2dde04",
   "ended": true,
   "frames": 1922,
   "time": 32.033,
@@ -1630,7 +1630,7 @@
   "path": "c7fcdee3"
  },
  "course 18 still": {
-  "layout": "51981861",
+  "layout": "1c2dde04",
   "ended": true,
   "frames": 2572,
   "time": 42.867,
@@ -2159,7 +2159,7 @@
   27.83
  ],
  "course 24 hint": {
-  "layout": "cc01501d",
+  "layout": "3bd58b50",
   "ended": true,
   "frames": 2081,
   "time": 34.683,
@@ -2185,7 +2185,7 @@
   "path": "62133114"
  },
  "course 24 human": {
-  "layout": "cc01501d",
+  "layout": "3bd58b50",
   "ended": true,
   "frames": 2081,
   "time": 34.683,
@@ -2211,7 +2211,7 @@
   "path": "62133114"
  },
  "course 24 sloppy": {
-  "layout": "cc01501d",
+  "layout": "3bd58b50",
   "ended": true,
   "frames": 3012,
   "time": 50.2,
@@ -2242,7 +2242,7 @@
   "path": "fbf36aee"
  },
  "course 24 still": {
-  "layout": "cc01501d",
+  "layout": "3bd58b50",
   "ended": false,
   "frames": 9000,
   "time": 150,

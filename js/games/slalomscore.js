@@ -477,8 +477,44 @@ export const GHOST_TAIL = 0.7;            // seconds of tail behind it
 export const HOME_TIP = 'Tip: add Slalom to your Home Screen for a bigger slope. Tap Share, then Add to Home Screen.';
 // Lessons from the most-loved games (Jack's picks, 2026-12-15: "quick wins first").
 // QUICK (Super Meat Boy, Trials, Trackmania: back in play at once): once you've skied a course
-// this session, Retry skips its start card and counts you in. count: seconds of 3, 2, 1.
-export const QUICK = { count: 0.9 };
+// this session, Retry skips its start card and counts you in: 3, 2, 1, GO.
+// Jack's picks (2026-12-15, "too fast and unrefined" at 0.3 s a number): big numbers in a ring
+// that empties, then a red GO; start beeps; a light tick a number, a firmer one on GO.
+//   each   seconds a number shows with no music
+//   least  with music the count lands on its beats: the whole number of beats nearest `each`,
+//          but never under `least` seconds (so a quick track counts in two beats a number)
+//   go     seconds GO stays before it fades (the run is already going)
+export const QUICK = { each: 0.75, least: 0.55, go: 0.28 };
+
+// How fast the count goes: `each` seconds a number, and `first` for the 3, which shows at once
+// and lasts until a beat of the music (so 2, 1 and GO land on beats), never under `least`.
+// `beat` is sound.beat ({eighth, since, count}, null with no music playing).
+export function countPace(beat) {
+  if (!beat || !(beat.eighth > 0)) return { each: QUICK.each, first: QUICK.each };
+  const q = beat.eighth * 2;
+  let n = Math.max(1, Math.round(QUICK.each / q));
+  if (n * q < QUICK.least) n++;
+  const into = (((beat.count % 2) + 2) % 2) * beat.eighth + beat.since;   // time since the last beat
+  let wait = q - into;
+  if (wait >= q - 0.005 || wait < 0) wait = 0;
+  return { each: n * q, first: wait >= QUICK.least ? wait : wait + n * q };
+}
+
+// The start beeps (a race start's clock): a short high one on each number, a longer, higher
+// one on GO. A soft triangle tone, samples at `rate` for sound.noise().
+export function countBeep(last) {
+  const f = last ? 1320 : 880, dur = last ? 0.42 : 0.14;
+  return rate => {
+    const n = Math.ceil((dur + 0.02) * rate), out = new Float32Array(n), a = 0.008;
+    for (let i = 0; i < n; i++) {
+      const t = i / rate, ph = (t * f) % 1;
+      const tri = 4 * Math.abs(((ph + 0.75) % 1) - 0.5) - 1;   // starts at 0, rising
+      const env = t < a ? t / a : Math.max(0, Math.exp(Math.log(0.0036) * (t - a) / (dur - a)));
+      out[i] = tri * env;
+    }
+    return out;
+  };
+}
 // TRIES (Lonely Mountains: Snow Riders leaves your earlier tracks in the snow): your last few
 // tries at this course this session, as faint lines on the snow, with a scuff where you fell.
 // count: how many (0 = none); alpha: how strong the newest is (older ones fainter).

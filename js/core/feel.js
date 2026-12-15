@@ -25,7 +25,9 @@ const app = f => [f, 'app'];
 const ENDS = { win: app('success'), over: app('error'), invalid: app('warning') };
 
 export const FEEL = {
-  slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy') },
+  // count, countgo: the count-in after Retry (3, 2, 1, then GO; Jack, 2026-12-15). Today they
+  // tick only where a phone can vibrate on its own (Android), not on an iPhone with no thumb down.
+  slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy'), count: app('light'), countgo: app('medium') },
 };
 
 // The sounds felt today in a game: the ones a web page can tick for.
