@@ -306,11 +306,11 @@ test('a flag hit square bends back, costs 4% of speed, and the gate still counts
   while (!S.ended && S.next === 0) { M.steer(S, pole); S.x = pole; S.vx = 0; const v = S.speed; const ev = M.step(S, 1 / 60); const e = ev.find(e => e.pole);
     if (e) { assert.ok(Math.abs(S.speed - v * 0.96) < 0.5, 'speed'); assert.ok(ev.find(e => e.gate).made, 'gate counts'); assert.equal(S.touched, 1); assert.equal(S.falls, 0); assert.equal(g.hit.mode, 'flex'); } }
   assert.equal(S.touched, 1);
-  // the hint line brushes no flag, except (found in the cleanup, 2026-12-15, for the bug hunt)
-  // twice on Hairpin Alley's sideways gates and once on The Summit
+  // the hint line brushes no flag (it brushed the top flag of a sideways gate twice on Hairpin
+  // Alley and once on The Summit until their flags stood 20 apart, not 18: 2026-12-15)
   const brushed = [];
-  for (let n = 1; n <= 24; n++) { const T = M.newCourse(n); while (!T.ended && T.time < 300) { M.steer(T, M.follow(T)); M.step(T, 1 / 60); } if (T.touched) brushed.push(n); }
-  assert.deepEqual(brushed, [14, 24]);
+  for (let n = 1; n <= M.lastCourse(); n++) { const T = M.newCourse(n); while (!T.ended && T.time < 300) { M.steer(T, M.follow(T)); M.step(T, 1 / 60); } if (T.touched) brushed.push(n); }
+  assert.deepEqual(brushed, []);
 });
 
 test('a hit pole swings the way the skier went, springs back past upright, and settles', async () => {

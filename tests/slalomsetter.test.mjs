@@ -9,7 +9,7 @@ const withRead = fn => fn();
 const ski = (T, aim = M.follow) => { for (let i = 0; i < 60 * 300 && !T.ended; i++) { M.steer(T, aim(T)); M.step(T, 1 / 60); } return T; };
 
 test('setter: Jack\'s picks are the default (all my read; Diamond halfway and clean, then tighter, 2026-12-14)', () => {
-  assert.deepEqual(M.SETTER, { gap: 1.5, stack: 32, h: 18, o: 7, look: 0.16, lean: 0.6, pondswing: 1.2, sink: null, after: 1.3, pondgap: 0.75, dpos: 0.5, dshare: 0.015, dunder: 0.3, dfloor: 0.15 });
+  assert.deepEqual(M.SETTER, { gap: 1.5, stack: 32, h: 20, o: 7, look: 0.16, lean: 0.6, pondswing: 1.2, sink: null, after: 1.3, pondgap: 0.85, dpos: 0.5, dshare: 0.015, dunder: 0.3, dfloor: 0.15, setedge: 4.5 });
 });
 
 // Jack (2026-12-14 1:22 PM): Diamond "a little too easy to obtain on the less technical courses".
