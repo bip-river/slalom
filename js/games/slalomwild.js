@@ -36,9 +36,11 @@ const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v
 // quicker she turns running along your tracks than off them (in the leap, not at all).
 // look: how easy the den is to see (1 as built). view: how far down the screen you ride while she's
 // after you, so you can see her coming. force: (the options page) a den soon, every time.
+// (Jack's round-2 dials, 2026-12-15 5:48 PM MT, "a little kinder": a longer crouch .56 s, a shorter
+// reach 2.6, one leap, six seconds of chase.)
 export const WILD = {
   on: true, from: 90, gap: 160, chance: 0.67, near: 3.6, wake: 1.3, pace: 1.7, min: 38, max: 130, grip: 60,
-  spring: 15, gather: 0.36, fly: 0.24, room: 0.3, reach: 3, miss: 2.2, lane: 8, clear: 14, tries: 2, chase: 9, track: 4,
+  spring: 15, gather: 0.56, fly: 0.24, room: 0.3, reach: 2.6, miss: 2.2, lane: 8, clear: 14, tries: 1, chase: 6, track: 4,
   force: false, look: 1, view: 0.2,
 };
 export const setWild = o => Object.assign(WILD, o);
@@ -223,15 +225,36 @@ export function headed(S, t) {
   if (!g || g.y <= S.y + 1) return { x: S.x + S.vx * t, y: py };
   const win = Math.max(0, (g.w || 0) / 2 - 2.6);
   const gx = clamp(S.x + S.vx * (g.y - S.y) / Math.max(10, S.speed), g.x - win, g.x + win);
+  // past this gate by then: on through it, then on toward the next one
+  const h = S.gates[S.next + 1];
+  if (py > g.y && h && h.y > g.y + 1) {
+    const w2 = Math.max(0, (h.w || 0) / 2 - 2.6), hx = clamp(gx, h.x - w2, h.x + w2), k2 = clamp((py - g.y) / (h.y - g.y), 0, 1);
+    return { x: gx + (hx - gx) * k2, y: py };
+  }
   const k = clamp((py - S.y) / (g.y - S.y), 0, 1.2);
   return { x: S.x + (gx - S.x) * k, y: py };
 }
-// a leap is fair now: you've just passed a gate, and the next is far enough off to jink and come back
+// where she leaps for, read as she crouches: where you're headed. A long crouch that ends past the
+// gate: halfway between keeping on as you're going and the line through the gate (AIM.past), so a
+// skier who turns hard for the next gate as she leaps comes clear
+export const AIM = { past: 0.98 };
+function aimAt(S, t) {
+  const g = S.gates[S.next], p = headed(S, t);
+  if (!g || S.y + S.speed * t <= g.y) return p;
+  const x = S.x + S.vx * t;
+  return { x: x + (p.x - x) * AIM.past, y: p.y };
+}
+// a leap is fair now: it comes just after you pass a gate, with the next far enough off to jink and
+// come back. Either you've just passed one and there's room before the next for the whole crouch and
+// leap, or (a long crouch) she starts crouching as you come to a gate, so that she leaps just after
+// you pass it, with room before the gate after for the leap (her crouch is your warning either way)
 function fair(S) {
   const g = S.gates[S.next], p = S.gates[S.next - 1];
-  if (!g || !p || !plain(g) || S.speed < 5) return false;
+  if (!g || !plain(g) || S.speed < 5) return false;
   const left = (g.y - S.y) / S.speed;
-  return S.y - p.y < 14 && left >= WILD.gather + WILD.fly + WILD.room;
+  if (p && S.y - p.y < 14 && left >= WILD.gather + WILD.fly + WILD.room) return true;
+  const h = S.gates[S.next + 1], late = WILD.gather - left;   // (how long after the gate she leaps)
+  return !!h && plain(h) && late >= 0.2 && late <= 0.35 && (h.y - g.y) / S.speed >= late + WILD.fly + WILD.room;
 }
 const leave = (S, B, ev, got) => { B.phase = 'leave'; B.at = S.time; B.side = B.x < 50 ? -1 : 1; if (got) B.got = true; ev.push({ bear: got ? 'knock' : 'leave' }); };
 
@@ -267,7 +290,7 @@ function bearStep(S, B, dt, ev) {
       const ty = S.y - WILD.spring * 0.75;
       toward(onTrack(ty), ty, S.speed * (S.y - B.y > WILD.spring * 0.75 ? 1.06 : 0.97), WILD.grip * WILD.track);
       if (!busy && fair(S)) {
-        const ct = WILD.gather + WILD.fly, p = headed(S, ct), off = (hash(B.seed * 3.1 + B.tries * 7.7 + S.seed * 0.01) - 0.5) * 2 * WILD.miss;
+        const ct = WILD.gather + WILD.fly, p = aimAt(S, ct), off = (hash(B.seed * 3.1 + B.tries * 7.7 + S.seed * 0.01) - 0.5) * 2 * WILD.miss;
         B.tx = p.x + off; B.ty = p.y; B.phase = 'gather'; B.at = S.time; B.tries++;
         ev.push({ bear: 'gather' });
       }

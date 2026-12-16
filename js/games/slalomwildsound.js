@@ -1,8 +1,11 @@
-// The Open hill's wild sounds (Jack's pick, round 2: sounds next): the grizzly's roar, growl and
-// leap, ptarmigan wings, a fox's yip, a moose's grunt, the groomer's engine, a sluff's hiss, the
-// wind in a whiteout, a lift's hum and the clack of its chairs, and chimes for the warming hut
-// and a powder stash's bonus gates. Each is made here as samples, played quietly beside the
-// music through sound.noise (so it follows the sound level, and plays nothing when sound is off).
+// The Open hill's wild sounds. Most are real recordings (Jack, round 2: the made-up ones "sound
+// terrible and fake"): the grizzly's roar, growl and snarl, the den's snow giving way, her landing
+// and her skid, ptarmigan going up, a moose and an elk, the groomer, wind in a whiteout, a lift, a
+// step into deep powder. Free recordings from Freesound, cut and evened out by
+// tools/wildsounds/make.py into assets/sounds/wild/ (where each comes from: credits.html). The fox's
+// yip and the chimes (a gold gate, the hut's yard, a chance back) are still made here: Jack liked
+// those. Each plays quietly beside the music through sound.noise (so it follows the sound level, and
+// plays nothing when sound is off).
 
 import { sound } from '../core/sound.js';
 
@@ -19,74 +22,6 @@ function make(dur, f) {
   };
 }
 
-// the grizzly
-function roar() {
-  let lp, lp2, ph = 0;
-  return make(1.4, (t, i, rate) => {
-    if (!i) { lp = lowpass(900, rate); lp2 = lowpass(140, rate); }
-    const f = 92 - 26 * t + 6 * Math.sin(t * 37), cut = 1;
-    ph += f / rate;
-    const saw = 2 * (ph % 1) - 1, gr = 0.6 + 0.4 * Math.sin(t * 2 * Math.PI * 28);
-    const v = lp(saw * gr * 0.8 + white() * 0.5) * 1.6 + lp2(white()) * 2.2 * cut;
-    return v * env(t, 0.12, 0.55) * 0.9;
-  });
-}
-function growl() {
-  let lp, ph = 0;
-  return make(0.6, (t, i, rate) => {
-    if (!i) lp = lowpass(420, rate);
-    ph += (62 + 8 * Math.sin(t * 30)) / rate;
-    const v = lp((2 * (ph % 1) - 1) * (0.55 + 0.45 * Math.sin(t * 2 * Math.PI * 24)) + white() * 0.4);
-    return v * env(t, 0.06, 0.3) * 1.6;
-  });
-}
-// snow breaking: a crunch of crackles
-function crunch(dur = 0.4, bright = 2600) {
-  let a, b;
-  return make(dur, (t, i, rate) => {
-    if (!i) { a = lowpass(bright, rate); b = lowpass(260, rate); }
-    const x = white() * (Math.random() < 0.06 ? 3 : 0.6);
-    return (a(x) - b(x)) * env(t, 0.005, dur * 0.35) * 1.2;
-  });
-}
-// her leap: air rushing
-function whoosh(dur = 0.45, lo = 350, hi = 3200) {
-  let y = 0;
-  return make(dur, (t, i, rate) => {
-    const k = t / dur, cut = lo + (hi - lo) * Math.sin(Math.PI * k), a = Math.exp(-2 * Math.PI * cut / rate);
-    y = (1 - a) * white() + a * y;
-    return y * Math.sin(Math.PI * k) * 1.4;
-  });
-}
-function thud() {
-  let lp;
-  return make(0.35, (t, i, rate) => {
-    if (!i) lp = lowpass(500, rate);
-    return (Math.sin(2 * Math.PI * (68 - 30 * t) * t) * 0.9 + lp(white()) * 1.4) * env(t, 0.004, 0.09);
-  });
-}
-// claws and snow sliding: her miss
-function skid() {
-  let a, b;
-  return make(0.55, (t, i, rate) => {
-    if (!i) { a = lowpass(5000, rate); b = lowpass(900, rate); }
-    const x = white();
-    return (a(x) - b(x)) * (0.3 + 0.7 * Math.sin(Math.PI * t / 0.55)) * 0.9;
-  });
-}
-
-// ptarmigan put up: a clatter of quick wingbeats, several birds, fading away
-function wings(n = 5) {
-  let a, b;
-  const starts = Array.from({ length: n }, (_, k) => k * 0.06 + Math.random() * 0.05), rates = starts.map(() => 15 + Math.random() * 6);
-  return make(1.1, (t, i, rate) => {
-    if (!i) { a = lowpass(4200, rate); b = lowpass(1100, rate); }
-    let am = 0;
-    for (let k = 0; k < n; k++) { const e = t - starts[k]; if (e < 0) continue; am += Math.max(0, Math.sin(2 * Math.PI * rates[k] * e)) ** 3 * Math.exp(-e * 2.6); }
-    const x = white();
-    return (a(x) - b(x)) * am * 0.8;
-  });
-}
 // a fox's yip, twice, far off
 function yip() {
   let ph = 0;
@@ -97,66 +32,6 @@ function yip() {
     return Math.sin(2 * Math.PI * ph) * Math.sin(Math.PI * k) * 0.35;
   });
 }
-// a moose (or an elk's) low grunt and breath
-function grunt(elk = false) {
-  let lp, ph = 0;
-  return make(elk ? 0.9 : 0.7, (t, i, rate) => {
-    if (!i) lp = lowpass(elk ? 1400 : 650, rate);
-    const f = elk ? 380 + 900 * Math.sin(Math.PI * Math.min(1, t / 0.6)) : 105 - 25 * t;
-    ph += f / rate;
-    const v = elk ? Math.sin(2 * Math.PI * ph) * 0.45 : 2 * (ph % 1) - 1;
-    return lp(v + white() * 0.35) * env(t, 0.05, elk ? 0.35 : 0.22) * 1.3;
-  });
-}
-
-// the groomer: a diesel's beat, the tracks' squeak and clank, coming in and going out
-function engine(dur = 3.4) {
-  let lp, lp2, ph = 0;
-  return make(dur, (t, i, rate) => {
-    if (!i) { lp = lowpass(320, rate); lp2 = lowpass(3000, rate); }
-    ph += 29 / rate;
-    const pulse = Math.max(0, Math.sin(2 * Math.PI * ph)) ** 4;
-    const clank = (t * 3.1) % 1 < 0.012 ? white() * 1.5 : 0;
-    const v = lp(pulse * 2 + white() * 0.5) * 1.3 + lp2(clank) * 0.6;
-    return v * Math.sin(Math.PI * t / dur) ** 0.7;
-  });
-}
-// a sluff pouring: a long hiss with a rumble under it, swelling then gone
-function pour(dur = 2.8) {
-  let a, b, c;
-  return make(dur, (t, i, rate) => {
-    if (!i) { a = lowpass(2600, rate); b = lowpass(500, rate); c = lowpass(120, rate); }
-    const x = white(), sw = Math.sin(Math.PI * Math.min(1, t / dur)) ** 0.8;
-    return ((a(x) - b(x)) * 0.8 + c(white()) * 3) * sw * (0.8 + 0.2 * Math.sin(t * 11));
-  });
-}
-// wind in a whiteout
-function wind(dur = 4.5) {
-  let y = 0;
-  return make(dur, (t, i, rate) => {
-    const cut = Math.max(90, 520 + 300 * Math.sin(t * 1.7) + 160 * Math.sin(t * 4.3)), a = Math.exp(-2 * Math.PI * cut / rate);
-    y = (1 - a) * white() + a * y;
-    return y * 2.2 * Math.sin(Math.PI * t / dur) * (0.7 + 0.3 * Math.sin(t * 2.3));
-  });
-}
-// a lift going by: its motor's hum, a chair clacking over the wheel's sheaves
-function lift(dur = 2.6) {
-  let lp;
-  const clacks = [0.6, 0.75, 1.7, 1.85];
-  return make(dur, (t, i, rate) => {
-    if (!i) lp = lowpass(1800, rate);
-    let c = 0;
-    for (const s of clacks) { const e = t - s; if (e >= 0 && e < 0.08) c += Math.sin(2 * Math.PI * 950 * e) * Math.exp(-e * 70) + white() * Math.exp(-e * 120) * 0.5; }
-    const hum = Math.sin(2 * Math.PI * 100 * t) * 0.25 + Math.sin(2 * Math.PI * 200 * t) * 0.08;
-    return (hum * Math.sin(Math.PI * t / dur) + lp(c) * 0.9);
-  });
-}
-// a soft powder whump (into a stash)
-function whump() {
-  let lp;
-  return make(0.5, (t, i, rate) => { if (!i) lp = lowpass(380, rate); return lp(white()) * env(t, 0.03, 0.14) * 3; });
-}
-// a chime, bell-like: notes in Hz, one after another
 function chime(notes, gap = 0.11) {
   return make(0.25 + gap * notes.length + 0.9, t => {
     let v = 0;
@@ -169,18 +44,50 @@ function chime(notes, gap = 0.11) {
   });
 }
 
+// the recordings: fetched and decoded once (wildLoad, as an Open hill run starts), kept as samples
+// at RATE, played at the sound's own rate (a straight line between samples where they differ)
+const RECORDED = ['roar', 'growl', 'lunge', 'burst', 'knock', 'miss', 'birds', 'moose', 'elk', 'cat', 'wind', 'lift', 'stash'];
+const RATE = 44100, got = new Map();
+let loading = null;
+function decode(buf) {
+  const O = typeof window !== 'undefined' && (window.OfflineAudioContext || window.webkitOfflineAudioContext);
+  if (!O) return Promise.resolve(null);
+  const ac = new O(1, 1, RATE);
+  return new Promise((ok, no) => { const p = ac.decodeAudioData(buf, ok, no); if (p && p.then) p.then(ok, no); });
+}
+export function wildLoad() {
+  if (loading || typeof fetch === 'undefined') return loading;
+  loading = Promise.all(RECORDED.map(async name => {
+    try {
+      const r = await fetch(new URL('../../assets/sounds/wild/' + name + '.mp3', import.meta.url));
+      if (!r.ok) return;
+      const b = await decode(await r.arrayBuffer());
+      if (b) got.set(name, { data: b.getChannelData(0).slice(), rate: b.sampleRate });
+    } catch { /* that one stays quiet */ }
+  }));
+  return loading;
+}
+const recorded = name => rate => {
+  const s = got.get(name);
+  if (!s) return new Float32Array(1);
+  if (s.rate === rate) return s.data;
+  const k = s.rate / rate, n = Math.floor(s.data.length / k), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const p = i * k, j = Math.floor(p), f = p - j; out[i] = s.data[j] * (1 - f) + (s.data[j + 1] || 0) * f; }
+  return out;
+};
+
 // what each thing sounds like, and how loud beside the music
 const WILD_SOUNDS = {
-  roar: [roar, 0.55], growl: [growl, 0.4], burst: [() => crunch(0.45, 3000), 0.4], lunge: [() => whoosh(0.45), 0.35], knock: [thud, 0.5], miss: [skid, 0.3],
-  birds: [() => wings(5), 0.32], fox: [yip, 0.3], moose: [() => grunt(false), 0.35], elk: [() => grunt(true), 0.35],
-  cat: [() => engine(3.4), 0.16], sluff: [() => pour(2.8), 0.5], sluffed: [() => crunch(0.4, 2000), 0.35], wind: [() => wind(4.5), 0.4], lift: [() => lift(2.6), 0.22],
-  stash: [whump, 0.35], warm: [() => chime([784, 988, 1175]), 0.28], yard: [() => chime([659]), 0.3], bonus: [() => chime([1047, 1568], 0.08), 0.24],
+  roar: 0.6, growl: 0.55, lunge: 0.5, burst: 0.45, knock: 0.55, miss: 0.4, birds: 0.45, moose: 0.5, elk: 0.45, cat: 0.35, wind: 0.45, lift: 0.35, stash: 0.4,
+  fox: [yip, 0.3], warm: [() => chime([784, 988, 1175]), 0.28], yard: [() => chime([659]), 0.3], bonus: [() => chime([1047, 1568], 0.08), 0.24],
 };
-// play one, by name (nothing if it isn't one)
+const entry = name => { const s = WILD_SOUNDS[name]; return s == null ? null : typeof s === 'number' ? [recorded(name), s] : [s[0](), s[1]]; };
+// play one, by name (nothing if it isn't one, or its recording isn't in yet)
 export function wildSound(name) {
-  const s = WILD_SOUNDS[name];
-  if (s) sound.noise(s[0](), s[1]);
+  const s = entry(name);
+  if (s && (!RECORDED.includes(name) || got.has(name))) sound.noise(s[0], s[1]);
+  else if (RECORDED.includes(name)) wildLoad();
 }
 export const WILD_SOUND_NAMES = Object.keys(WILD_SOUNDS);
-// for the options page: a sound's samples maker and its level, to play on its own
-export const wildSamples = name => (WILD_SOUNDS[name] ? [WILD_SOUNDS[name][0](), WILD_SOUNDS[name][1]] : null);
+// for the options page: a sound's samples maker and its level, to play on its own (after wildLoad)
+export const wildSamples = name => entry(name);

@@ -6,16 +6,13 @@
 //   moose  a moose, or a few elk, amble across the run: a big, slow, moving thing to go round
 //   cat    at night, a groomer working down one side, lights on: behind it a strip of fresh
 //          corduroy, faster snow, but the cat itself is in the way at its bottom end
-//   sluff  loose snow pours down across the run from one side, ahead of you: in it while it flows,
-//          it drags you and slows you right down; then it settles (just before the hint line
-//          gets there: go faster than that and you're in it)
 //   hut    a lit warming hut off to one side, a short spur to its yard: ski through the yard to
 //          win back a chance you've lost
 //   stash  an untracked powder field off to one side behind a line of trees, its way in at the
 //          top: deep, quiet, a touch slower, with bonus gates (each one a gate on your score)
 //
 // Where each goes is found as a den is (slalomwild.js): a copy of the run skis ahead on the hint
-// line, and the visitor is set off that line, or timed to cross it ahead or behind (moose, sluff), so
+// line, and the visitor is set off that line, or timed to cross it ahead or behind (a moose), so
 // the hint line never meets one and never needs to. Nothing here is random: it all comes from the
 // run's seed, so a saved run comes back the same. The setter's skier never sees a visitor.
 
@@ -31,26 +28,25 @@ const r1 = v => Math.round(v * 10) / 10;
 // birds: near, how close you pass to put them up. fox: streak, gates made in a row before it
 // comes; gates, how many it runs with you. moose: walk, its pace (units a second); herd, how many
 // times it's a few elk instead. cat: dark, how dark it must be; drive, its pace down the hill;
-// fast, how much faster the corduroy is. sluff: flow, how fast it pours; last, seconds it keeps pouring once its front has run its
-// length (across most of the run);
-// drag, how hard it slows you (a share of your speed a second); push, how hard it carries you
-// across. hut: one chance back, once per hut. stash: slow, how much slower the deep powder is;
+// fast, how much faster the corduroy is. hut: one chance back, once per hut; dark: only when it's
+// this dark (a lit hut at night). stash: slow, how much slower the deep powder is;
 // bonus, bonus gates in it.
+// (Jack's round-2 picks, 2026-12-15 5:48 PM MT: less often than first built (gaps doubled), the fox
+// rare company, the warming hut only at night (dark, as the groomer's), no sluff.)
 export const VISITS = {
   on: true, force: '',
-  birds: { on: true, from: 12, gap: 14, chance: 0.6, near: 12 },
-  fox: { on: true, from: 40, gap: 45, chance: 0.7, streak: 8, gates: 5 },
-  moose: { on: true, from: 50, gap: 70, chance: 0.6, walk: 7, herd: 0.35 },
-  cat: { on: true, from: 60, gap: 40, chance: 0.8, dark: 0.55, drive: 7, fast: 1.08 },
-  sluff: { on: true, from: 110, gap: 80, chance: 0.55, flow: 30, last: 0.35, drag: 1.6, push: 16 },
-  hut: { on: true, from: 100, gap: 140, chance: 0.6 },
-  stash: { on: true, from: 80, gap: 120, chance: 0.6, slow: 0.92, bonus: 2 },
+  birds: { on: true, from: 12, gap: 28, chance: 0.6, near: 12 },
+  fox: { on: true, from: 60, gap: 150, chance: 0.5, streak: 8, gates: 5 },
+  moose: { on: true, from: 50, gap: 140, chance: 0.6, walk: 7, herd: 0.35 },
+  cat: { on: true, from: 60, gap: 80, chance: 0.8, dark: 0.55, drive: 7, fast: 1.08 },
+  hut: { on: true, from: 100, gap: 120, chance: 0.6, dark: 0.55 },
+  stash: { on: true, from: 80, gap: 240, chance: 0.6, slow: 0.92, bonus: 2 },
 };
 // the groomer's size against its first plan (blade 9.2 across, 12 long): drawn and run into alike
 export const CAT_SIZE = 1.35;
 // the warming hut's size (its plan is 7.2 across) and its yard's (how near its middle counts)
 export const HUT_SIZE = 1.85, YARD = { rx: 7.5, ry: 6.5 };
-export const KINDS = ['birds', 'fox', 'moose', 'cat', 'sluff', 'hut', 'stash'];
+export const KINDS = ['birds', 'fox', 'moose', 'cat', 'hut', 'stash'];
 // a kind's dials (forced by the options page: soon, and every few gates)
 const dials = k => (VISITS.force === k ? { ...VISITS[k], on: true, from: 0, gap: 8, chance: 1, streak: 0 } : VISITS[k]);
 export const setVisits = o => { for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object' && VISITS[k]) Object.assign(VISITS[k], v); else VISITS[k] = v; } };
@@ -105,7 +101,7 @@ const PLACE = {
       if (!plainGate(a) || !plainGate(b)) continue;
       const y = (a.y + b.y) / 2, h = hintAt(P, y), h0 = hintAt(P, y - D);
       if (!h || !h0 || y - D < S.y + 20 || !open(S, y - 30, y + 20)) continue;
-      const elk = hash(s * 0.9 + k) < M.herd, n = elk ? 3 + Math.floor(hash(s + k * 3) * 2) : 1, sp = elk ? 7 : 5.5, walk = M.walk * (elk ? 1.25 : 1);
+      const elk = hash(s * 0.9 + k) < M.herd, n = elk ? 3 + Math.floor(hash(s + k * 3) * 2) : 1, sp = elk ? 8 * DEER.elk : 5.5, walk = M.walk * (elk ? 1.25 : 1);
       const dir = hash(s * 1.3 + k) < 0.5 ? 1 : -1, len = sp * (n - 1), T = h.t - h0.t;
       // across just ahead of the hint line (the last of them 10 past it as it comes by), or not yet there
       const ahead = hash(s * 2.9 + k) < 0.55, X = ahead ? h.x + dir * (12 + len) : h.x - dir * 17;
@@ -139,31 +135,9 @@ const PLACE = {
     }
     return null;
   },
-  sluff(S, P, at, s) {
-    const F = VISITS.sluff;
-    for (let k = at + 7; k < at + 11; k++) {
-      const a = gateAt(S, k), b = gateAt(S, k + 1);
-      if (!a || !b) continue;
-      const yc = a.y + (b.y - a.y) * (0.4 + 0.2 * hash(s + k)), h = hintAt(P, yc);
-      if (!h) continue;
-      const side = h.x < 50 ? 1 : -1, ang = 0.42 + 0.2 * hash(s * 1.9 + k), dx = -side * Math.cos(ang), dy = Math.sin(ang);
-      const ox = side < 0 ? -4 : 104, L = Math.abs(h.x - ox) / Math.abs(dx), oy = yc - L * dy;
-      const len = (Math.abs(h.x - ox) + 14) / Math.abs(dx);   // it runs on a little past the line, then settles
-      if (!open(S, oy - 6, oy + len * dy + 8)) continue;
-      // when to set it off: so that it pours across the line in plain sight ahead, and has stopped
-      // pouring half a second before the hint line comes by (anyone ahead of that gets caught in it)
-      const tc = h.t - 0.5 - (len / F.flow + F.last);
-      const tr = P.find(q => q[2] >= tc);
-      if (!tr || tr[1] < S.y + 40) continue;
-      const it = { kind: 'sluff', ox: r1(ox), oy: r1(oy), dx, dy, len: r1(len), trig: r1(tr[1]), t0: null, y0: oy - 10, y1: oy + len * dy + 10, seed: k, side };
-      let ok = true;
-      for (const q of P) { if (q[2] < tr[2]) continue; const d = sluffDist(it, q[0], q[1], q[2] - tr[2]); if (d < 7) { ok = false; break; } }
-      if (!ok) continue;
-      return it;
-    }
-    return null;
-  },
   hut(S, P, at, s) {
+    const n0 = (S.from || 0) + S.made + S.missed;
+    if (lightOpen(n0 + 4).dark < VISITS.hut.dark || lightOpen(n0 + 10).dark < VISITS.hut.dark) return null;
     for (let k = at + 5; k < at + 7; k++) {
       const a = gateAt(S, k), b = gateAt(S, k + 1);
       if (!a || !b) continue;
@@ -204,7 +178,7 @@ const PLACE = {
 
 // the size a moose and an elk are drawn (slalomvisitart.js), and their bodies, rump to nose, as
 // the drawing has them: is (x, y) on this one (m: where it is), give or take pad?
-export const DEER = { moose: 1.3, elk: 1.25 };
+export const DEER = { moose: 1.8, elk: 1.55 };   // (round 3: big enough to read at speed on a phone)
 function onDeer(it, m, x, y, pad) {
   const k = it.elk ? DEER.elk : DEER.moose, along = (x - m.x) * it.dir;
   return along > -3.4 * k - 0.6 - pad && along < (it.elk ? 5.0 : 5.4) * k + 0.4 + pad && Math.abs(y - m.y) < 1.3 * k + 0.9 + pad;
@@ -212,20 +186,8 @@ function onDeer(it, m, x, y, pad) {
 // the herd where they are t seconds after setting off
 function herd(it, t) {
   const out = [];
-  for (let i = 0; i < it.n; i++) out.push({ x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.3 * (i % 2 ? 1 : -1) });
+  for (let i = 0; i < it.n; i++) out.push({ x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.6 * DEER.elk * (i % 2 ? 1 : -1) });
   return out;
-}
-// the sluff t seconds after it set off: front and tail along its way (tail moves once it settles)
-function sluffAt(it, t) {
-  const F = VISITS.sluff, f = Math.min(it.len, F.flow * t), end = it.len / F.flow + F.last;
-  return { f, tail: 0, end, flowing: t < end && t >= 0 };
-}
-// how far (x, y) is from the moving sluff (Infinity once it has settled)
-function sluffDist(it, x, y, t) {
-  const b = sluffAt(it, t);
-  if (!b.flowing) return Infinity;
-  const px = x - it.ox, py = y - it.oy, u = clamp(px * it.dx + py * it.dy, b.tail, b.f);
-  return Math.hypot(px - u * it.dx, py - u * it.dy) - 4;
 }
 
 // ---------- the scout: a copy skiing ahead on the hint line ----------
@@ -350,19 +312,6 @@ const STEP = {
     if (dx < 4 * CAT_SIZE && S.y > it.top && S.y < it.y - 6.5 * CAT_SIZE) { S.lifeTop = VISITS.cat.fast; S.cord = S.time; }
     return null;
   },
-  sluff(S, it, dt, ev) {
-    if (it.t0 == null && S.y >= it.trig) { it.t0 = S.time; ev.push({ visit: 'sluff' }); }
-    if (it.t0 == null || S.down > 0 || S.air > 0) return null;
-    const t = S.time - it.t0, d = sluffDist(it, S.x, S.y, t);
-    if (d < 0) {
-      const F = VISITS.sluff;
-      // heavy snow round your boots: it drags you back and carries you its way
-      S.speed *= Math.max(0, 1 - F.drag * dt);
-      S.vx += it.dx * F.push * dt * 4;
-      if (!it.caught) { it.caught = true; ev.push({ visit: 'sluffed' }); }
-    }
-    return null;
-  },
   hut(S, it, dt, ev) {
     if (S.down > 0 || S.air > 0) return null;
     if (Math.abs(S.x - it.hx) < 3.6 * HUT_SIZE && S.y > it.hy - 3.5 && S.y < it.hy + 1.2) return { knock: { x: it.hx, y: it.hy }, kind: 'hut' };
@@ -390,4 +339,3 @@ const STEP = {
 
 // for the drawing
 export const herdOf = (S, it) => herd(it, it.t0 == null ? 0 : S.time - it.t0);
-export const sluffOf = (S, it) => (it.t0 == null ? null : { ...sluffAt(it, S.time - it.t0), t: S.time - it.t0 });

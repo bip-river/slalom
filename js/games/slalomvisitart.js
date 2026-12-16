@@ -1,9 +1,9 @@
 // The Open hill's visitors, painted (slalomvisits.js moves them): ptarmigan, a fox, a moose or a
-// few elk, the groomer and its corduroy, a sluff, a warming hut, a powder stash, and tree wells.
+// few elk, the groomer and its corduroy, a warming hut, a powder stash, and tree wells.
 // Seen from above and behind, as the skier and the grizzly are: the sun from the upper left,
 // shadows down and to the right. In hill units (u px each).
 
-import { herdOf, sluffOf, VISITS, DEER, HUT_SIZE, YARD } from './slalomvisits.js';
+import { herdOf, VISITS, DEER, HUT_SIZE, YARD } from './slalomvisits.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,11 +14,10 @@ import { CAT_SIZE } from './slalomvisits.js';
 
 // ---------- on the snow (under everything standing) ----------
 
-// The ground a visitor leaves or lies on: corduroy, a sluff, a stash's powder, a hut's yard,
+// The ground a visitor leaves or lies on: corduroy, a stash's powder, a hut's yard,
 // hidden ptarmigan. sx, sy: hill to screen.
 export function drawGround(g, u, S, it, sx, sy, top, bottom, calm) {
   if (it.kind === 'cat') corduroy(g, u, it, sx, sy, top, bottom);
-  else if (it.kind === 'sluff') sluff(g, u, S, it, sx, sy, calm);
   else if (it.kind === 'stash') powder(g, u, S, it, sx, sy, top, bottom, calm);
   else if (it.kind === 'hut') yard(g, u, it, sx, sy);
   else if (it.kind === 'birds' && it.state === 'hid') hidden(g, u, it, sx, sy, S.time);
@@ -41,65 +40,6 @@ function corduroy(g, u, it, sx, sy, top, bottom) {
   for (const sd of [-1, 1]) g.fillRect(x + sd * (w / 2 + 0.15 * u) - 0.35 * u, sy(y0), 0.7 * u, sy(y1) - sy(y0));
   g.fillStyle = SHADOW + '.25)';
   g.fillRect(x + w / 2 + 0.5 * u, sy(y0), 0.45 * u, sy(y1) - sy(y0));
-}
-// a sluff pouring across: a soft river of loose snow tumbling down from the side, a cloud of
-// powder rolling at its front and spray thrown ahead; then lumpy debris where it settled, its
-// edges softening as it fades
-function sluff(g, u, S, it, sx, sy, calm) {
-  const st = sluffOf(S, it);
-  if (!st) return;
-  const F = VISITS.sluff, L = st.f, t = st.t, settled = !st.flowing;
-  const fade = settled ? clamp(1 - (t - st.end) / 30, 0.3, 1) : 1, done = settled ? clamp((t - st.end + 0.5) / 0.8, 0, 1) : 0;
-  const ang = Math.atan2(it.dy, it.dx);
-  g.save(); g.translate(sx(it.ox), sy(it.oy)); g.rotate(ang);
-  const blob = (x, y, r, inner, outer) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, inner); gr.addColorStop(0.55, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-  // its shadow side and its bed: soft-edged, a little wider where it's spread
-  const step = 1.3, n = Math.ceil(L / step);
-  for (let i = 0; i <= n; i++) {
-    const sA = Math.min(L, i * step), wob = (hash(it.seed + i * 0.7) - 0.5) * 1.6 * u, r = (3.3 + 1.1 * hash(it.seed * 2 + i) + (settled ? 0.6 : 0)) * u;
-    blob(sA * u + 0.5 * u, wob + 0.7 * u, r, `rgba(128,150,184,${0.22 * fade})`, 'rgba(128,150,184,0)');
-  }
-  for (let i = 0; i <= n; i++) {
-    const sA = Math.min(L, i * step), wob = (hash(it.seed + i * 0.7) - 0.5) * 1.6 * u, r = (3.1 + 1.0 * hash(it.seed * 2 + i) + (settled ? 0.5 : 0)) * u;
-    blob(sA * u, wob, r, `rgba(234,239,247,${0.85 * fade})`, 'rgba(234,239,247,0)');
-  }
-  if (!settled) {
-    // tumbling clods, carried along it (faster in the middle)
-    for (let i = 0; i < L / 1.1; i++) {
-      const lane = (hash(it.seed * 3 + i) - 0.5) * 2, sp = F.flow * (0.55 + 0.35 * (1 - Math.abs(lane)));
-      const sA = (hash(it.seed + i * 1.9) * L + t * sp) % Math.max(1, L), off = lane * 2.6 * u + Math.sin(t * 6 + i) * 0.3 * u, r = (0.35 + 0.45 * hash(i * 1.3 + it.seed)) * u;
-      g.fillStyle = 'rgba(150,168,196,.45)'; g.beginPath(); g.arc(sA * u + 0.25 * u, off + 0.3 * u, r, 0, 7); g.fill();
-      g.fillStyle = '#fbfcfe'; g.beginPath(); g.arc(sA * u, off, r, 0, 7); g.fill();
-    }
-    // streaks of powder along the flow
-    if (!calm) {
-      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = Math.max(0.7, 0.18 * u); g.lineCap = 'round'; g.beginPath();
-      for (let i = 0; i < 9; i++) { const sA = (hash(it.seed + i * 4.1) * L + t * F.flow * 0.9) % Math.max(1, L), off = (hash(i + it.seed * 5) - 0.5) * 5 * u; g.moveTo(sA * u, off); g.lineTo(Math.max(0, sA - 2.5) * u, off); }
-      g.stroke();
-    }
-  } else {
-    // the debris it left: clumps, each a few rounded lumps lit from the upper left
-    for (let i = 0; i < L / 1.5; i++) {
-      const sA = i * 1.5 + hash(it.seed + i) * 1.2, off = (hash(it.seed * 3 + i) - 0.5) * 5.2 * u;
-      if (sA > L) continue;
-      for (let k = 0; k < 3; k++) {
-        const x = sA * u + (hash(i * 7 + k) - 0.5) * 0.9 * u, y = off + (hash(i * 5 + k * 3) - 0.5) * 0.9 * u, r = (0.3 + 0.35 * hash(i + k * 11 + it.seed)) * u * (0.6 + 0.4 * done);
-        g.fillStyle = `rgba(140,160,190,${0.4 * fade})`; g.beginPath(); g.arc(x + 0.22 * u, y + 0.25 * u, r, 0, 7); g.fill();
-        g.fillStyle = `rgba(253,254,255,${fade})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-      }
-    }
-  }
-  // its front: a cloud of powder rolling, and spray thrown on ahead (and a last puff as it stops)
-  const puff = settled ? clamp(1 - (t - st.end) / 1.2, 0, 1) : 1;
-  if (puff > 0 && !calm) {
-    for (let i = 0; i < 8; i++) {
-      const a = hash(it.seed + i * 2.1) * Math.PI * 1.4 - Math.PI * 0.7, rr = (1.6 + 1.8 * hash(i + it.seed)) * u * (1 + 0.18 * Math.sin(t * 7 + i)) * (settled ? 1 + (1 - puff) : 1);
-      blob(L * u + Math.cos(a) * 1.4 * u, Math.sin(a) * 2.8 * u, rr, `rgba(255,255,255,${0.75 * puff})`, 'rgba(255,255,255,0)');
-    }
-    g.fillStyle = `rgba(255,255,255,${0.9 * puff})`;
-    for (let i = 0; i < 12; i++) { const e = (t * 2.5 + hash(i + it.seed)) % 1, a = (hash(i * 3 + it.seed) - 0.5) * 1.6; g.beginPath(); g.arc((L + 1.5 + e * 4) * u * Math.cos(a * 0.3), Math.sin(a) * (2 + e * 3) * u, 0.2 * u * (1 - e), 0, 7); g.fill(); }
-  }
-  g.restore();
 }
 // an untracked powder field: brighter, softer white with no edge to it, soft blue hollows where
 // it lies in pillows, the wind's small ripples, glints of light
@@ -185,7 +125,7 @@ function yardLamp(g, u, i, time, calm, used) {
 }
 // ptarmigan sitting tight in the snow: white on white, a dark eye, the black of a tail
 function hidden(g, u, it, sx, sy, time) {
-  u *= 1.8;
+  u *= 2.2;
   for (let i = 0; i < it.n; i++) {
     const bx = sx(it.x + (hash(it.seed + i) - 0.5) * 6), by = sy(it.y + (hash(it.seed * 3 + i) - 0.5) * 3.5);
     g.fillStyle = SHADOW + '.22)'; g.beginPath(); g.ellipse(bx + 0.35 * u, by + 0.25 * u, 0.75 * u, 0.4 * u, 0, 0, 7); g.fill();
@@ -390,7 +330,7 @@ function cat(g, u, it, time, calm) {
 
 // a red fox loping beside you: from above, its body stretching and gathering, its brush out behind
 function fox(g, u, it, time, calm) {
-  u *= 1.5;   // (a fox is about half her length, its brush and all)
+  u *= 2;   // (a fox is about half her length, its brush and all)
   const a = Math.atan2(it.vx, Math.max(1, it.vy)), ph = calm ? 0 : it.gait * 2.4, stretch = Math.sin(ph) * 0.25;
   g.fillStyle = SHADOW + '.25)'; g.beginPath(); g.ellipse(0.8 * u, 0.7 * u, 1.0 * u, 2.4 * u, -a, 0, 7); g.fill();
   g.save(); g.rotate(-a);
@@ -398,14 +338,14 @@ function fox(g, u, it, time, calm) {
   const sw = calm ? 0 : Math.sin(ph * 0.5) * 0.35;
   g.save(); g.translate(0, -1.4 * u); g.rotate(sw);
   const tg = g.createLinearGradient(0, 0, 0, -2.6 * u); tg.addColorStop(0, '#c4561c'); tg.addColorStop(0.75, '#d9692a'); tg.addColorStop(0.76, '#f6f1e6'); tg.addColorStop(1, '#f6f1e6');
-  g.fillStyle = tg; g.beginPath(); g.ellipse(0, -1.3 * u, 0.5 * u, 1.4 * u, 0, 0, 7); g.fill();
+  g.fillStyle = tg; g.beginPath(); g.ellipse(0, -1.3 * u, 0.62 * u, 1.4 * u, 0, 0, 7); g.fill();
   g.restore();
   // legs: black stockings, reaching and gathering
   g.strokeStyle = '#1e1714'; g.lineWidth = 0.22 * u; g.lineCap = 'round';
   for (const [hy, sd] of [[0.8, -1], [0.8, 1], [-0.9, -1], [-0.9, 1]]) { const r = (hy > 0 ? 1 : -1) * (0.5 + stretch * 1.6); g.beginPath(); g.moveTo(sd * 0.35 * u, hy * u); g.lineTo(sd * 0.55 * u, (hy + r) * u); g.stroke(); }
   // the body, rufous, lit on its left
   const bg = g.createRadialGradient(-0.2 * u, 0, 0, 0, 0, 1.6 * u); bg.addColorStop(0, '#e87a3a'); bg.addColorStop(1, '#a8461a');
-  g.fillStyle = bg; g.beginPath(); g.ellipse(0, 0, 0.6 * u, (1.5 + stretch * 0.4) * u, 0, 0, 7); g.fill();
+  g.fillStyle = bg; g.beginPath(); g.ellipse(0, 0, 0.72 * u, (1.5 + stretch * 0.4) * u, 0, 0, 7); g.fill();
   // the head: white cheeks, black-backed ears, a dark nose
   g.fillStyle = '#d9692a'; g.beginPath(); g.ellipse(0, 1.8 * u, 0.5 * u, 0.6 * u, 0, 0, 7); g.fill();
   g.fillStyle = '#f6f1e6'; g.beginPath(); g.ellipse(0, 2.2 * u, 0.32 * u, 0.35 * u, 0, 0, 7); g.fill();
@@ -481,7 +421,7 @@ export function drawFlying(g, u, S, it, sx, sy, calm) {
     const x = it.x + (hash(it.seed + i) - 0.5) * 6 + Math.sin(ang) * sp * d, y = it.y + (hash(it.seed * 3 + i) - 0.5) * 3.5 + Math.cos(ang) * sp * d;
     const sc = 1 + Math.min(0.6, d * 0.5), a = clamp(2.2 - d * 0.6, 0, 1), flap = calm ? 0.5 : Math.abs(Math.sin(d * 28 + i));
     const X = sx(x), Y = sy(y);
-    const U = u * 1.8;
+    const U = u * 2.2;
     // its shadow on the snow, further off as it climbs
     g.fillStyle = `rgba(110,135,165,${0.2 * a})`; g.beginPath(); g.ellipse(X + (0.8 + d * 6) * u, Y + (0.6 + d * 5) * u, 0.6 * u, 0.3 * u, 0, 0, 7); g.fill();
     g.save(); g.translate(X, Y); g.rotate(-ang + Math.PI); g.scale(sc * U, sc * U); g.globalAlpha = a;
@@ -519,9 +459,9 @@ export function lightsOf(S, top, bottom) {
 // ---------- one at a time (the field guide and the options page) ----------
 
 // One wild thing on a patch of snow, w by h px, gently alive (time in seconds; calm: still).
-// kind: bear, den, moose, elk, cat, sluff, hut, stash, birds, fox, well.
+// kind: bear, den, moose, elk, cat, hut, stash, birds, fox, well.
 export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, TR = null) {
-  const Z = { bear: 1.5, den: 1.8, moose: 1.05, elk: 0.95, cat: 0.62, sluff: 0.8, hut: 0.72, stash: 0.6, well: 0.9, birds: 1.3, fox: 1.7 };
+  const Z = { bear: 1.5, den: 1.8, moose: 0.78, elk: 0.62, cat: 0.62, hut: 0.72, stash: 0.6, well: 0.9, birds: 1.06, fox: 1.28 };
   const u = Math.min(w / 34, h / 20) * (Z[kind] || 1), sx = x => w / 2 + x * u, sy = y => h / 2 + y * u, top = -h / 2 / u - 4, bottom = h / 2 / u + 4;
   const sn = g.createLinearGradient(0, 0, w, h); sn.addColorStop(0, '#fbfcfe'); sn.addColorStop(1, '#e9eef5');
   g.fillStyle = sn; g.fillRect(0, 0, w, h);
@@ -533,7 +473,6 @@ export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, T
   if (kind === 'moose') at(-1, 0, () => deer(g, u, { elk: false, dir: 1, seed: 1 }, 0, t, calm));
   if (kind === 'elk') { const it = { elk: true, dir: -1, seed: 2 }; [[-6, -3], [1, 1], [8, -1.5]].forEach(([x, y], i) => at(x, y, () => deer(g, u, it, i, t, calm))); }
   if (kind === 'cat') { const it = { x: 0, y: 2, top: -60, seed: 1 }; corduroy(g, u, it, sx, sy, top, bottom); at(0, 3, () => cat(g, u, it, t, calm)); }
-  if (kind === 'sluff') { const k = (t % 4.5), it = { kind: 'sluff', t0: calm ? -9 : 0, ox: -24, oy: -9, dx: Math.cos(0.42), dy: Math.sin(0.42), len: 50, seed: 3 }; sluff(g, u, { time: calm ? 0 : k }, it, sx, sy, calm); }
   if (kind === 'hut') {
     const it = { kind: 'hut', side: -1, x: 6, y: 4.5, hx: -5.5, hy: -3, seed: 2, used: false };
     yard(g, u, it, sx, sy);

@@ -103,10 +103,16 @@ test('open hill: a lift has a station at each end, and the hint line skis past b
 test('open hill: a den lies on the hint line; she wakes, chases and goes', () => keep(M.WILD, () => {
   M.setWild({ from: 0, force: true });
   {
-    const S = M.newRun('open', 0, 5, { from: 160 }), seen = [];
-    for (let i = 0; i < 60 * 40; i++) { M.steer(S, M.follow(S)); for (const e of M.step(S, 1 / 60)) { if (e.den) seen.push('den'); if (e.bear) seen.push(e.bear); } }
-    assert.ok(seen.includes('den') && seen.includes('run') && seen.includes('lunge') && (seen.includes('leave') || seen.includes('knock')), seen.join(' '));
-    assert.ok(S.falls >= 1, 'the hint line never looks back: she catches it ' + seen.join(' '));
+    // (Jack's round 2: a little kinder. The hint line never looks back: she leaps at it every time,
+    // and catches it now and then, not always)
+    let caught = 0;
+    for (const seed of [5, 7, 9, 11, 13]) {
+      const S = M.newRun('open', 0, seed, { from: 160 }), seen = [];
+      for (let i = 0; i < 60 * 45; i++) { M.steer(S, M.follow(S)); for (const e of M.step(S, 1 / 60)) { if (e.den) seen.push('den'); if (e.bear) seen.push(e.bear); } }
+      assert.ok(seen.includes('den') && seen.includes('run') && seen.includes('gather') && seen.includes('lunge') && (seen.includes('leave') || seen.includes('knock')), seed + ': ' + seen.join(' '));
+      if (S.falls) caught++;
+    }
+    assert.ok(caught >= 1 && caught <= 3, 'caught ' + caught + ' of 5');
     // the setter's skier (and a copy skiing ahead) never meets her
     const T = M.newRun('open', 0, 5, { from: 160 }); T.planner = true;
     for (let i = 0; i < 60 * 20; i++) { M.steer(T, M.follow(T)); M.step(T, 1 / 60); }
@@ -160,7 +166,7 @@ test('open hill: a whiteout comes down for a few gates', () => keep(M.FOG, () =>
 // placed so the hint line skis clean past it.
 test('open hill: every visitor comes, and the hint line skis clean past it', () => keep(M.WILD, () => keep(M.VISITS, () => {
   M.setWild({ on: false });
-  for (const [kind, from, seed] of [['birds', 60, 5], ['fox', 60, 5], ['moose', 60, 5], ['sluff', 160, 7], ['hut', 60, 5], ['stash', 60, 5], ['cat', 165, 5]]) {
+  for (const [kind, from, seed] of [['birds', 60, 5], ['fox', 60, 5], ['moose', 60, 5], ['hut', 165, 5], ['stash', 60, 5], ['cat', 165, 5]]) {
     M.setVisits({ force: kind });
     const S = M.newRun('open', 0, seed, { from }), seen = new Set(), slips = [];
     for (let i = 0; i < 60 * 45; i++) {
@@ -170,6 +176,13 @@ test('open hill: every visitor comes, and the hint line skis clean past it', () 
     }
     assert.ok(seen.has(kind), kind + ' never came');
     assert.deepEqual(slips, [], kind);
+  }
+  // the warming hut and the groomer only at night (Jack, round 2: the hut's lit yard is a night thing)
+  for (const kind of ['hut', 'cat']) {
+    M.setVisits({ force: kind });
+    const S = M.newRun('open', 0, 5, { from: 40 });
+    for (let i = 0; i < 60 * 30; i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); }
+    assert.ok(!((S.visits && S.visits.items) || []).some(it => it.kind === kind), kind + ' by day');
   }
 })));
 

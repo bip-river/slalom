@@ -78,14 +78,13 @@ const WILD_FIELD = [
   ['moose', 'Moose', ['They walk across. Go round behind.']],
   ['elk', 'Elk', ['A few at a time. Go round behind.']],
   ['cat', 'Groomer', ['At night, on one side. Its corduroy is fast.', 'Don’t hit the groomer.']],
-  ['sluff', 'Sluff', ['Loose snow pours across ahead.', 'Let it stop before you cross.']],
   ['hut', 'Warming hut', ['Ski through its yard.', 'You get back a chance you lost.']],
   ['stash', 'Powder stash', ['Go in at the top, behind the trees.', 'Gold gates add to your score.']],
   ['well', 'Tree wells', ['High up, deep snow rings each fir.', 'It grabs your skis. Give firs room.']],
   ['birds', 'Ptarmigan', ['They fly up as you pass. Just to see.']],
   ['fox', 'Fox', ['Ski well and one may run with you.']],
 ];
-const STILL = { birds: 1.3, sluff: 1.2, bear: 0.4, fox: 0.3 };
+const STILL = { birds: 1.3, bear: 0.4, fox: 0.3 };
 function specimenFig(kind, say, alt) {
   const fig = el('figure', 'slc-fig');
   fig.setAttribute('role', 'img'); fig.setAttribute('aria-label', alt);
