@@ -61,7 +61,7 @@ export * from './slalomvisits.js';
 // The edges biting on a hard turn (Jack's sound picks, 2026-12-16): a turn this many times sharper
 // than the run's usual (its average over `avg` s), past `floor`, held `hold` s, at `speed` or more;
 // then `rest` s before the next. Measured on ten courses' good runs: about one bite every 1.5 to 20 s.
-export const EDGE_BITE = { k: 2.5, floor: 30, hold: 0.1, rest: 1.2, avg: 4, speed: 20 };
+export const EDGE_BITE = { k: 2.5, floor: 120, hold: 0.1, rest: 3, avg: 4, speed: 20, turn: 0.15, vary: 0.06, soft: 0.15 };
 
 export function goButton(node) {
   const i = node && node.querySelector('i');
@@ -390,16 +390,18 @@ export default class Slalom {
   // with music playing the numbers land on its beats. Anything that takes the slope away
   // meanwhile (the map, a menu, leaving the app) brings back the start card instead.
   // The edges bite: |change of sideways speed| per second against a slow average of this run's,
-  // EDGE_BITE.k times over it for EDGE_BITE.hold s, then a rest of EDGE_BITE.rest s.
+  // EDGE_BITE.k times over it (and over EDGE_BITE.floor: only the hardest turns) for EDGE_BITE.hold s,
+  // then a rest of EDGE_BITE.rest s. Each bite varies a little in pitch and loudness (vary, soft).
   edgeBite(S, dt, flying) {
     const B = EDGE_BITE, r = Math.abs(S.vx - (this.vx0 ?? S.vx)) / Math.max(dt, 1e-3);
     this.vx0 = S.vx;
-    if (this.biteRun !== S) { this.biteRun = S; this.biteAvg = 20; this.biteHot = 0; this.biteRest = 0; }
+    if (this.biteRun !== S) { this.biteRun = S; this.biteAvg = 20; this.biteHot = 0; this.biteRest = 0; this.turnSm = 0; }
+    this.turnSm += (r - this.turnSm) * Math.min(1, dt / B.turn);   // the carve's hiss follows this
     this.biteRest -= dt;
     if (S.speed < B.speed || flying || S.down > 0) { this.biteHot = 0; return; }
     this.biteAvg += (r - this.biteAvg) * dt / B.avg;
     this.biteHot = r > B.k * this.biteAvg && r > B.floor ? this.biteHot + dt : 0;
-    if (this.biteHot >= B.hold && this.biteRest <= 0) { this.biteHot = 0; this.biteRest = B.rest; sfx('edge', { pan: Math.sign(S.vx) * 0.3 }); }
+    if (this.biteHot >= B.hold && this.biteRest <= 0) { this.biteHot = 0; this.biteRest = B.rest; sfx('edge', { pan: Math.sign(S.vx) * 0.3, rate: 1 + (Math.random() * 2 - 1) * B.vary, gain: 1 - Math.random() * B.soft }); }
   }
 
   countIn() {
@@ -498,8 +500,8 @@ export default class Slalom {
     if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); music.speed(S.down > 0 ? 0 : S.speed); }
     // the skis on the snow (core/sfx.js), and the edges biting on a hard turn: a turn much
     // sharper than this run's usual, held a moment, at speed (EDGE_BITE)
-    carveAt(S.speed, !flying && !(S.down > 0) && !S.ended);
     this.edgeBite(S, dt, flying);
+    carveAt(S.speed, !flying && !(S.down > 0) && !S.ended, this.turnSm);
     // in the air the thumb's spot drifts with the skier, so the next move counts from there
     if (aloft && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {

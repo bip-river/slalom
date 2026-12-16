@@ -21,9 +21,13 @@ export const SFX = ['carve', 'edge', 'swish', 'thwack', 'miss', 'fall', 'air', '
 // how loud each plays beside the music (the files are already evened out)
 // Jack 2026-12-16: effects too loud against the music. Short, bright hits read louder than
 // their measured level (and a phone speaker drops the music's bass), so they sit well under it.
-export const LEVEL = { carve: 0.25, edge: 0.22, swish: 0.28, thwack: 0.3, miss: 0.3, fall: 0.35, air: 0.25, land: 0.32, beep: 0.28, go: 0.17, finish: 0.3, tick: 0.18 };
+// These are Jack's own levels, set by ear in the preview's mixer on a phone speaker.
+export const LEVEL = { carve: 0.1, edge: 0.062, swish: 0.056, thwack: 0.119, miss: 0.119, fall: 0.139, air: 0.1, land: 0.127, beep: 0.111, go: 0.068, finish: 0.119, tick: 0.072 };
 // the carve: how loud and how open with speed (the game's speed units; a run goes 35 to 100)
-export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 6000, tau: 0.12 };
+export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 4000, tau: 0.12 };
+// ...and with the turn (Jack: the hiss got tiring): it swells as the skis carve and drops to
+// `glide` on a straight run. turn = how fast her sideways speed changes (smoothed), lo..hi.
+export const TURN = { glide: 0.15, lo: 8, hi: 120, curve: 0.8, bright: 0.4 };
 // the old note names the game still calls, and what each now plays
 export const NAMES = { gate: 'swish', gatemiss: 'miss', brush: 'thwack', spill: 'fall', skijump: 'air', tap: 'tick', select: 'tick' };
 const SILENT = new Set(['zone', 'glow', 'deal']);   // reward sounds and the old new-run note: none now
@@ -73,7 +77,7 @@ export function play(name, o = {}) {
 let carve = null;   // { ac, src, lp, g }
 let fed = 0, watch = 0;
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-export function carveAt(speed, onSnow) {
+export function carveAt(speed, onSnow, turn = TURN.hi) {
   fed = clock();
   if (!watch && typeof setInterval !== 'undefined') watch = setInterval(() => { if (carve && clock() - fed > 150) carveStop(); }, 100);
   const dst = out();
@@ -88,9 +92,10 @@ export function carveAt(speed, onSnow) {
     heard.carve = (heard.carve || 0) + 1;
   }
   const x = onSnow ? Math.max(0, Math.min(1, (speed - CARVE.from) / (CARVE.full - CARVE.from))) : 0;
-  const t = carve.ac.currentTime, level = onSnow && speed > CARVE.from ? LEVEL.carve * (CARVE.quiet + (1 - CARVE.quiet) * x) : 0;
+  const u = Math.pow(Math.max(0, Math.min(1, (turn - TURN.lo) / (TURN.hi - TURN.lo))), TURN.curve);
+  const t = carve.ac.currentTime, level = onSnow && speed > CARVE.from ? LEVEL.carve * (CARVE.quiet + (1 - CARVE.quiet) * x) * (TURN.glide + (1 - TURN.glide) * u) : 0;
   carve.g.gain.setTargetAtTime(level, t, CARVE.tau);
-  carve.lp.frequency.setTargetAtTime(CARVE.low * Math.pow(CARVE.high / CARVE.low, x), t, CARVE.tau);
+  carve.lp.frequency.setTargetAtTime(CARVE.low * Math.pow(CARVE.high / CARVE.low, x * (1 - TURN.bright + TURN.bright * u)), t, CARVE.tau);
   sound.awake();
 }
 export function carveStop() {
