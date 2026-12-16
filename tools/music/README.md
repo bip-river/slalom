@@ -17,8 +17,8 @@ for tempo tests).
    Jack heard as clean scored 3.6 to 5.2; joins he heard bump scored 5.5 to 7.9 (but one
    clean join scored 7.55). It still cannot vouch for a loop: Jack's ear decides.
 5. `beatat.py` a beat time inside each loop (for the count-in on the music's beat).
-6. `enc.py <src> <out> <set> <finale.wav|->` AAC 160k into `.mp4`, plus the medal stings
-   cut from the finale's last downbeats to its end.
+6. `enc.py <src> <out> <set> <finale.wav|->` AAC 160k into `.mp4` (and medal stings cut from
+   a finale, which the game no longer uses: pass `-`).
 
 The `snowpop-*.json` files are the measured points as cut on 2026-12-15 (Double black,
 Backcountry, Spring and Night re-cut after Jack's first listen).

@@ -665,25 +665,22 @@ export default class Slalom {
     });
   }
 
-  // What the music plays now (core/music.js asks four times a second): the run's track (the
-  // trail map: the Lodge), and how loud: full while you ski or count in, quieter on a start
-  // card, turned down while paused, and for the finish card.
+  // What the music plays now (core/music.js asks four times a second): the run's track, and how
+  // loud: full while you ski or count in, quieter on a start card, turned down while paused,
+  // on the trail map and for the finish card. Only a different course changes the track (the
+  // map no longer switches to the Lodge: Jack, 2026-12-15). The Lodge plays only as the app
+  // opens, until the first count-in or run, and never again that session.
   musicScene() {
     const S = this.S;
-    if (!S || this.mapEl) return { track: 'lodge', level: 'full' };
+    if (S && (this.counting || !this.loop.held)) this.musicBegun = true;
+    if (!S || !this.musicBegun) return { track: 'lodge', level: 'quiet' };
     const track = trackFor(S);
+    if (this.mapEl) return { track, level: 'duck' };
     if (S.ended) return { track, level: 'card' };
     if (!this.loop.held) return { track, level: 'full', moving: true };
     if (this.counting) return { track, level: 'full' };
     return { track, level: S.started ? 'duck' : 'quiet' };
   }
-  // A medal won (or a new best, or a goal): its sting over the turned-down track, bronze the
-  // shortest and Diamond the longest; the first medal on The Summit, the whole finale.
-  medalMusic(S, medalWon) {
-    if (medalWon > 0 && S.mode === 'course' && S.sig === 'summit' && !store.get('slalom:finale', false)) { store.set('slalom:finale', true); music.finale(); return; }
-    music.sting(medalWon || 1);
-  }
-
   end() {
     const S = this.S;
     haptics.dragging(false);
@@ -701,9 +698,7 @@ export default class Slalom {
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
-    // the medal's music waits for the card (a sting from the music set: medalMusic())
-    const fanfare = timed(S);
-    if (!timed(S) && rec.best && !S.free) this.endT2 = setTimeout(() => { if (this.S === S) music.sting(2); }, 600);   // the Open hill: a new best
+    // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
     this.endTimer = setTimeout(() => {
       if (this.dead || this.S !== S) return;
       if (S.practice) { this.practiceCard(S); return; }
@@ -723,8 +718,6 @@ export default class Slalom {
         if (S.mode === 'course') { const c = CARD.chips(goals.map(q => (/^Gold /.test(q.text) ? { ...q, text: 'Gold' } : q)), false, fresh, at); c.classList.add('sl-marks'); bits.push(c); }
         bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
-        const won = fresh.filter(Boolean).length;
-        if (fanfare && (rec.medal > 0 || won || rec.best)) this.medalMusic(S, rec.medal > 0 ? have : 0);
         this.shell.dialog({
           title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,

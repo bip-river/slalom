@@ -754,13 +754,13 @@ haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
 
-// Music: what plays where. Lodge whenever a page, the map or a shelf covers the run; under
-// the game's menu sheet a running track drops back; otherwise the game says (musicScene).
-// The track that will play first is fetched now, the rest of the set a little later.
+// Music: what plays where. The game says (musicScene): its run's track, and how loud. A menu,
+// Settings, a guide, stats or a shelf over the run only turns that track down: the track never
+// changes for a page, only for a different course (Jack, 2026-12-15: switching tracks as you
+// tap around the menus was jarring). The track that will play first is fetched now.
 music.follow(() => {
-  if (overlay.querySelector('.set, .dialog.page, .shelf')) return { track: 'lodge' };
   const scene = current && current.game.musicScene ? current.game.musicScene() : { track: 'lodge' };
-  if (scene.level === 'full' && overlay.querySelector('.sheet.menu')) return { ...scene, level: 'duck', moving: false };
+  if (overlay.querySelector('.set, .dialog.page, .shelf, .sheet.menu')) return { ...scene, level: 'duck', moving: false };
   return scene;
 });
 // Until the sound-effects round, the gate notes and taps play on one instrument, in the

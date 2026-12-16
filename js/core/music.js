@@ -3,17 +3,18 @@
 // app"). Snow Pop first; Alpine Jet Set will join and become the default.
 //
 // How it plays (Jack's picks, 2026-12-15, all my reads):
-//   - one track at a time, crossfading when the place changes: the Lodge on menus, the trail
-//     map, Settings, guides and stats; each run its own track; the Open hill follows the day.
+//   - one track at a time: the Lodge as the app opens, then each run its own track, crossfading
+//     only when the course changes; the Open hill follows the day. Menus, Settings, guides,
+//     stats and the trail map only turn the track down (Jack, 2026-12-15).
 //   - a track's intro plays once, the first time it starts; after that it loops with no gap. A
 //     track left and come back to carries on where it was, so a run's track never starts over
 //     on Retry, and coming back from the menu doesn't replay its intro either.
 //   - how loud: full while you ski or count in; quieter on a start card; turned down while a run
-//     is paused, under the ••• menu, and under the finish card's medal sting.
+//     is paused, under the ••• menu and on the finish card.
 //   - the speed: slow or down in the snow, the run's track goes gently muffled, and opens up
 //     again as you pick up speed (a recording can't follow the skier any other way).
-//   - a medal: a sting from the Summit finale over the turned-down track (bronze shortest,
-//     Diamond longest); the whole finale once, the first time you win a medal on The Summit.
+//   - a medal: no music of its own. The track just keeps going (Jack, 2026-12-15: the stings
+//     "interrupt too much"; they and the Summit finale were taken out).
 //   - the count-in lands on the track's beats (`beat`, the shape sound.beat had).
 //   - the game's own notes (gates, falls: the sound-effects round replaces them next) move to
 //     the track's key, so they stay in tune.
@@ -30,9 +31,9 @@ import { SETS, TRACKS, DEFAULT_SET } from './musicsets.js';
 export { SETS, TRACKS, DEFAULT_SET };
 
 // Levels, as gain: the whole music sits under the game's own sounds.
-export const MIX = { master: 0.62, full: 1, card: 0.55, quiet: 0.5, duck: 0.32, under: 0.22 };
-// Crossfades in seconds: between places; the Open hill's day turning; a sting's way in and out.
-export const FADE = { place: 1.4, day: 5, duck: 0.35, sting: 0.25 };
+export const MIX = { master: 0.62, full: 1, card: 0.55, quiet: 0.5, duck: 0.32 };
+// Crossfades in seconds: between places; the Open hill's day turning; a change of level.
+export const FADE = { place: 1.4, day: 5, duck: 0.35 };
 // The muffle (Jack's pick 6b): the low-pass's lowest cutoff, and the speeds (the game's units)
 // from which it starts to open and at which it is fully open.
 export const MUFFLE = { low: 1300, from: 3, open: 15 };
@@ -58,7 +59,7 @@ export const posIn = (e, [A, B]) => (e < B ? e : A + ((e - A) % (B - A)));
 let graph = null;                 // { ac, bus } for the live AudioContext
 let voice = null;                 // the track playing: { set, name, src, gain, lp, t0, off, loop }
 let want = { name: '', level: 'quiet' }, speed = 99, follow = null, ticker = null;
-let touched = now(), resting = false, sting = null, stocked = new Set(), failed = '';
+let touched = now(), resting = false, stocked = new Set(), failed = '';
 const bytes = new Map();          // url -> Promise<ArrayBuffer>
 const decoded = new Map();        // url -> AudioBuffer (for graph.ac), most recently used last
 const where = new Map();          // `${set}/${name}` -> position in its file when last left
@@ -95,7 +96,7 @@ function wire() {
     bus.connect(out.out);
     if (graph && voice) where.set(voice.key, posNow());   // a replaced context: carry on from there
     graph = { ac: out.ac, bus };
-    voice = null; sting = null; decoded.clear();
+    voice = null; decoded.clear();
   }
   return graph;
 }
@@ -103,8 +104,7 @@ function posNow() { if (!voice || !graph) return 0; return posIn(voice.off + (gr
 
 function levelOf() {
   if (resting || !switches.music) return 0;
-  const l = MIX[want.level] ?? MIX.full;
-  return sting && graph && graph.ac.currentTime < sting.until ? Math.min(l, sting.under) : l;
+  return MIX[want.level] ?? MIX.full;
 }
 function setGain(param, v, tau) {
   const t = graph.ac.currentTime;
@@ -151,7 +151,7 @@ async function stockUp(set) {
   stocked.add(set);
   if (typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData) return;
   await new Promise(r => setTimeout(r, 8000));
-  const S = SETS[set], names = [...Object.keys(S.loops), ...Object.keys(S.stings).map(k => 'sting' + k), 'finale'];
+  const names = Object.keys(SETS[set].loops);
   for (const n of names) { try { await fetchOf(fileOf(set, n)); } catch { stocked.delete(set); return; } }
 }
 
@@ -171,9 +171,6 @@ function tick() {
     if (starting !== key && failed !== key) start(name, voice ? (dayTurn(voice.name, name) ? FADE.day : FADE.place) : FADE.place);
   }
   if (voice) {
-    if (sting && graph.ac.currentTime >= sting.until) sting = null;
-    // a run starting cuts a long sting or the finale short
-    if (sting && want.level === 'full' && sting.long) { cut(sting); sting = null; }
     const g = levelOf();
     if (Math.abs(voice.gain.gain.value - g) > 0.01 || voice.aim !== g) { voice.aim = g; setGain(voice.gain.gain, g, FADE.duck); }
     const f = want.level === 'full' ? cutoffOf(speed) : 20000;
@@ -182,21 +179,6 @@ function tick() {
 }
 const DAY = new Set(['open', 'dawn', 'dusk', 'night']);
 const dayTurn = (a, b) => want.moving && DAY.has(a) && DAY.has(b);
-function cut(s) { try { setGain(s.gain.gain, 0, 0.2); s.src.stop(graph.ac.currentTime + 0.8); } catch { /* gone */ } }
-
-async function playOnce(name, under, long) {
-  if (!switches.music || !wire()) return;
-  const set = setOf();
-  let buf;
-  try { buf = await bufferOf(fileOf(set, name)); } catch { return; }
-  if (!graph) return;
-  const ac = graph.ac, t = ac.currentTime + 0.02, src = ac.createBufferSource(), gain = ac.createGain();
-  src.buffer = buf; gain.gain.value = 1; src.connect(gain); gain.connect(graph.bus); src.start(t);
-  if (sting) cut(sting);
-  sting = { src, gain, under, long, until: t + buf.duration };
-  if (voice) { voice.aim = -1; }
-}
-
 export const music = {
   // What plays, asked four times a second: () => { track, level, moving } (see the top).
   follow(fn) {
@@ -211,10 +193,6 @@ export const music = {
   },
   // How fast the skier is going (the game's units), a few times a second while a run goes on.
   speed(v) { speed = Number.isFinite(v) ? v : 99; },
-  // A medal won: 1 bronze to 4 Diamond, over the track turned down.
-  sting(tier) { const n = clamp(Math.round(tier) || 1, 1, 4); playOnce('sting' + n, MIX.under, n >= 4); },
-  // The whole Summit finale, once: the track waits under it.
-  finale() { playOnce('finale', 0, true); },
   // The track's beat, for the count-in: { eighth, since, count }, as sound.beat was. Null
   // with nothing playing.
   get beat() {
@@ -237,8 +215,8 @@ export const music = {
   prepare(name = 'lodge') { if (switches.music) fetchOf(fileOf(setOf(), name)).catch(() => {}); },
 };
 
-// The Score's own moments ('deal', 'win', 'clear', 'over') belonged to the code-made Scores: the
-// music sets play their own (the stings), so the single instrument doesn't answer them.
+// The Score's own moments ('deal', 'win', 'clear', 'over') belonged to the code-made Scores: with
+// the music sets the track just keeps going, so the single instrument doesn't answer them.
 const MOMENTS = new Set(['deal', 'win', 'clear', 'over']);
 const play = sound.play.bind(sound);
 sound.play = (name, opts) => (MOMENTS.has(name) ? undefined : play(name, opts));

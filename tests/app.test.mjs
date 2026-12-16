@@ -51,7 +51,7 @@ test('saves and backups are kept under the app\'s own name', async () => {
   assert.match(read('js/core/backup.js'), /const KIND = 'slalom-backup';/);
 });
 
-test('every music set has every track, its loop and its stings, and the files are here', async () => {
+test('every music set has every track and its loop, and the files are here', async () => {
   const { SETS, TRACKS, DEFAULT_SET } = await import('../js/core/musicsets.js');
   assert.ok(SETS[DEFAULT_SET]);
   for (const [id, S] of Object.entries(SETS)) {
@@ -67,12 +67,8 @@ test('every music set has every track, its loop and its stings, and the files ar
       assert.ok(fs.existsSync(f), 'missing ' + f);
       assert.ok(fs.statSync(f).size > 100000, f + ' is too small');
     }
-    for (const n of [1, 2, 3, 4]) {
-      assert.ok(S.stings[n] > 1, `${id} sting ${n} length`);
-      assert.ok(fs.existsSync(path.join(root, 'audio/music', id, `sting${n}.mp4`)), `${id} sting${n}.mp4`);
-    }
-    assert.ok(S.stings[1] < S.stings[2] && S.stings[2] < S.stings[3] && S.stings[3] < S.stings[4], id + ': higher medals, longer stings');
-    assert.ok(fs.existsSync(path.join(root, 'audio/music', id, 'finale.mp4')), id + ' finale');
+    // medals have no music of their own (Jack, 2026-12-15): no stings, no finale
+    assert.deepEqual(fs.readdirSync(path.join(root, 'audio/music', id)).sort(), TRACKS.map(t => t + '.mp4').sort(), id + ' holds its tracks and nothing else');
   }
 });
 

@@ -29,8 +29,8 @@ await page.locator('.set-row >> text=Snow Pop').first().click();
 await page.waitForTimeout(300);
 const music = await G(() => document.querySelector('#overlay').innerText);
 ok(/Snow Pop/.test(music) && /Alpine Jet Set/.test(music) && !/Crisp|Harbour|Noir/.test(music), 'the Music page offers the two music sets, and no old Scores');
-// over Settings the Lodge track plays
-await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge track plays over Settings'), () => ok(false, 'the Lodge track plays over Settings'));
+// as the app opens, before any run, the Lodge plays (here under Settings)
+await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge plays as the app opens'), () => ok(false, 'the Lodge plays as the app opens'));
 await page.locator('.set [role=radio] >> text=Alpine Jet Set').first().click();
 await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.set === 'jetset', null, { timeout: 15000 }).then(() => ok(true, 'choosing Alpine Jet Set plays it'), () => ok(false, 'choosing Alpine Jet Set plays it'));
 await page.locator('.set [role=radio] >> text=Snow Pop').first().click();
@@ -102,6 +102,15 @@ ok(await G(() => window.slalom.game.S.y > 10 && !window.slalom.game.loop.held), 
 await page.screenshot({ path: `${SHOTS}/app-run.png` });
 ok(x1 > 55, 'sliding right steers right: ' + x1.toFixed(1));
 await page.waitForFunction(() => { const p = window.slalom.music.playing; return p && p.track !== 'lodge'; }, null, { timeout: 15000 }).then(() => ok(true, 'the run plays its own track'), () => ok(false, 'the run plays its own track'));
+// a page over the run only turns its track down: the track stays (Jack, 2026-12-15)
+{
+  const runTrack = await G(() => window.slalom.music.playing.track);
+  await page.click('#btn-menu'); await page.waitForTimeout(400);
+  await page.locator('.menu-act >> text=How to play').click(); await page.waitForTimeout(1500);
+  ok((await G(() => window.slalom.music.playing.track)) === runTrack, 'a page over the run keeps its track: ' + runTrack);
+  await G(() => document.querySelector('#overlay').replaceChildren());
+  await page.waitForTimeout(300);
+}
 
 // the gear holds the run while Settings covers the slope
 await page.click('#btn-settings');

@@ -8,8 +8,8 @@ a paid plan, then cut to loop with the tools in `tools/music/`.
 - `jetset/` Alpine Jet Set (1960s ski-film jazz-pop; first takes, a new round is coming)
 
 Each set has the same files: `lodge`, the six runs `green blue black double back spring`,
-the Open hill `open` and its remixes `dawn dusk night`, the medal stings `sting1` (bronze)
-to `sting4` (Diamond) and the whole Summit `finale`.
+and the Open hill `open` and its remixes `dawn dusk night`. Medals have no music of their own
+(Jack took the stings and the Summit finale out, 2026-12-15: the track just keeps going).
 
 A track file is its intro and one pass of its loop, plus a quarter second of the loop's
 start; the loop points, tempo and a beat are in `js/core/musicsets.js`. The join is
