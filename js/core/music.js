@@ -169,6 +169,7 @@ function tick() {
   if (follow) { try { const w = follow(); if (w) want = { name: w.track || 'lodge', level: w.level || 'full', moving: !!w.moving }; } catch { /* keep the last */ } }
   if (!switches.music) { if (voice && graph) stop(voice, FADE.place); return; }
   if (!wire()) return;
+  if (Math.abs(graph.bus.gain.value - MIX.master) > 0.005) graph.bus.gain.setTargetAtTime(MIX.master, graph.ac.currentTime, 0.1);
   // resting: no touch for a while and nothing moving
   const idle = !want.moving && now() - touched > IDLE;
   if (idle !== resting) { resting = idle; if (voice) setGain(voice.gain.gain, levelOf(), resting ? 2 : FADE.duck); }

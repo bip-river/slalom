@@ -19,9 +19,11 @@ import { haptics } from './haptics.js';
 
 export const SFX = ['carve', 'edge', 'swish', 'thwack', 'miss', 'fall', 'air', 'land', 'beep', 'go', 'finish', 'tick'];
 // how loud each plays beside the music (the files are already evened out)
-export const LEVEL = { carve: 0.5, edge: 0.45, swish: 0.55, thwack: 0.6, miss: 0.6, fall: 0.7, air: 0.5, land: 0.65, beep: 0.55, go: 0.55, finish: 0.6, tick: 0.35 };
+// Jack 2026-12-16: effects too loud against the music. Short, bright hits read louder than
+// their measured level (and a phone speaker drops the music's bass), so they sit well under it.
+export const LEVEL = { carve: 0.25, edge: 0.22, swish: 0.28, thwack: 0.3, miss: 0.3, fall: 0.35, air: 0.25, land: 0.32, beep: 0.28, go: 0.17, finish: 0.3, tick: 0.18 };
 // the carve: how loud and how open with speed (the game's speed units; a run goes 35 to 100)
-export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 12000, tau: 0.12 };
+export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 6000, tau: 0.12 };
 // the old note names the game still calls, and what each now plays
 export const NAMES = { gate: 'swish', gatemiss: 'miss', brush: 'thwack', spill: 'fall', skijump: 'air', tap: 'tick', select: 'tick' };
 const SILENT = new Set(['zone', 'glow', 'deal']);   // reward sounds and the old new-run note: none now
