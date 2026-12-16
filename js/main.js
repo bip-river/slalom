@@ -12,13 +12,14 @@ import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound } from './core/sound.js';
 import { music } from './core/music.js';
+import './core/sfx.js';
 import { SETS } from './core/musicsets.js';
 import { openSettings, SET_ART } from './core/settings.js';
 import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');

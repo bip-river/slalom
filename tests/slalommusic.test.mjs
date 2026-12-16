@@ -37,3 +37,18 @@ test('music: slow or down, it sounds muffled; at speed, open', () => {
   assert.equal(Math.round(cutoffOf(MUFFLE.open + 5)), 20000);
   assert.ok(cutoffOf(8) > cutoffOf(5));
 });
+
+test('sound effects: every recording is here, and the old note names play them', async () => {
+  const fs = await import('node:fs');
+  const { SFX, LEVEL, NAMES } = await import('../js/core/sfx.js');
+  for (const n of SFX) {
+    assert.ok(fs.existsSync(new URL('../assets/sounds/sfx/' + n + '.mp3', import.meta.url)), n + '.mp3');
+    assert.ok(LEVEL[n] > 0 && LEVEL[n] <= 1, n + ' level');
+  }
+  for (const [from, to] of Object.entries(NAMES)) assert.ok(SFX.includes(to), from + ' -> ' + to);
+});
+
+test('music: rests come after a couple of loop passes, last a minute, and come back on a GO', async () => {
+  const { REST } = await import('../js/core/music.js');
+  assert.ok(REST.after >= 2 && REST.min >= 120 && REST.for >= 45 && REST.open > REST.out);
+});

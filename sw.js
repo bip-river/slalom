@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. Change AUDIO only when the recordings change.
 
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.music-1';
 const WAIT_MS = 2500;
@@ -28,6 +28,18 @@ const FILES = [
   'assets/icons/icon-512.png',
   'assets/icons/icon.svg',
   'assets/sounds/frog.mp3',
+  'assets/sounds/sfx/air.mp3',
+  'assets/sounds/sfx/beep.mp3',
+  'assets/sounds/sfx/carve.mp3',
+  'assets/sounds/sfx/edge.mp3',
+  'assets/sounds/sfx/fall.mp3',
+  'assets/sounds/sfx/finish.mp3',
+  'assets/sounds/sfx/go.mp3',
+  'assets/sounds/sfx/land.mp3',
+  'assets/sounds/sfx/miss.mp3',
+  'assets/sounds/sfx/swish.mp3',
+  'assets/sounds/sfx/thwack.mp3',
+  'assets/sounds/sfx/tick.mp3',
   'assets/sounds/wild/birds.mp3',
   'assets/sounds/wild/burst.mp3',
   'assets/sounds/wild/cat.mp3',
@@ -60,6 +72,7 @@ const FILES = [
   'js/core/score.js',
   'js/core/scoresound.js',
   'js/core/settings.js',
+  'js/core/sfx.js',
   'js/core/sound.js',
   'js/core/store.js',
   'js/core/switches.js',

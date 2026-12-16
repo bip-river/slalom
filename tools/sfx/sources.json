@@ -1,0 +1,101 @@
+{
+ "note": "Slalom sound effects (Jack picked by ear, 2026-12-16). mk.py cut and leveled audition clips; the picks were encoded to assets/sounds/sfx/<name>.mp3 (mono, 96k).",
+ "sounds": {
+  "carve": {
+   "id": "788589",
+   "title": "lofer_ski_003",
+   "author": "monosfera",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/788589/",
+   "cut": "6 s from 10.0 s, blended to loop"
+  },
+  "edge": {
+   "id": "567839",
+   "title": "Alpine_ski_POV -  - Stereo Out.wav",
+   "author": "Lydmakeren",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/567839/",
+   "cut": "0.7 s from 186.9 s"
+  },
+  "swish": {
+   "id": "683101",
+   "title": "quick woosh",
+   "author": "florianreichelt",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/683101/",
+   "cut": ""
+  },
+  "thwack": {
+   "id": "797821",
+   "title": "Thwack 01",
+   "author": "HECKFRICKER",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/797821/",
+   "cut": ""
+  },
+  "miss": {
+   "id": "653370",
+   "title": "DullThud.wav",
+   "author": "TriqyStudio",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/653370/",
+   "cut": ""
+  },
+  "fall": {
+   "id": "683789",
+   "title": "Hard Impact on Snow",
+   "author": "Elements-Library",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/683789/",
+   "cut": "1.2 s from 10.4 s"
+  },
+  "air": {
+   "id": "730959",
+   "title": "Heavy Whoosh",
+   "author": "SoundBiterSFX",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/730959/",
+   "cut": "1.1 s from 18.0 s"
+  },
+  "land": {
+   "id": "450848",
+   "title": "snow block of snow igloo brick put down crunch or hit or pat (works at low level).wav",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/450848/",
+   "cut": ""
+  },
+  "beep": {
+   "id": "385928",
+   "title": "S001_Countdown_Signal.wav",
+   "author": "P%C3%B3l",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/385928/",
+   "cut": "the first beep"
+  },
+  "go": {
+   "id": "385928",
+   "title": "S001_Countdown_Signal.wav",
+   "author": "P%C3%B3l",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/385928/",
+   "cut": "the long last beep"
+  },
+  "finish": {
+   "id": "447761",
+   "title": "Synthetic Shot Timer",
+   "author": "AnthonyChan0",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/447761/",
+   "cut": ""
+  },
+  "tick": {
+   "id": "528561",
+   "title": "Soft UI Button Click",
+   "author": "Jummit",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/528561/",
+   "cut": ""
+  }
+ }
+}
