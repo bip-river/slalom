@@ -3,7 +3,7 @@
 // app"). Snow Pop first; Alpine Jet Set will join and become the default.
 //
 // How it plays (Jack's picks, 2026-12-15, all my reads):
-//   - one track at a time: the Lodge as the app opens, then each run its own track, crossfading
+//   - one track at a time: each run its own track, from the moment the app opens, crossfading
 //     only when the course changes, never within a run. Menus, Settings, guides,
 //     stats and the trail map only turn the track down (Jack, 2026-12-15).
 //   - a track's intro plays once, the first time it starts; after that it loops with no gap. A
@@ -247,7 +247,7 @@ export const music = {
   },
   watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   // Starts fetching the track most likely needed first, before the first touch.
-  prepare(name = 'lodge') { if (switches.music) fetchOf(fileOf(setOf(), name)).catch(() => {}); },
+  prepare(name = 'green') { if (switches.music) fetchOf(fileOf(setOf(), name)).catch(() => {}); },
 };
 
 // The Score's own moments ('deal', 'win', 'clear', 'over') belonged to the code-made Scores: with

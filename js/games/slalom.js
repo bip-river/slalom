@@ -695,12 +695,12 @@ export default class Slalom {
   // What the music plays now (core/music.js asks four times a second): the run's track, and how
   // loud: full while you ski or count in, quieter on a start card, turned down while paused,
   // on the trail map and for the finish card. Only a different course changes the track (the
-  // map no longer switches to the Lodge: Jack, 2026-12-15). The Lodge plays only as the app
-  // opens, until the first count-in or run, and never again that session.
+  // map no longer switches to the Lodge: Jack, 2026-12-15). No Lodge as the app opens either: the
+  // course on screen plays its own run's track from the start, so nothing switches at the first
+  // GO (Jack, 2026-12-16: "the constant switching of tracks quite annoying while navigating").
   musicScene() {
     const S = this.S;
-    if (S && (this.counting || !this.loop.held)) this.musicBegun = true;
-    if (!S || !this.musicBegun) return { track: 'lodge', level: 'quiet' };
+    if (!S) return null;
     const track = trackFor(S);
     if (this.mapEl) return { track, level: 'duck' };
     if (S.ended) return { track, level: 'card' };

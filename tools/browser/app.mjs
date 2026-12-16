@@ -29,8 +29,9 @@ await page.locator('.set-row >> text=Snow Pop').first().click();
 await page.waitForTimeout(300);
 const music = await G(() => document.querySelector('#overlay').innerText);
 ok(/Snow Pop/.test(music) && /Alpine Jet Set/.test(music) && !/Crisp|Harbour|Noir/.test(music), 'the Music page offers the two music sets, and no old Scores');
-// as the app opens, before any run, the Lodge plays (here under Settings)
-await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge plays as the app opens'), () => ok(false, 'the Lodge plays as the app opens'));
+// as the app opens, before any run, the course on screen plays its run's track, not the Lodge
+// (Jack, 2026-12-16: no switch at the first GO), here under Settings
+await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'green', null, { timeout: 15000 }).then(() => ok(true, 'the first course\'s run track plays as the app opens'), () => ok(false, 'the first course\'s run track plays as the app opens'));
 await page.locator('.set [role=radio] >> text=Alpine Jet Set').first().click();
 await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.set === 'jetset', null, { timeout: 15000 }).then(() => ok(true, 'choosing Alpine Jet Set plays it'), () => ok(false, 'choosing Alpine Jet Set plays it'));
 await page.locator('.set [role=radio] >> text=Snow Pop').first().click();

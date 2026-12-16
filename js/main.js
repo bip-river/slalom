@@ -760,7 +760,8 @@ openGame(GAME);
 // changes for a page, only for a different course (Jack, 2026-12-15: switching tracks as you
 // tap around the menus was jarring). The track that will play first is fetched now.
 music.follow(() => {
-  const scene = current && current.game.musicScene ? current.game.musicScene() : { track: 'lodge' };
+  const scene = current && current.game.musicScene ? current.game.musicScene() : null;
+  if (!scene) return null;
   if (overlay.querySelector('.set, .dialog.page, .shelf, .sheet.menu')) return { ...scene, level: 'duck', moving: false };
   return scene;
 });
