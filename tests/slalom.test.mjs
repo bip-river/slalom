@@ -2,7 +2,7 @@
 // as the game says, the open hill ends after three chances, and a saved run carries on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
+import { WILD, setWild, newCourse, newRun, newDaily, step, steer, follow, line, total, passed, chancesLeft, progress, valid, fmtRun, gatesIn, featuresOf,
   under, par, medal, medalTime, dayOf, FEATURES, COURSES, PENALTY, CHANCES, WIDE } from '../js/games/slalom.js';
 
 const DT = 1 / 60;
@@ -99,7 +99,9 @@ test('turning costs speed', () => {
 });
 
 test('the open hill goes on, gets faster, and ends after three chances', () => {
+  const was = WILD.on; setWild({ on: false });   // (a grizzly would catch the hint line: it never looks back)
   const S = ski(newRun('open', 0, 12345), 240);
+  setWild({ on: was });
   assert.ok(!S.ended, 'the line keeps a run alive: ' + JSON.stringify({ made: S.made, missed: S.missed, falls: S.falls }));
   assert.ok(S.made > 150);
   assert.ok(S.speed > 60);
@@ -111,10 +113,14 @@ test('the open hill goes on, gets faster, and ends after three chances', () => {
 });
 
 test('many open hills can be skied clean a long way', () => {
-  for (let seed = 1; seed <= 25; seed++) {
-    const S = ski(newRun('open', 0, seed * 7717), 120);
-    assert.equal(S.missed + S.falls, 0, `seed ${seed * 7717}: ${S.missed} missed, ${S.falls} falls after ${S.made}`);
-  }
+  // (the grizzly aside: her den is on the hint line on purpose)
+  const was = WILD.on; setWild({ on: false });
+  try {
+    for (let seed = 1; seed <= 25; seed++) {
+      const S = ski(newRun('open', 0, seed * 7717), 120);
+      assert.equal(S.missed + S.falls, 0, `seed ${seed * 7717}: ${S.missed} missed, ${S.falls} falls after ${S.made}`);
+    }
+  } finally { setWild({ on: was }); }
 });
 
 test('a saved run carries on exactly', () => {

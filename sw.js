@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. Change AUDIO only when the recordings change.
 
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.11-1';
 const WAIT_MS = 2500;
@@ -28,6 +28,19 @@ const FILES = [
   'assets/icons/icon-512.png',
   'assets/icons/icon.svg',
   'assets/sounds/frog.mp3',
+  'assets/sounds/wild/birds.mp3',
+  'assets/sounds/wild/burst.mp3',
+  'assets/sounds/wild/cat.mp3',
+  'assets/sounds/wild/elk.mp3',
+  'assets/sounds/wild/growl.mp3',
+  'assets/sounds/wild/knock.mp3',
+  'assets/sounds/wild/lift.mp3',
+  'assets/sounds/wild/lunge.mp3',
+  'assets/sounds/wild/miss.mp3',
+  'assets/sounds/wild/moose.mp3',
+  'assets/sounds/wild/roar.mp3',
+  'assets/sounds/wild/stash.mp3',
+  'assets/sounds/wild/wind.mp3',
   'css/app.css',
   'css/guides.css',
   'css/slalom.css',
@@ -58,8 +71,10 @@ const FILES = [
   'js/games/slalomclip.js',
   'js/games/slalomcrest.js',
   'js/games/slalomedges.js',
+  'js/games/slalomfauna.js',
   'js/games/slalomhill.js',
   'js/games/slalomkit.js',
+  'js/games/slalomlift.js',
   'js/games/slalommap.js',
   'js/games/slalompaper.js',
   'js/games/slalomscore.js',
@@ -69,6 +84,11 @@ const FILES = [
   'js/games/slalomterrain.js',
   'js/games/slalomthings.js',
   'js/games/slalomtrees.js',
+  'js/games/slalomvisitart.js',
+  'js/games/slalomvisits.js',
+  'js/games/slalomwild.js',
+  'js/games/slalomwildart.js',
+  'js/games/slalomwildsound.js',
   'js/guides/index.js',
   'js/guides/slalom.js',
   'js/main.js',

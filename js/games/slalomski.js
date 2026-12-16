@@ -7,10 +7,12 @@ import {
   GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
   SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
-  inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
+  WELLS, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
   rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
+import { wildStep } from './slalomwild.js';
+import { visitStep } from './slalomvisits.js';
 
 // A course's time with its penalties, to a hundredth.
 // A long jump landed in its zone takes BONUS off.
@@ -37,12 +39,16 @@ export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDG
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
 export function under(S) {
-  if (S.air > 0 || !S.patches) return null;
-  for (const p of S.patches) {
+  if (S.air > 0) return null;
+  for (const p of S.patches || []) {
     if (p.kind === 'zone' || Math.abs(p.y - S.y) > p.ry || !inPatch(p, S.x, S.y)) continue;
     // (its low inside is chopped-up snow, where those who skip the bank skid round: BANKS_MORE.chop)
     if (p.kind === 'berm' && (S.x - p.x) * p.side < -2) { if (BANKS_MORE.chop < 1) return 'chop'; continue; }
     return p.kind;
+  }
+  // a tree well: the soft hollow round a fir's trunk, up top on the Open hill (WELLS)
+  if (S.mode === 'open' && WELLS.on && wellsOn(S, (S.from || 0) + passed(S))) {
+    for (const o of S.obs) if (wellOf(o) && Math.abs(o.y - S.y) < o.r + WELLS.ring && Math.hypot(o.x - S.x, (o.y - S.y) * 1.2) < o.r + WELLS.ring) return 'well';
   }
   return null;
 }
@@ -78,6 +84,14 @@ export function step(S, dt) {
   if (S.ended) return ev;
   S.started = true;
   S.time += dt;
+  // the Open hill's wild things: a den on the line, a grizzly after you (never the setter's skier)
+  if (S.mode === 'open' && !S.planner) {
+    const w = wildStep(S, dt, ev, { step, follow, steer });
+    if (w && w.knock) { goDown(S, 'bear', w.knock, null); ev.push({ fall: { kind: 'bear', x: w.knock.x, y: w.knock.y } }); return ev; }
+    // and its visitors: a moose, the groomer, a sluff, a warming hut, a powder stash... (slalomvisits.js)
+    const v = visitStep(S, dt, ev, { step, follow, steer });
+    if (v && v.knock) { goDown(S, v.kind, v.knock, null); ev.push({ fall: { kind: v.kind, x: v.knock.x, y: v.knock.y } }); return ev; }
+  } else if (S.lifeTop) S.lifeTop = 1;
   if (S.down > 0) {
     // Getting up after a fall: the skier picks themselves up and steps back onto the clear
     // line between the gates, then sets off straight down it (Jack, 2026-12-11: in the
@@ -149,7 +163,7 @@ export function step(S, dt) {
     // over a crest's top the skis go light: little grip, more the faster you go
     const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
     const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
-    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : on === 'chop' ? BANKS_MORE.chopGrip : 1) * dt;
+    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : on === 'chop' ? BANKS_MORE.chopGrip : on === 'well' ? WELLS.grip : 1) * dt;
     const vx0 = S.vx;
     // skimming: the skis hold the line you came onto the water on, turning only SKIM.grip as well
     // as on snow (1: as through 0.9.0; 0: not at all, as in the air)
@@ -252,7 +266,7 @@ export function step(S, dt) {
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
     // on a wall: faster, and a sideways skid sheds more speed
     const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : TUNE.scrub;
-    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : 1) * (1 + (S.sling || 0));
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : on === 'well' ? WELLS.slow : 1) * (1 + (S.sling || 0)) * (S.lifeTop || 1);
     if (onFlat(S)) {
       // skating: a quick flick of the thumb, the other way from the last one, pushes you on
       const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });

@@ -311,3 +311,6 @@ export function paintSample(g, u, what, a = 'narrow', b = 'wide') {
   else if (what === 'crest') paintCrestSign(g, 1);
   g.restore();
 }
+
+// (shared with the lift stations, slalomlift.js)
+export { seat, snowEdge, post, bamboo, hash, hex, STEEL, SNOW, SNOW_SH, SHADE };

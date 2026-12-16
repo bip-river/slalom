@@ -136,7 +136,8 @@ const shade = (hex, k) => {
 const RIDERS = [['#a52a21', '#c9a55b'], ['#2f5d46', '#f3f1ea'], ['#c98a1b', '#1c1917'], ['#213a5c', '#f3f1ea'], ['#5e3557', '#c9a55b']];
 // Chairs going up the lift line (up on the left cable, down on the right), drawn over the
 // whole screen where towers stand: xs are the two cables, in hill units.
-export function chairs(g, u, sx, sy, top, bottom, t, xs) {
+export function chairs(g, u, sx, sy, top, bottom, t, xs, kind) {
+  // kind (an Open hill lift's): { seats } (2, 3, 4 or 6 across; a double when not given)
   const L = LIFT, u0 = u;
   // the cables, and their shadows on the snow below and to the right
   const y0 = sy(top - 10), y1 = sy(bottom + 10);
@@ -146,17 +147,19 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
   g.beginPath(); for (const x of xs) { g.moveTo(sx(x), y0); g.lineTo(sx(x), y1); } g.stroke();
   if (!LIFE.chairs) return;
   const gap = L.gap;
-  for (const [x, d] of [[xs[0], -1], [xs[1], 1]]) {
+  for (const [x, d] of kind && kind.up > 0 ? [[xs[1], -1], [xs[0], 1]] : [[xs[0], -1], [xs[1], 1]]) {
     for (let y = Math.floor(top / gap) * gap - gap; y < bottom + gap; y += gap) {
       const shift = d * t * L.speed, cy = y + (shift % gap + gap) % gap;
       // which chair this is follows the chair as it moves, so its riders stay on it
       const id = (Math.round(y / gap) - Math.floor(shift / gap)) * 2 + (d > 0 ? 1 : 0);
-      const who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
+      let who = hash(id * 1.7) < L.riders ? [RIDERS[Math.floor(hash(id + 3) * 5)], hash(id + 5) < 0.5 ? RIDERS[Math.floor(hash(id + 7) * 5)] : null] : [];
+      // a wider chair: a few more riders spread along it, some seats empty
+      if (kind && kind.seats > 2 && who.length) who = Array.from({ length: kind.seats }, (_, i) => (i === 0 || hash(id * 2.9 + i * 1.3) < 0.5 ? RIDERS[Math.floor(hash(id + 3 + i * 4) * 5)] : null));
       const X = sx(x), Y = sy(cy);
       u = u0 * L.scale;   // the chair, its riders and its shadow at the lift's own scale
       g.strokeStyle = '#4a4f57'; g.lineWidth = 0.25 * u;
       g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + 2.2 * u); g.stroke();
-      const w = 3.8;
+      const seats = kind ? kind.seats : 2, w = seats === 2 ? 3.8 : 1.1 + seats * 1.15;
       g.fillStyle = 'rgba(126,150,172,.3)'; g.beginPath(); g.ellipse(X + 3 * u, Y + 6 * u, w / 2 * u, 0.7 * u, 0, 0, 7); g.fill();   // its shadow on the snow
       // the grip on the cable, the hanger bending out to the seat, the seat's back and its
       // cushion (lit on the left), the arms at its ends, snow on an empty one
@@ -180,7 +183,7 @@ export function chairs(g, u, sx, sy, top, bottom, t, xs) {
       }
       who.forEach((c, i) => {
         if (!c) return;
-        const px = X + (i ? 1 : -1) * w * 0.24 * u, py = Y + 2.9 * u;
+        const px = X + (who.length > 2 ? -w / 2 + w * (i + 0.5) / who.length : (i ? 1 : -1) * w * 0.24) * u, py = Y + 2.9 * u;
         // skis hanging below the chair, tips forward (down the hill on the way down, up on the way up)
         g.strokeStyle = '#1c1917'; g.lineWidth = 0.2 * u; g.lineCap = 'round';
         g.beginPath(); for (const o of [-0.32, 0.32]) { g.moveTo(px + o * u, py + d * 0.6 * u); g.lineTo(px + o * u * 1.15, py + d * 3.2 * u); } g.stroke();

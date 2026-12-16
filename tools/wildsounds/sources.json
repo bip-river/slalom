@@ -1,0 +1,293 @@
+{
+ "note": "The Open hill's recorded wild sounds: where each comes from (Freesound previews), and the cut of it each sound uses. tools/wildsounds/make.py builds assets/sounds/wild/ from this.",
+ "recordings": {
+  "519599": {
+   "title": "Grizzly Bear growl eating",
+   "author": "Nivatius",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/519599/",
+   "preview": "https://cdn.freesound.org/previews/519/519599_7143328-hq.mp3"
+  },
+  "571386": {
+   "title": "large_animal_groan_growl.wav",
+   "author": "Vaporpup",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/571386/",
+   "preview": "https://cdn.freesound.org/previews/571/571386_11058236-hq.mp3"
+  },
+  "763026": {
+   "title": "Bear Angry Growl",
+   "author": "celldroid",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/763026/",
+   "preview": "https://cdn.freesound.org/previews/763/763026_1764719-hq.mp3"
+  },
+  "675895": {
+   "title": "S29-30 Body falls in hard snow.wav",
+   "author": "craigsmith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/675895/",
+   "preview": "https://cdn.freesound.org/previews/675/675895_2524442-hq.mp3"
+  },
+  "592379": {
+   "title": "Ski passby",
+   "author": "cribbler",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/592379/",
+   "preview": "https://cdn.freesound.org/previews/592/592379_3728489-hq.mp3"
+  },
+  "877979": {
+   "title": "Whoosh Flutter Wings",
+   "author": "Qvantor",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/877979/",
+   "preview": "https://cdn.freesound.org/previews/877/877979_19512113-hq.mp3"
+  },
+  "588558": {
+   "title": "Pic-de-bure-lagopedes.wav",
+   "author": "aurelien.leveque",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/588558/",
+   "preview": "https://cdn.freesound.org/previews/588/588558_2530593-hq.mp3"
+  },
+  "486554": {
+   "title": "Moose_Elk.mp3",
+   "author": "gleith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/486554/",
+   "preview": "https://cdn.freesound.org/previews/486/486554_2795485-hq.mp3"
+  },
+  "250191": {
+   "title": "Elk 7.wav",
+   "author": "Hyperionn",
+   "license": "CC BY 4.0",
+   "page": "https://freesound.org/s/250191/",
+   "preview": "https://cdn.freesound.org/previews/250/250191_4592890-hq.mp3"
+  },
+  "121531": {
+   "title": "tracked vehicle.wav",
+   "author": "cognito perceptu",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/121531/",
+   "preview": "https://cdn.freesound.org/previews/121/121531_57789-hq.mp3"
+  },
+  "679941": {
+   "title": "blizzard looped.aif",
+   "author": "m0ments",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/679941/",
+   "preview": "https://cdn.freesound.org/previews/679/679941_9393014-hq.mp3"
+  },
+  "263134": {
+   "title": "chairlift.aif",
+   "author": "dmartinp",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/263134/",
+   "preview": "https://cdn.freesound.org/previews/263/263134_2174585-hq.mp3"
+  },
+  "496244": {
+   "title": "Footsteps in the deep snow.wav",
+   "author": "tosha73",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/496244/",
+   "preview": "https://cdn.freesound.org/previews/496/496244_10725617-hq.mp3"
+  },
+  "775014": {
+   "title": "Snow - Collapse and fall",
+   "author": "Vrymaa",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/775014/",
+   "preview": "https://cdn.freesound.org/previews/775/775014_13973196-hq.mp3"
+  }
+ },
+ "sounds": {
+  "burst": {
+   "level": 0.16,
+   "parts": [
+    {
+     "from": "775014",
+     "at": [
+      29.6,
+      31.9
+     ],
+     "out": 0.4
+    }
+   ]
+  },
+  "roar": {
+   "level": 0.2,
+   "parts": [
+    {
+     "from": "519599",
+     "at": [
+      9.2,
+      12.5
+     ],
+     "high": 60,
+     "out": 0.5
+    }
+   ]
+  },
+  "growl": {
+   "level": 0.16,
+   "parts": [
+    {
+     "from": "571386",
+     "at": [
+      0.15,
+      1.45
+     ],
+     "high": 50,
+     "out": 0.35
+    }
+   ]
+  },
+  "lunge": {
+   "level": 0.2,
+   "parts": [
+    {
+     "from": "763026",
+     "at": [
+      2.7,
+      3.7
+     ],
+     "high": 60,
+     "out": 0.3
+    }
+   ]
+  },
+  "knock": {
+   "level": 0.22,
+   "parts": [
+    {
+     "from": "675895",
+     "at": [
+      16.58,
+      17.3
+     ],
+     "out": 0.3
+    }
+   ]
+  },
+  "miss": {
+   "level": 0.14,
+   "parts": [
+    {
+     "from": "592379",
+     "at": [
+      0.15,
+      1.4
+     ],
+     "out": 0.4
+    }
+   ]
+  },
+  "birds": {
+   "level": 0.12,
+   "parts": [
+    {
+     "from": "877979",
+     "at": [
+      0.05,
+      1.3
+     ],
+     "out": 0.3
+    },
+    {
+     "from": "588558",
+     "at": [
+      16.0,
+      17.9
+     ],
+     "high": 300,
+     "gain": 9,
+     "delay": 0.25,
+     "out": 0.4
+    }
+   ]
+  },
+  "moose": {
+   "level": 0.16,
+   "parts": [
+    {
+     "from": "486554",
+     "at": [
+      0.85,
+      1.95
+     ],
+     "out": 0.25
+    }
+   ]
+  },
+  "elk": {
+   "level": 0.12,
+   "parts": [
+    {
+     "from": "250191",
+     "at": [
+      0.0,
+      2.9
+     ],
+     "high": 120,
+     "out": 0.5
+    }
+   ]
+  },
+  "cat": {
+   "level": 0.07,
+   "parts": [
+    {
+     "from": "121531",
+     "at": [
+      0.0,
+      3.4
+     ],
+     "low": 2500,
+     "in": 0.9,
+     "out": 1.1
+    }
+   ]
+  },
+  "wind": {
+   "level": 0.1,
+   "parts": [
+    {
+     "from": "679941",
+     "at": [
+      0.0,
+      4.5
+     ],
+     "in": 1.0,
+     "out": 1.5
+    }
+   ]
+  },
+  "lift": {
+   "level": 0.08,
+   "parts": [
+    {
+     "from": "263134",
+     "at": [
+      2.4,
+      5.4
+     ],
+     "in": 0.6,
+     "out": 0.8
+    }
+   ]
+  },
+  "stash": {
+   "level": 0.14,
+   "parts": [
+    {
+     "from": "496244",
+     "at": [
+      10.95,
+      11.6
+     ],
+     "out": 0.25
+    }
+   ]
+  }
+ }
+}

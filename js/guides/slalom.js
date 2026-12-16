@@ -7,6 +7,9 @@
 import { clip, pair, fieldClip, medalRow, DRIVE } from '../games/slalomclip.js';
 import { sigOf, lastCourse, courseName, courseKey, FEATURES, PENALTY } from '../games/slalom.js';
 import { stats } from '../core/store.js';
+import { drawSpecimen } from '../games/slalomvisitart.js';
+import * as BR from '../games/slalomwildart.js';
+import * as TR from '../games/slalomtrees.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const words = n => ['zero', 'one', 'two', 'three', 'four', 'five'][n] || String(n);
@@ -67,6 +70,37 @@ const fieldTips = () => FIELD.map(([sig, f, say]) => ({ sig, f, say, n: courseOf
     node: () => (met(e.n) ? fieldClip(e.n, e.sig, e.say, { alt: FEATURES[e.f].how }) : el('div', 'slc-locked', `You’ll see this on ${courseName(e.n)}.`)),
   }));
 
+// The Open hill's wild things: each drawn by the game's own painter, still, with a line or two.
+// They open once you've skied the Open hill.
+const WILD_FIELD = [
+  ['den', 'Grizzly den', ['A soft drift on your line can be a den.']],
+  ['bear', 'Grizzly', ['She wakes as you pass.', 'Turn hard just as she leaps.']],
+  ['moose', 'Moose', ['They walk across. Go round behind.']],
+  ['elk', 'Elk', ['A few at a time. Go round behind.']],
+  ['cat', 'Groomer', ['At night, on one side. Its corduroy is fast.', 'Don’t hit the groomer.']],
+  ['hut', 'Warming hut', ['Ski through its yard.', 'You get back a chance you lost.']],
+  ['stash', 'Powder stash', ['Go in at the top, behind the trees.', 'Gold gates add to your score.']],
+  ['well', 'Tree wells', ['High up, deep snow rings each fir.', 'It grabs your skis. Give firs room.']],
+  ['birds', 'Ptarmigan', ['They fly up as you pass. Just to see.']],
+  ['fox', 'Fox', ['Ski well and one may run with you.']],
+];
+const STILL = { birds: 1.3, bear: 0.4, fox: 0.3 };
+function specimenFig(kind, say, alt) {
+  const fig = el('figure', 'slc-fig');
+  fig.setAttribute('role', 'img'); fig.setAttribute('aria-label', alt);
+  const W = 280, H = 160, dpr = Math.min(3, (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1);
+  const c = el('canvas'); c.width = W * dpr; c.height = H * dpr; c.style.width = '100%'; c.style.maxWidth = W + 'px'; c.style.borderRadius = '12px'; c.style.display = 'block';
+  const g = c.getContext('2d');
+  if (g) { g.scale(dpr, dpr); drawSpecimen(g, W, H, kind, STILL[kind] ?? 1, false, BR, TR); }
+  fig.append(c);
+  for (const line of say) fig.append(el('p', 'slc-say', line));
+  return fig;
+}
+const wildTips = () => {
+  const open = (stats.get('slalom-open') || {}).played > 0;
+  return WILD_FIELD.map(([kind, head, say]) => ({ head, node: () => (open ? specimenFig(kind, say, `${head}: ${say.join(' ')}`) : el('div', 'slc-locked', 'You’ll see this out on the Open hill.')) }));
+};
+
 // Three levels (Jack's pick 14a) and the field guide as a fourth tab. No puzzles.
 const levels = () => [
   { name: 'Beginner', tips: [
@@ -82,7 +116,7 @@ const levels = () => [
     tip('On moguls, turn in the dips.', { course: 16, from: 1, to: 4 }, DRIVE.late(20), 'Late'),
     tip('On the wall, turn early and round.', { course: 28, from: 2, to: 5 }, DRIVE.late(20), 'Late'),
   ] },
-  { name: 'Field guide', mark: '❄', tips: fieldTips() },
+  { name: 'Field guide', mark: '❄', tips: [...fieldTips(), ...wildTips()] },
 ];
 
 export const guide = {
