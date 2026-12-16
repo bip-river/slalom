@@ -51,20 +51,32 @@ test('saves and backups are kept under the app\'s own name', async () => {
   assert.match(read('js/core/backup.js'), /const KIND = 'slalom-backup';/);
 });
 
-test('Slalom\'s own Score comes first, and every Score\'s recordings are here', async () => {
-  const { SCORES } = await import('../js/scores/index.js');
-  const { banksOf } = await import('../js/core/recordings.js');
-  const { LEADS, dress } = await import('../js/core/sound.js');
-  assert.equal(Object.keys(SCORES)[0], 'crisp');
-  const m = JSON.parse(read('audio/manifest.json'));
-  for (const S of Object.values(SCORES)) {
-    const need = new Set(banksOf(S));
-    for (const v of S.leads || []) if (LEADS[v]) for (const b of banksOf(dress(S, v))) need.add(b);
-    for (const b of need) {
-      assert.ok(m.banks[b], `${S.name} needs ${b}`);
-      for (const n of m.banks[b]) assert.ok(fs.existsSync(path.join(root, 'audio', n.file)), 'missing ' + n.file);
+test('every music set has every track and its loop, and the files are here', async () => {
+  const { SETS, TRACKS, DEFAULT_SET } = await import('../js/core/musicsets.js');
+  assert.ok(SETS[DEFAULT_SET]);
+  for (const [id, S] of Object.entries(SETS)) {
+    assert.ok(S.name && S.hint, id + ' has a name and a hint');
+    for (const t of TRACKS) {
+      const L = S.loops[t];
+      assert.ok(L && L.length === 4, `${id} ${t} has [loopStart, loopEnd, bpm, beat]`);
+      const [A, B, bpm, beat] = L;
+      assert.ok(A >= 0 && B - A > 40, `${id} ${t}: a loop over 40 s`);
+      assert.ok(bpm > 60 && bpm < 200 && beat >= 0 && beat < B, `${id} ${t}: tempo and a beat`);
+      assert.ok(Number.isInteger(S.key[t]) && Math.abs(S.key[t]) <= 6, `${id} ${t}: key shift`);
+      const f = path.join(root, 'audio/music', id, t + '.mp4');
+      assert.ok(fs.existsSync(f), 'missing ' + f);
+      assert.ok(fs.statSync(f).size > 100000, f + ' is too small');
     }
+    // medals have no music of their own (Jack, 2026-12-15): no stings, no finale
+    assert.deepEqual(fs.readdirSync(path.join(root, 'audio/music', id)).sort(), TRACKS.map(t => t + '.mp4').sort(), id + ' holds its tracks and nothing else');
   }
+});
+
+test('no code-made Scores, and no old instrument recordings, are left', async () => {
+  const { SCORES } = await import('../js/scores/index.js');
+  assert.deepEqual(Object.keys(SCORES), []);
+  assert.ok(!fs.existsSync(path.join(root, 'audio/manifest.json')));
+  assert.match(read('sw.js'), /\(m4a\|mp4\)/, 'sw.js keeps the music files');
 });
 
 test('Slalom\'s feel: a tap for each gate, the jump and a fall', async () => {

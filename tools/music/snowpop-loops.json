@@ -1,0 +1,211 @@
+{
+ "Lodge": {
+  "file": "Lodge",
+  "loopStart": 45.07,
+  "loopEnd": 144.24,
+  "beats": 158,
+  "bpm": 95.593,
+  "len": 99.17,
+  "dur": 178.7,
+  "align": 0.441,
+  "fixed": true
+ },
+ "Green run": {
+  "file": "Green run",
+  "loopStart": 38.27,
+  "loopEnd": 137.13998,
+  "beats": 194,
+  "bpm": 117.73,
+  "len": 98.87,
+  "dur": 158.0,
+  "align": -0.546,
+  "fixed": true
+ },
+ "Blue run": {
+  "file": "Blue run",
+  "loopStart": 35.67,
+  "loopEnd": 127.04,
+  "beats": 197,
+  "bpm": 129.364,
+  "len": 91.37,
+  "dur": 170.0,
+  "align": 0.275,
+  "fixed": true
+ },
+ "Black run": {
+  "file": "Black run",
+  "loopStart": 34.55129,
+  "loopEnd": 105.13402,
+  "beats": 160,
+  "bpm": 136.011,
+  "len": 70.58,
+  "dur": 158.0,
+  "align": 0.47,
+  "score": 0.617,
+  "chroma": 0.986,
+  "mfcc": 17.8,
+  "loud_dB": 0.4099999964237213,
+  "bright_Hz": 7,
+  "edge_dB": 0.0,
+  "alts": [
+   [
+    0.609,
+    35.87,
+    106.46
+   ],
+   [
+    0.6,
+    34.11,
+    104.7
+   ],
+   [
+    0.592,
+    35.43,
+    106.02
+   ]
+  ]
+ },
+ "Double black": {
+  "file": "Double black",
+  "loopStart": 30.221,
+  "loopEnd": 109.47708,
+  "beats": 190,
+  "bpm": 143.838,
+  "len": 79.26,
+  "dur": 148.7,
+  "align": 0.331,
+  "fixed": true
+ },
+ "Backcountry": {
+  "file": "Backcountry",
+  "loopStart": 98.847,
+  "loopEnd": 158.12665,
+  "beats": 98,
+  "bpm": 99.191,
+  "len": 59.28,
+  "dur": 178.0,
+  "align": 0.859,
+  "fixed": true
+ },
+ "Spring": {
+  "file": "Spring",
+  "loopStart": 37.17498,
+  "loopEnd": 138.85481,
+  "beats": 190,
+  "bpm": 112.117,
+  "len": 101.68,
+  "dur": 172.0,
+  "align": 0.476,
+  "fixed": true
+ },
+ "Open hill": {
+  "file": "Open hill",
+  "loopStart": 36.01415,
+  "loopEnd": 83.99848,
+  "beats": 96,
+  "bpm": 120.039,
+  "len": 47.98,
+  "dur": 98.0,
+  "align": 0.93,
+  "score": 0.436,
+  "chroma": 0.97,
+  "mfcc": 23.2,
+  "loud_dB": 0.07999999821186066,
+  "bright_Hz": 81,
+  "edge_dB": 0.38999998569488525,
+  "alts": [
+   [
+    0.412,
+    35.02,
+    83.01
+   ],
+   [
+    0.349,
+    35.5,
+    83.5
+   ],
+   [
+    0.347,
+    34.5,
+    82.5
+   ]
+  ]
+ },
+ "Dawn remix": {
+  "file": "Dawn remix",
+  "loopStart": 42.0049,
+  "loopEnd": 133.31906,
+  "beats": 192,
+  "bpm": 126.158,
+  "len": 91.31,
+  "dur": 170.8,
+  "align": 0.91,
+  "score": 0.506,
+  "chroma": 0.975,
+  "mfcc": 21.5,
+  "loud_dB": 0.019999999552965164,
+  "bright_Hz": 62,
+  "edge_dB": 0.4399999976158142,
+  "alts": [
+   [
+    0.46,
+    42.49,
+    133.79
+   ],
+   [
+    0.447,
+    41.52,
+    132.84
+   ],
+   [
+    0.445,
+    41.05,
+    132.38
+   ]
+  ]
+ },
+ "Dusk remix": {
+  "file": "Dusk remix",
+  "loopStart": 34.99246,
+  "loopEnd": 105.57688,
+  "beats": 160,
+  "bpm": 136.007,
+  "len": 70.58,
+  "dur": 159.0,
+  "align": 0.332,
+  "score": 0.634,
+  "chroma": 0.983,
+  "mfcc": 20.7,
+  "loud_dB": 0.05000000074505806,
+  "bright_Hz": 12,
+  "edge_dB": 0.07000000029802322,
+  "alts": [
+   [
+    0.63,
+    35.87,
+    106.46
+   ],
+   [
+    0.626,
+    34.55,
+    105.14
+   ],
+   [
+    0.615,
+    35.43,
+    106.02
+   ]
+  ]
+ },
+ "Night remix": {
+  "file": "Night remix",
+  "loopStart": 30.906,
+  "loopEnd": 121.66867,
+  "beats": 217,
+  "bpm": 143.451,
+  "len": 90.76,
+  "dur": 148.8,
+  "align": 0.889,
+  "fixed": true
+ }
+}
