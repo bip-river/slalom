@@ -18,7 +18,7 @@ import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');
