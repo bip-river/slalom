@@ -68,6 +68,12 @@ export const STEERED = { ...STEER };
 //   stumble  how deep into a tree or rock a skier can graze it and stay up, losing some speed
 //            (0: any touch is a fall)
 export const FALL = { slide: 1, stumble: 0.8 };
+// Up from a fall and met a ramp before she's back to `back` of the hill's pace: the ramp throws her
+// at the hill's pace, as if she'd come at it at speed (Jack, 2026-12-15 9:52 PM MT: from a standstill
+// she landed short of the zone or on what the jump clears). on: false is as through 0.12.0.
+export const RISE_JUMP = { on: true, back: 0.9 };
+export const RISE_JUMP_V1 = { ...RISE_JUMP, on: false };
+export const setRiseJump = o => Object.assign(RISE_JUMP, o);
 // How big a tree or rock is to hit: as big as it is drawn, so a big pine is bigger to hit than
 // a small one (Jack's pick, 2026-12-12). tower: how near a lift tower's middle counts as hitting it.
 export const HIT = { tower: 2 };

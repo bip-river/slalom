@@ -249,3 +249,24 @@ test('open hill: up top, a fir\'s well grabs your skis', () => {
   T.x = t2.x + t2.r + 1; T.y = t2.y;
   assert.notEqual(M.under(T), 'well', 'not lower down');
 });
+
+test('a ramp met just up from a fall throws her at the hill\'s pace (Jack, Dec 15: RISE_JUMP); off, from a standstill', () => {
+  const run = on => {
+    M.setRiseJump({ on });
+    const S = M.newRun('open', 0, 4242, { free: true, cap: 700 });
+    for (let i = 0; i < 60 * 120 && !(S.ramps || []).some(r => r.y > S.y + 30); i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); }
+    const r = S.ramps.find(q => q.y > S.y + 30);
+    // as if just up from a fall a little above the ramp, standing still
+    S.y = r.y - 8; S.x = r.x; S.tx = r.x; S.speed = 0; S.vx = 0; S.risen = true;
+    while (S.gates[S.next] && S.gates[S.next].y < S.y) S.next++;
+    let jumped = null;
+    for (let i = 0; i < 60 * 3 && !jumped; i++) { M.steer(S, r.x); for (const e of M.step(S, 1 / 60)) if (e.jump) jumped = { speed: S.speed, air: S.air, pace: M.grade(S, (S.from || 0) + M.passed(S)).speed }; }
+    M.setRiseJump({ on: true });
+    return jumped;
+  };
+  const a = run(true), b = run(false);
+  assert.ok(a && b, 'met the ramp both ways');
+  assert.ok(a.speed >= a.pace - 1e-6, `on: at pace (${a.speed.toFixed(1)} vs ${a.pace.toFixed(1)})`);
+  assert.ok(b.speed < 0.5 * b.pace, `off: slow (${b.speed.toFixed(1)})`);
+  assert.ok(a.air > b.air * 1.5, 'on: a full flight');
+});
