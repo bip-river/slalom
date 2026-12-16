@@ -29,7 +29,7 @@ import * as CARD from './slalomcards.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
   BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
-  dayOf, freeOn, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
+  dayOf, freeOn, freePace, FREE, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
@@ -204,7 +204,7 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
-    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? null : { from: this.openFrom() });
+    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
@@ -262,7 +262,7 @@ export default class Slalom {
   intro() {
     const S = this.S, s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
-      if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like.';
+      if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like, at the pace you pick.';
       return `${CHANCES} chances: a missed gate or a fall uses one.${S.from ? ` The ${fmtNum(S.from)} gates above count toward your score.` : ''}`;
     }
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
@@ -324,7 +324,12 @@ export default class Slalom {
   openCard() {
     const S = this.S, box = el('div', { class: 'sl-start' });
     box.append(this.freeSwitch().firstChild);
-    if (S.free) return box;
+    if (S.free) {
+      // FREE: the pace it holds at
+      box.append(el('div', { class: 'sl-from-label', text: 'Pace' }));
+      box.append(this.segRow('sl-free sl-from', 'Pace', FREE.paces.map(([n, name]) => [n, name, (S.cap || FREE.cap) === n]), n => this.setFreePace(n)));
+      return box;
+    }
     const st = stats.get('slalom-open'), starts = openStarts(st.bestScore);
     if (starts.length > 1) {
       box.append(el('div', { class: 'sl-from-label', text: 'Start at' }));
@@ -344,6 +349,11 @@ export default class Slalom {
     }
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
     return el('div', { class: 'sl-start' }, row);
+  }
+  setFreePace(n) {
+    store.set('opt:slalom:freePace', n | 0);
+    if (this.mode !== 'open' || (this.S && this.S.started && !this.S.ended)) { this.draw(0); return; }
+    this.newRun();
   }
   setFree(free) {
     store.set('opt:slalom:free', !!free);

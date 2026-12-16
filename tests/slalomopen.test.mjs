@@ -22,10 +22,26 @@ test('open hill: climbs past Double black to gate 350, then holds (Jack, Dec 15:
   assert.equal(at(90).t, 1);
   assert.ok(at(160).t > 1.1 && at(160).t < 1.25, 'Double black starts at gate 160: ' + at(160).t);
   assert.ok(at(230).t > at(160).t && at(230).t < at(300).t && at(300).t < M.OPEN_CLIMB.top, 'still climbing at 230 and 300: ' + at(230).t);
-  assert.ok(Math.abs(at(350).t - M.OPEN_CLIMB.top) < 1e-9 && at(500).t === at(350).t && at(500).speed === at(350).speed, 'holds');
+  assert.ok(Math.abs(at(350).t - M.OPEN_CLIMB.top) < 1e-9 && at(500).t === at(350).t, 'the climb holds its t');
   assert.ok(at(350).width < at(230).width && at(350).speed > at(230).speed && at(230).speed > at(90).speed + 10);
+  // past the climb (EXPERT, Jack Dec 15 8:08 PM MT): faster and narrower to gate 1500, the gates no further apart, then held
+  const E = M.EXPERT, top = at(E.to);
+  assert.ok(Math.abs(top.speed - at(350).speed - E.fast) < 1e-9 && Math.abs(top.width / at(350).width - E.wide) < 1e-9 && top.dy === at(350).dy, 'expert top: ' + JSON.stringify(top));
+  assert.ok(at(900).speed > at(350).speed && at(900).speed < top.speed && at(3000).speed === top.speed, 'climbs, then holds');
+  M.setExpert({ on: false });
+  try { assert.ok(at(500).speed === at(350).speed, 'off: as 0.12.0'); } finally { M.setExpert({ on: true }); }
   const F = M.newRun('open', 0, 1); F.free = true;
   assert.equal(M.gradeOf(F, 400).speed, M.gradeOf(F, M.FREE.cap).speed, 'Free ride settles at an easy pace');
+});
+
+test('open hill: Free ride holds the pace you pick, and past Blue starts there (Jack, Dec 15: "cruise, but pick your pace")', () => {
+  for (const [cap] of M.FREE.paces) {
+    const F = M.newRun('open', 0, 3, { free: true, cap });
+    assert.ok(F.free && F.cap === cap && (F.from || 0) === (cap > M.FREE.cap ? cap : 0), 'starts: ' + cap + ' from ' + F.from);
+    assert.equal(M.gradeOf(F, cap + 900).speed, M.gradeOf(F, cap).speed, 'holds at ' + cap);
+  }
+  const X = M.newRun('open', 0, 3, { free: true, cap: 1500 }), D = M.newRun('open', 0, 3, { free: true, cap: 160 });
+  assert.ok(M.gradeOf(X, 2000).speed > M.gradeOf(D, 2000).speed + 15, 'Extreme is far faster than Double black');
 });
 
 test('open hill: a run started deeper down goes at that pace from the start', () => {
