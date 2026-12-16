@@ -1,24 +1,18 @@
 // Settings: one page for everything that is not a game (it began as the arcade's
 // js/core/settings.js at 0.61.0).
-// Sound (volume, music, lead,
-// ambience), saves, and help, as grouped rows in the iPhone manner; Music and About
-// are pages of their own, reached by a row and left by the link at the top.
-// (The layout Jack chose: direction B, list of Scores, icons with words under them.)
+// Sound (music and sounds), play, saves, and help, as grouped rows in the iPhone manner; Music
+// and About are pages of their own, reached by a row and left by the link at the top.
+// Music is the choice of music set (core/music.js: Snow Pop, Alpine Jet Set), Jack, 2026-12-15.
 
 import { el } from './util.js';
 import * as S from './sound.js';
-import { ICONS, EMBLEMS, svg } from './soundart.js';
-import { PLAY_SUGGESTED } from '../scores/suggested.js';
-import { fitsOf, tierOf } from '../scores/fits.js';
 import { haptics } from './haptics.js';
 import { switches } from './switches.js';
 import { store } from './store.js';
 import { meter } from './framemeter.js';
+import { music, SETS } from './music.js';
 
-const { sound, LEVEL_NAMES, INSTRUMENTS, SCORES, LEADS } = S;
-// The single instruments the menu offers: a chosen few where sound.js names them.
-const strip = () => S.STRIP || Object.keys(INSTRUMENTS);
-const leadIcon = v => ICONS[(LEADS[v] && LEADS[v].icon) || v];
+const { sound } = S;
 
 // A small picture at the head of a row, so each is known at a glance.
 const ART = {
@@ -32,11 +26,14 @@ const ART = {
   tilt: '<rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/>',
   fix: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4.5 16.5l3 3 5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.500z"/>',
   gauge: '<path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l4-5"/>',
+  snowpop: '<path d="M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.6 5 12 7.4 14.4 5M9.6 19 12 16.6 14.4 19M4.9 11.1l3.3.9-.9 3.3M19.1 12.9l-3.3-.9.9-3.3"/>',
+  jetset: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2M12 18.2A6.2 6.2 0 0 1 5.8 12"/>',
 };
+export const SET_ART = ART;
 const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
 
 export function soundSummary() {
-  const name = sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name;
+  const name = SETS[music.set].name;
   return switches.music && switches.sounds ? name : switches.music ? `${name}, sounds off` : switches.sounds ? 'Music off' : 'Sound off';
 }
 
@@ -59,15 +56,9 @@ export function openSettings(ctx, page = 'home') {
 
   let marks = [];
   const redraw = () => { for (const m of marks) m(); if (ctx.onChange) ctx.onChange(); };
-  // A choice is heard at once: its opening plays. A Score whose recordings are still on
-  // their way plays its opening when they arrive.
-  let awaited = '';
-  const hear = fn => () => { fn(); sound.unlock(); if (sound.waiting) awaited = sound.waiting.id; else { awaited = ''; sound.play('deal'); } redraw(); };
-  const stop = sound.watch(() => {
-    if (!box.isConnected) { stop(); return; }
-    if (awaited && !sound.waiting) { const id = awaited; awaited = ''; if (sound.score === id && sound.playing) sound.play('deal'); }
-    redraw();
-  });
+  // A choice is heard at once (the music carries on; a new set plays where you are).
+  const hear = fn => () => { fn(); sound.unlock(); redraw(); };
+  const stop = music.watch(() => { if (!box.isConnected) { stop(); return; } redraw(); });
 
   const group = (label, ...rows) => {
     const g = el('div', { class: 'set-group' }, rows.filter(Boolean));
@@ -110,17 +101,15 @@ export function openSettings(ctx, page = 'home') {
     home() {
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
       marks.push(() => {
-        const w = sound.waiting;
-        state.textContent = w ? `Downloading ${SCORES[w.id].name}…${w.total ? ` ${w.done} of ${w.total}` : ''}`
-          : sound.failed ? (navigator.onLine === false ? `Connect to the internet to download ${SCORES[sound.failed].name}. You only need to do this once.` : `Couldn’t download ${SCORES[sound.failed].name}. Choose it again in Music to retry.`) : '';
+        state.textContent = music.failed ? (navigator.onLine === false ? 'Connect to the internet to download the music. You only need to do this once.' : 'Couldn’t download the music. It tries again by itself.') : '';
         state.hidden = !state.textContent;
       });
       return ['Settings', [
         ...group('Sound',
           // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
-          toggle('Music', 'Plays under every run', () => switches.music, hear(() => switches.setMusic(!switches.music)), 'music'),
-          toggle('Sounds', 'Skis, gates and the notes you play', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
-          row(ctx.game ? `Music for ${ctx.game.name}` : 'Choose the music', () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name), () => go('music'), { art: 'music' }),
+          toggle('Music', 'Plays all the time', () => switches.music, () => { switches.setMusic(!switches.music); sound.unlock(); redraw(); }, 'music'),
+          toggle('Sounds', 'Gates, falls, jumps and taps', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
+          row('Music', () => SETS[music.set].name, () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),
@@ -151,83 +140,22 @@ export function openSettings(ctx, page = 'home') {
     },
 
     music() {
-      const tip = ctx.game ? sound.suggested : '';
-      const score = (Sc, tag) => {
-        const small = el('small');
+      // The music sets (Jack's pick 7a, 2026-12-15): each a whole set of tracks for every place
+      // in the game. Tapping one switches at once, so you hear it where you are.
+      const choice = id => {
+        const X = SETS[id], small = el('small');
         const b = el('button', { class: 'set-row set-score own-sound', type: 'button', role: 'radio' });
-        b.innerHTML = svg(EMBLEMS[Sc.id], 40);
-        b.append(el('span', { class: 'set-name' }, el('em', { text: Sc.name }), tag ? el('b', { class: 'set-tag', text: tag }) : null, small), el('span', { class: 'set-check', 'aria-hidden': 'true' }));
+        b.append(pic(id), el('span', { class: 'set-name' }, el('em', { text: X.name }), small), el('span', { class: 'set-check', 'aria-hidden': 'true' }));
         marks.push(() => {
-          const w = sound.waiting;
-          b.setAttribute('aria-checked', String(sound.score === Sc.id));
-          small.textContent = w && w.id === Sc.id ? `Downloading…${w.total ? ` ${w.done} of ${w.total}` : ''}`
-            : sound.failed === Sc.id ? (navigator.onLine === false ? 'Connect to the internet, then tap again' : 'Couldn’t download. Tap to try again.') : Sc.players;
+          b.setAttribute('aria-checked', String(music.set === id));
+          small.textContent = X.hint + (X.draft ? ' · first takes, new ones coming' : '');
         });
-        b.addEventListener('click', hear(() => sound.setScore(Sc.id)));
+        b.addEventListener('click', () => { music.setSet(id); if (!switches.music) switches.setMusic(true); sound.unlock(); redraw(); });
         return b;
       };
-      // Fine-tuning for the Score that plays: its lead instrument and the ones it can be
-      // swapped for (the first is the one it was written for), and the balance between your
-      // notes and the band. Shown only while a Score plays.
-      const leadTitle = el('span'), leads = el('div', { class: 'set-picks', role: 'radiogroup', 'aria-label': 'Lead instrument' });
-      const lead = el('div', { class: 'set-row set-tall' }, leadTitle, leads);
-      let leadFor = null;
-      marks.push(() => {
-        const id = sound.score;
-        if (!id || leadFor === id) return;
-        leadFor = id;
-        const Sc = SCORES[id];
-        leadTitle.textContent = 'Lead instrument';
-        const own = marks.length;
-        leads.replaceChildren(...['', ...sound.leads].map(v => pick(
-          svg(v ? leadIcon(v) : Sc.leadIcon ? ICONS[Sc.leadIcon] : EMBLEMS[id], 28), v ? LEADS[v].name : Sc.leadName,
-          () => sound.score === id && sound.lead === v,
-          () => { sound.setLead(v); sound.unlock(); sound.demo('card'); setTimeout(() => sound.demo('card'), 380); setTimeout(() => sound.demo('card'), 760); redraw(); })));
-        for (const m of marks.slice(own)) m();
-      });
-      const range = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': 'You and the band' });
-      range.value = String(sound.balance);
-      range.addEventListener('input', () => { sound.unlock(); sound.setBalance(range.value); });
-      const band = el('label', { class: 'set-row' }, el('span', { class: 'set-what' }, 'You and the band', el('small', { text: 'Left: you. Right: the band.' })), range);
-      const tuneLabel = el('h3', { class: 'set-label' }), tune = el('div', { class: 'set-group' }, lead, band);
-      marks.push(() => { const id = sound.score; tuneLabel.hidden = tune.hidden = !id; band.hidden = !switches.music; if (id) tuneLabel.textContent = `Fine-tune ${SCORES[id].name}`; });
-
-      // In a game: its keepers first, the rest behind a "More" row, and the Scores that work
-      // against the game (scores/fits.js) not offered at all. From the game list, every
-      // Score, shelved by collection.
-      const where = ctx.game ? sound.game : '';
-      const keepers = where ? fitsOf(where).keep.filter(id => id !== tip && SCORES[id] && S.playsIn(id, where)) : [];
-      const shelves = new Map();
-      for (const Sc of Object.values(SCORES)) {
-        if (Sc.id === tip || (Sc.game && Sc.game !== sound.game)) continue;      // a game's own Score is offered only in its game
-        if (where && tierOf(Sc.id, where) !== 'more') continue;
-        const k = Sc.collection || 'Scores';
-        if (!shelves.has(k)) shelves.set(k, []);
-        shelves.get(k).push(score(Sc));
-      }
-      const shelved = [...shelves].flatMap(([name, rows]) => group(name, ...rows));
-      let more = shelved;
-      if (where && shelved.length) {
-        const count = [...shelves.values()].reduce((a, r) => a + r.length, 0);
-        const box2 = el('div', { class: 'set-more' }, shelved);
-        box2.hidden = !(sound.score && tierOf(sound.score, where) === 'more');   // open when what plays is in it
-        const b = row('More Scores', () => (box2.hidden ? String(count) : 'Show less'), () => { box2.hidden = !box2.hidden; b.setAttribute('aria-expanded', String(!box2.hidden)); redraw(); });
-        b.setAttribute('aria-expanded', String(!box2.hidden));
-        more = [...group('', b), box2];
-      }
-      // A single instrument and no Score: tucked behind a row at the foot of the page.
-      const one = el('div', { class: 'set-picks set-grid', role: 'radiogroup', 'aria-label': 'One instrument' }, strip().map(k => pick(
-        svg(ICONS[k], 30), INSTRUMENTS[k].name, () => !sound.score && sound.instrument === k, hear(() => { sound.setScore(''); sound.setInstrument(k); }))));
-      const oneBox = el('div', { class: 'set-group' }, el('div', { class: 'set-row set-tall' }, one));
-      oneBox.hidden = !!sound.score;                                            // open when one is what plays
-      const oneRow = row('One instrument, no Score', () => (oneBox.hidden ? '' : 'Show less'), () => { oneBox.hidden = !oneBox.hidden; oneRow.setAttribute('aria-expanded', String(!oneBox.hidden)); redraw(); });
-      oneRow.setAttribute('aria-expanded', String(!oneBox.hidden));
       return ['Music', [
-        ctx.game ? null : note(PLAY_SUGGESTED === 'all' ? 'Music for this screen. Each game keeps its own.' : 'Music for every game you haven’t set.'),
-        tuneLabel, tune,
-        ...(tip ? group(`For ${ctx.game.name}`, score(SCORES[tip], 'Suggested'), ...keepers.map(id => score(SCORES[id]))) : keepers.length ? group(`For ${ctx.game.name}`, ...keepers.map(id => score(SCORES[id]))) : []),
-        ...more,
-        ...group('', oneRow), oneBox,
+        note('A track for every run, the Open hill’s day and the menus. Tap one to hear it.'),
+        ...group('', ...Object.keys(SETS).map(choice)),
       ]];
     },
 
@@ -256,9 +184,9 @@ export function openSettings(ctx, page = 'home') {
         // Only what this app uses (Jack, 2026-12-14: no voices, frog or Orrery here; Slalom is
         // steered by touch, so no tilt test either).
         ...group('Credits',
-          fact('Recorded instruments', 'Versilian Studios, public domain'),
+          fact('Music', 'Snow Pop, Alpine Jet Set'),
           fact('Type', 'Jost, Libre Caslon Text')),
-        note('Instruments: VSCO 2 Community Edition and the Versilian Community Sample Library, released into the public domain (CC0). Notes were cut, shortened and blended.'),
+        note('Music: made for Slalom with Suno, then cut to loop.'),
         note('Type: Jost by Owen Earl and Libre Caslon Text by Impallari Type, both under the SIL Open Font License.'),
       ]];
     },

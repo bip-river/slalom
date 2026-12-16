@@ -21,6 +21,8 @@
 import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { music } from '../core/music.js';
+import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
@@ -386,7 +388,7 @@ export default class Slalom {
     this.banner.hide();
     this.hintState();
     this.stopCount();
-    const { each, first } = countPace(sound.beat);
+    const { each, first } = countPace(music.beat);
     let k = 3;
     this.counting = true;
     const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -472,7 +474,7 @@ export default class Slalom {
     const events = step(S, dt);
     const flying = S.air > 0;
     // How fast, four times a second: the music follows the speed (and a run counts as playing).
-    if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); }
+    if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); music.speed(S.down > 0 ? 0 : S.speed); }
     // in the air the thumb's spot drifts with the skier, so the next move counts from there
     if (aloft && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
@@ -663,6 +665,25 @@ export default class Slalom {
     });
   }
 
+  // What the music plays now (core/music.js asks four times a second): the run's track (the
+  // trail map: the Lodge), and how loud: full while you ski or count in, quieter on a start
+  // card, turned down while paused, and for the finish card.
+  musicScene() {
+    const S = this.S;
+    if (!S || this.mapEl) return { track: 'lodge', level: 'full' };
+    const track = trackFor(S);
+    if (S.ended) return { track, level: 'card' };
+    if (!this.loop.held) return { track, level: 'full', moving: true };
+    if (this.counting) return { track, level: 'full' };
+    return { track, level: S.started ? 'duck' : 'quiet' };
+  }
+  // A medal won (or a new best, or a goal): its sting over the turned-down track, bronze the
+  // shortest and Diamond the longest; the first medal on The Summit, the whole finale.
+  medalMusic(S, medalWon) {
+    if (medalWon > 0 && S.mode === 'course' && S.sig === 'summit' && !store.get('slalom:finale', false)) { store.set('slalom:finale', true); music.finale(); return; }
+    music.sting(medalWon || 1);
+  }
+
   end() {
     const S = this.S;
     haptics.dragging(false);
@@ -680,9 +701,9 @@ export default class Slalom {
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
-    // with the medal moment's music, the finish line gets a small sound and the fanfare waits for the card
+    // the medal's music waits for the card (a sting from the music set: medalMusic())
     const fanfare = timed(S);
-    sound.play(fanfare ? 'clear' : rec.best ? 'win' : timed(S) ? 'clear' : 'over', { delay: 0.25 });
+    if (!timed(S) && rec.best && !S.free) this.endT2 = setTimeout(() => { if (this.S === S) music.sting(2); }, 600);   // the Open hill: a new best
     this.endTimer = setTimeout(() => {
       if (this.dead || this.S !== S) return;
       if (S.practice) { this.practiceCard(S); return; }
@@ -703,7 +724,7 @@ export default class Slalom {
         bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         const won = fresh.filter(Boolean).length;
-        if (fanfare && (rec.medal > 0 || won || rec.best)) sound.play('win', { ending: 0, ceremony: true, medal: rec.medal > 0 ? have : 0, goals: won, best: rec.best, at, graded: true, crystal: false });
+        if (fanfare && (rec.medal > 0 || won || rec.best)) this.medalMusic(S, rec.medal > 0 ? have : 0);
         this.shell.dialog({
           title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,

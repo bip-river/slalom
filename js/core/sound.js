@@ -652,23 +652,26 @@ function hall(ac, id) {
   return buf;
 }
 
+// The music sets (core/music.js) play in many keys; the single instrument's five-note scale
+// moves with them, so the game's notes stay in tune with the track (sound.setKey()).
+let shift = 1;
 // One note of a stored instrument, worked out the first time it is needed.
 function sample(ac, id, i, vel, dur) {
-  const I = INSTRUMENTS[id], rate = ac.sampleRate;
+  const I = INSTRUMENTS[id], rate = ac.sampleRate, hz = SCALE[i] * shift;
   let layer = 1, need, key;
   if (I.shaped) {
     need = Math.round(dur * 100) / 100;
-    key = `${id}/${rate}/${i}/${need}`;
+    key = `${id}/${rate}/${hz.toFixed(2)}/${need}`;
   } else {
     // Length only cuts these notes short, so one long copy serves every length.
     layer = I.layers.reduce((a, b) => (Math.abs(b - vel) < Math.abs(a - vel) ? b : a));
     need = Math.min(LONGEST, Math.ceil(dur / 0.4 - 1e-6) * 0.4);
-    key = `${id}/${rate}/${i}/${layer}`;
+    key = `${id}/${rate}/${hz.toFixed(2)}/${layer}`;
   }
   let e = samples.get(key);
   if (e && e.dur >= need - 1e-6) { samples.delete(key); samples.set(key, e); return e; }
   if (e) { held -= e.buf.length; samples.delete(key); }
-  const data = I.make(SCALE[i], layer, need, rate);
+  const data = I.make(hz, layer, need, rate);
   const buf = ac.createBuffer(1, data.length, rate);
   buf.getChannelData(0).set(data);
   e = { buf, vel: layer, dur: need };
@@ -710,7 +713,7 @@ function ring(ac, id, t, i, vel, dur) {
   env.gain.setValueAtTime(1, t + dur - BOWL_RELEASE);
   env.gain.linearRampToValueAtTime(0, t + dur);
   let lead = 0;
-  INSTRUMENTS[id].parts(SCALE[i], dur).forEach((p, k) => {
+  INSTRUMENTS[id].parts(SCALE[i] * shift, dur).forEach((p, k) => {
     // The tones come in pairs that beat slowly against each other. Each pair starts
     // nearly in step, at its own point in the cycle, so every note begins at full
     // strength and no two notes beat alike.
@@ -1466,6 +1469,22 @@ export const sound = {
     if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
     return { ac: ctx, out: ctx.master || ctx.fader || ctx.destination };
   },
+  // The music sets (core/music.js): where a recorded track plays, { ac, out }, the live
+  // AudioContext and its fader (past the mixer: a finished recording needs no limiter, and the
+  // fade on leaving the app still reaches it), or null while there is no sound.
+  musicOut() {
+    if (!ctx || readLevel() === 'off' || gone()) return null;
+    return { ac: ctx, out: ctx.fader || ctx.destination };
+  },
+  // A track is playing: the audio must not rest. Called a few times a second while it does.
+  awake() {
+    if (!ctx || readLevel() === 'off' || gone()) return;
+    played = nowS();
+    if (ctx.state === 'suspended' && !stale) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* the next touch will */ } }
+  },
+  // The single instrument's key, in semitones from its own (D major's five notes).
+  setKey(semitones) { shift = Math.pow(2, (Number(semitones) || 0) / 12); },
+  get key() { return Math.round(12 * Math.log2(shift)); },
   // The open game's suggested Score, or ''.
   get suggested() { const id = SUGGESTED[game]; return id && SCORES[id] ? id : ''; },
   // The chosen Score's lead: '' is its own, or one of LEADS.

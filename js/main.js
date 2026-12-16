@@ -10,10 +10,10 @@ import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
-import { sound, INSTRUMENTS, SCORES, playsIn } from './core/sound.js';
-import { EMBLEMS, svg } from './core/soundart.js';
-import { fitsOf } from './scores/fits.js';
-import { openSettings } from './core/settings.js';
+import { sound } from './core/sound.js';
+import { music } from './core/music.js';
+import { SETS } from './core/musicsets.js';
+import { openSettings, SET_ART } from './core/settings.js';
 import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
@@ -170,7 +170,7 @@ const MENU_ART = {
 const art = name => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ART[name]}</svg>`;
 const isNew = it => /^New\b/.test(it.label);
 const isRestart = it => /^(Restart\b|Start (this \w+ )?again\b)/.test(it.label);
-const playingName = () => (sound.score ? SCORES[sound.score].name : INSTRUMENTS[sound.instrument].name);
+const playingName = () => SETS[music.set].name;
 let refreshMenu = null;     // redraws the open menu's choices, after a question it asked
 
 function menuSheet(title, items) {
@@ -287,37 +287,32 @@ function menuSheet(title, items) {
   return close;
 }
 
-// Music inside a game: a short shelf of pictures (Jack, 2026-12-10, "5a"): the Score suggested
-// for the game and up to four more that fit it. Settings (the gear) has the rest.
+// Music inside a run: the music sets as a short shelf of pictures (Jack, 2026-12-15, "7a").
+// Tapping one plays it at once, and turns Music on.
 function musicShelf(changed) {
   const back = takeBack();
-  const where = sound.game, tip = sound.suggested;
-  const ids = [tip, ...fitsOf(where).keep].filter((id, i, a) => id && a.indexOf(id) === i && SCORES[id] && playsIn(id, where)).slice(0, 5);
-  if (sound.score && !ids.includes(sound.score)) ids.splice(Math.min(ids.length, 4), 1, sound.score);   // what plays now is always on the shelf
   const s = scrim(false);
   s.classList.add('felt');
   const box = el('div', { class: 'sheet menu shelf', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Music' });
   const close = () => { stop(); closeNode(s); };
   s._back = back ? () => { close(); back(); } : close;
   const marks = [];
-  const cards = ids.map(id => {
+  const cards = Object.keys(SETS).map(id => {
     const small = el('small');
-    const b = el('button', { class: 'menu-act own-sound', type: 'button', role: 'radio', html: svg(EMBLEMS[id], 44) });
-    b.append(el('span', { text: SCORES[id].name }), small);
+    const pic = `<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ART[id]}</svg>`;
+    const b = el('button', { class: 'menu-act own-sound', type: 'button', role: 'radio', html: pic });
+    b.append(el('span', { text: SETS[id].name }), small);
     marks.push(() => {
-      const w = sound.waiting;
-      b.setAttribute('aria-checked', String(sound.score === id));
-      small.textContent = w && w.id === id ? 'Downloading…' : sound.failed === id ? 'Tap to try again' : id === tip ? 'Suggested' : '';
-      small.hidden = !small.textContent;
+      b.setAttribute('aria-checked', String(music.set === id && switches.music));
+      small.textContent = SETS[id].hint;
     });
-    b.addEventListener('click', () => { sound.setScore(id); sound.unlock(); if (!sound.waiting) sound.play('deal'); redraw(); });
+    b.addEventListener('click', () => { music.setSet(id); if (!switches.music) switches.setMusic(true); sound.unlock(); redraw(); });
     return b;
   });
   const redraw = () => { for (const m of marks) m(); if (changed) changed(); };
-  const stop = sound.watch(() => { if (!box.isConnected) { stop(); return; } redraw(); });
+  const stop = music.watch(() => { if (!box.isConnected) { stop(); return; } redraw(); });
   box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), navBar('Music', { back: back && s._back, close }),
-    el('div', { class: 'menu-hand n' + cards.length, role: 'radiogroup', 'aria-label': 'Music' }, cards),
-    el('p', { class: 'shelf-note', text: 'Every Score is in Settings, behind the gear.' }));
+    el('div', { class: 'menu-hand n' + cards.length, role: 'radiogroup', 'aria-label': 'Music' }, cards));
   redraw();
   s.append(box);
   swipeToClose(box, close);
@@ -583,7 +578,7 @@ function details() {
     title: 'Details',
     rows: [
       ['Version', VERSION],
-      ['Sound', `${sound.score ? SCORES[sound.score].name + (sound.playing ? '' : ' (not playing yet)') : INSTRUMENTS[sound.instrument].name}, volume ${sound.volume}, band ${sound.balance} (${sound.state})`],
+      ['Sound', `${SETS[music.set].name}${music.playing ? ' playing' : ''}${music.failed ? ' (' + music.failed + ')' : ''}, volume ${sound.volume} (${sound.state})`],
       ...(sound.trouble ? [['Sound problem', sound.trouble]] : []),
       ['Window', size(window.innerWidth, window.innerHeight)],
       ['Page', size(d.clientWidth, d.clientHeight)],
@@ -703,7 +698,7 @@ async function openGame(def) {
 }
 
 // A handle for the browser console and for automated checks.
-window.slalom = { get game() { return current ? current.game : null; }, version: VERSION, settings };
+window.slalom = { get game() { return current ? current.game : null; }, version: VERSION, settings, music };
 
 // ---------- wiring ----------
 
@@ -759,10 +754,19 @@ haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
 
-// Scores that use recordings: the chosen one's are fetched now, so they are ready by the
-// first touch; all the others a while later, so every Score then works offline.
-try { sound.prepare(); } catch { /* sound is never worth stopping the app for */ }
-setTimeout(() => { if (!document.hidden) sound.stockUp(); }, 12000);
+// Music: what plays where. Lodge whenever a page, the map or a shelf covers the run; under
+// the game's menu sheet a running track drops back; otherwise the game says (musicScene).
+// The track that will play first is fetched now, the rest of the set a little later.
+music.follow(() => {
+  if (overlay.querySelector('.set, .dialog.page, .shelf')) return { track: 'lodge' };
+  const scene = current && current.game.musicScene ? current.game.musicScene() : { track: 'lodge' };
+  if (scene.level === 'full' && overlay.querySelector('.sheet.menu')) return { ...scene, level: 'duck', moving: false };
+  return scene;
+});
+// Until the sound-effects round, the gate notes and taps play on one instrument, in the
+// track's key (music.js shifts it): the kalimba, the nearest to Crisp's xylophone.
+if (sound.instrument !== 'kalimba') sound.setInstrument('kalimba');
+try { music.prepare(); } catch { /* music is never worth stopping the app for */ }
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {

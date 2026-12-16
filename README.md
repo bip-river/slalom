@@ -1,7 +1,7 @@
 # Slalom
 
 Ski a slalom course through the gates: 32 set courses in six runs, Today's course, and the Open
-hill, with its own Score (Crisp), medals up to Diamond, a trail map and a ghost of your best run.
+hill, with its own recorded music (Snow Pop and Alpine Jet Set, a track for each run), medals up to Diamond, a trail map and a ghost of your best run.
 An installable web app for iPhone (Share, then Add to Home Screen), plain JavaScript with no
 build step. Works offline once loaded.
 
@@ -15,7 +15,7 @@ After adding or removing a file, run `node tools/offline.mjs` to rewrite the off
 ## Run it
 
     npm run serve          # http://localhost:8080
-    npm test               # the rules, the Score, the shell's own checks
+    npm test               # the rules, the music sets, the shell's own checks
     node tools/browser/app.mjs   # in a browser at phone size (Playwright + Chrome; see tools/browser/lib.mjs)
     npm run check          # every browser check, with the app served (tools/browser/all.mjs)
 
@@ -43,6 +43,6 @@ recording and font with its licence, for the store listing.
 
 ## Licence
 
-All rights reserved. See [LICENSE](LICENSE). The recordings in `audio/` and the fonts in
+All rights reserved. See [LICENSE](LICENSE). The music in `audio/` and the fonts in
 `assets/fonts/` carry their own licences (`audio/README.md`, SIL Open Font License); all are
 gathered in [credits.html](credits.html).

@@ -13,7 +13,7 @@ await page.mouse.move(box.x + 195, box.y + 400);
 await page.mouse.down();
 const read = () => page.evaluate(async () => {
   const { sound } = await import('./js/core/sound.js');
-  return { state: sound.state, playing: sound.playing, gates: window.slalom.game.S.made, ended: window.slalom.game.S.ended };
+  return { state: sound.state, playing: !!window.slalom.music.playing, gates: window.slalom.game.S.made, ended: window.slalom.game.S.ended };
 });
 await page.evaluate(async () => {
   const m = await import('./js/games/slalom.js');
