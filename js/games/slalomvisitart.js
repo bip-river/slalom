@@ -1,8 +1,8 @@
 // The Open hill's visitors, painted (slalomvisits.js moves them): ptarmigan, a fox, a moose or a
 // few elk, the groomer and its corduroy, a warming hut, a powder stash, and tree wells.
-// The groomer and the grizzly are seen from above and behind, as the skier is; the animals and the
-// hut stand up as the trees do (slalomfauna.js). The sun from the upper left, shadows down and to
-// the right. In hill units (u px each).
+// Seen from above and behind, as the skier and the grizzly are (the animals: slalomfauna.js); the
+// hut stands up as the trees do. The sun from the upper left, shadows down and to the right. In
+// hill units (u px each).
 
 import { herdOf, VISITS, DEER, FAUNA, HUT_SIZE, YARD } from './slalomvisits.js';
 
@@ -129,8 +129,8 @@ function yardLamp(g, u, i, time, calm, used) {
 function hidden(g, u, it, sx, sy, time) {
   for (let i = 0; i < it.n; i++) {
     const bx = sx(it.x + (hash(it.seed + i) - 0.5) * 6), by = sy(it.y + (hash(it.seed * 3 + i) - 0.5) * 3.5);
-    g.save(); g.translate(bx, by); g.scale(hash(it.seed * 5 + i) < 0.5 ? -1 : 1, 1);
-    FA.drawGrouseSitting(g, u * FAUNA.m * 1.5, { time, i, calm: false });
+    g.save(); g.translate(bx, by); g.rotate((hash(it.seed * 5 + i) < 0.5 ? Math.PI : 0) + (hash(it.seed * 7 + i) - 0.5) * 1.2);
+    FA.drawGrouseSittingAbove(g, u * FAUNA.m * 1.2, { time, i, calm: false });
     g.restore();
   }
 }
@@ -196,7 +196,7 @@ function deer(g, u, it, i, time, calm) {
   // (its feet keep pace with the snow going by under it: the walk dial, in metres)
   const walked = time * VISITS.moose.walk / FAUNA.m;
   g.save(); g.scale(dir, 1);
-  FA.drawDeer(g, u * FAUNA.m, { kind, bull, calf, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37, calm, time, i });
+  FA.drawDeerAbove(g, u * FAUNA.m, { kind, bull, calf, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37, calm, time, i });
   g.restore();
 }
 
@@ -260,12 +260,11 @@ function cat(g, u, it, time, calm) {
   g.fillStyle = '#fff6d8'; for (const sd of [-1, 1]) { g.beginPath(); g.roundRect((sd * 1.15 - 0.3) * u, 3.55 * u, 0.6 * u, 0.3 * u, 0.1 * u); g.fill(); }
 }
 
-// a red fox loping beside you, standing up as the trees do (slalomfauna.js), facing the way
-// she's heading across, her stride from her own gait clock
+// a red fox loping beside you, seen from above as you are (slalomfauna.js), turned the way she
+// runs, down the hill and a little across; her stride from her own gait clock
 function fox(g, u, it, time, calm) {
-  const dir = (it.vx || 0) < -0.5 ? -1 : 1;
-  g.save(); g.scale(dir * 1, 1);
-  FA.drawFox(g, u * FAUNA.m * 1.6, { ph: (it.gait || 0) * 0.42, calm, time });
+  g.save(); g.rotate(Math.atan2(Math.max(1, it.vy || 0), it.vx || 0));
+  FA.drawFoxAbove(g, u * FAUNA.m * 1.7, { ph: (it.gait || 0) * 0.42, calm, time });
   g.restore();
 }
 
@@ -340,8 +339,8 @@ export function drawFlying(g, u, S, it, sx, sy, calm) {
     const beat = calm ? 0.25 : (d % 1.1) < 0.7 ? (d * 9 + i * 0.3) % 1 : 0.62;
     const X = sx(x), Y = sy(y);
     g.fillStyle = `rgba(110,135,165,${0.22 * a / (1 + alt * 0.15)})`; g.beginPath(); g.ellipse(X + alt * 0.4 * u, Y + 0.2 * u, 0.9 * u, 0.25 * u, 0, 0, 7); g.fill();
-    g.save(); g.translate(X, Y - alt * u); g.scale(Math.sin(ang) < 0 ? -1 : 1, 1); g.globalAlpha = a;
-    FA.drawGrouseFlying(g, u * FAUNA.m * 1.5 * (1 + Math.min(0.4, d * 0.3)), { flap: beat, bank: -0.12 });
+    g.save(); g.translate(X, Y - alt * 0.3 * u); g.rotate(Math.PI / 2 - ang); g.globalAlpha = a;
+    FA.drawGrouseFlyingAbove(g, u * FAUNA.m * 1.2 * (1 + Math.min(0.4, d * 0.3)), { flap: beat });
     g.restore();
   }
 }
@@ -374,7 +373,7 @@ export function lightsOf(S, top, bottom) {
 // One wild thing on a patch of snow, w by h px, gently alive (time in seconds; calm: still).
 // kind: bear, den, moose, elk, cat, hut, stash, birds, fox, well.
 export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, TR = null) {
-  const Z = { bear: 1.5, den: 1.8, moose: 1.2, elk: 0.85, cat: 0.5, hut: 0.6, stash: 0.42, well: 1.1, birds: 2, fox: 1.3 };
+  const Z = { bear: 1.5, den: 1.8, moose: 1.3, elk: 0.9, cat: 0.5, hut: 0.6, stash: 0.42, well: 1.1, birds: 2, fox: 1.3 };
   const u = Math.min(w / 34, h / 20) * (Z[kind] || 1), sx = x => w / 2 + x * u, sy = y => h / 2 + y * u, top = -h / 2 / u - 4, bottom = h / 2 / u + 4;
   const sn = g.createLinearGradient(0, 0, w, h); sn.addColorStop(0, '#fbfcfe'); sn.addColorStop(1, '#e9eef5');
   g.fillStyle = sn; g.fillRect(0, 0, w, h);
@@ -383,8 +382,8 @@ export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, T
   const tree = (x, y) => { if (!TR) return; const o = { kind: 'tree', x: 40 + x, y: 4000 + y, r: 2.6 }; at(x, y, () => TR.drawTree(g, u, S, o, 1.3, 0, 1, 0)); };
   if (kind === 'bear' && BR) at(0, 0, () => BR.drawBear(g, u, { phase: 'run', face: 0.25, gait: t * 7, seed: 1 }, t, 1, calm));
   if (kind === 'den' && BR) at(0, 0, () => BR.drawDen(g, u, { state: 'sleep', n: 1 }, t, 2.4));
-  if (kind === 'moose') at(-1, 3.5, () => deer(g, u, { elk: false, dir: 1, seed: 1 }, 0, t, calm));
-  if (kind === 'elk') { const it = { elk: true, dir: -1, seed: 2 }; [[-7, 1], [0.5, 5], [8, 2.5]].forEach(([x, y], i) => at(x, y, () => deer(g, u, it, i, t, calm))); }
+  if (kind === 'moose') at(-1.5, 0, () => deer(g, u, { elk: false, dir: 1, seed: 1 }, 0, t, calm));
+  if (kind === 'elk') { const it = { elk: true, dir: -1, seed: 2 }; [[-7, -2], [0.5, 2], [8, -0.5]].forEach(([x, y], i) => at(x, y, () => deer(g, u, it, i, t, calm))); }
   if (kind === 'cat') { const it = { x: 0, y: 2, top: -60, seed: 1 }; corduroy(g, u, it, sx, sy, top, bottom); at(0, 3, () => cat(g, u, it, t, calm)); }
   if (kind === 'hut') {
     const it = { kind: 'hut', side: -1, x: 6, y: 9.5, hx: -5.5, hy: 2, seed: 2, used: false };
@@ -401,6 +400,6 @@ export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, T
     const k = t % 3.2, it = { kind: 'birds', x: 0, y: 2, n: 5, seed: 5, state: k < 1.2 ? 'hid' : 'up', at: 1.2, dir: 1 };
     if (it.state === 'hid') hidden(g, u, it, sx, sy, k); else drawFlying(g, u, { time: k }, it, sx, sy, calm);
   }
-  if (kind === 'fox') at(-1, 2, () => fox(g, u, { vx: 6, vy: 18, gait: t * 6 }, t, calm));
+  if (kind === 'fox') at(0, -1, () => fox(g, u, { vx: 6, vy: 18, gait: t * 6 }, t, calm));
   if (kind === 'well') { at(0, 4, () => drawWell(g, u, 0, 0, 2.6 + 2.4)); tree(0, 4); }
 }

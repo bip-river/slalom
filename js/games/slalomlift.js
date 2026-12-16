@@ -296,25 +296,12 @@ function bench(g, x, y, n) {
 }
 // what a station has besides the lift itself: which of these it has, and where (work: the side
 // away from the skiing), from its look: each station its own
+// (Jack, round 4: "the lift stations are much too busy". Since then each has only the lift, its
+// operator's hut, the ramp or the loading line, one sign and one floodlight; the patrol shack,
+// racks, map board, trail signs, scanners and bench are gone. Their painters stay below, unused.)
 export function extrasOf(end, look, work) {
-  const n = look.paint * 7 + look.hut * 3 + (end === 'top' ? 1 : 0), A = 3.6 * 2.8, w = work, U = look.up || -1, h = i => hash(n * 2.3 + i);
-  const out = [];
-  if (end === 'top') {
-    if (h(1) < 0.85) out.push({ what: 'patrol', x: w * (A + 15.5), y: -5.5 });
-    out.push({ what: 'map', x: w * (A + 3.4), y: 11.5 });
-    out.push({ what: 'signs', x: w * (A + 10), y: 11, dir: w });
-    if (h(2) < 0.7) out.push({ what: 'rack', x: w * (A + 13.5), y: 4.2 });
-    out.push({ what: 'flood', x: w * (A + 1.2), y: -8.5, h: 6.5 });
-  } else {
-    out.push({ what: 'rack', x: w * (A + 13.5), y: 2.6, len: h(4) < 0.5 ? 6.2 : 4.4 });
-    if (h(5) < 0.7) out.push({ what: 'map', x: w * (A + 17), y: 11.5 });
-    // (the ticket scanners where the maze begins, at its far end)
-    out.push({ what: 'scanners', x: U * A + w * 8.2 - (w < 0 ? 2.2 : 0), y: 9.4 });
-    if (h(6) < 0.65) out.push({ what: 'bench', x: w * (A + 11.5), y: 6.2 });
-    out.push({ what: 'flood', x: w * (A + 2), y: -6.5, h: 6.5 });
-    if (h(7) < 0.5) out.push({ what: 'flood', x: -w * (A + 3), y: -7.5, h: 6 });
-  }
-  return out.sort((a, b) => a.y - b.y);   // (drawn far to near)
+  const A = 3.6 * 2.8, w = work;
+  return [{ what: 'flood', x: w * (A + (end === 'top' ? 1.2 : 2)), y: end === 'top' ? -8.5 : -6.5, h: 6.5 }];
 }
 function paintExtras2(g, end, look, work, n, list) {
   for (const e of list) {
@@ -405,7 +392,6 @@ function paintStation(g, end, look, k, work = 1) {
     g.restore();
     // its signs: which way to ski off, and (uphill, on the line) raise the bar
     board(g, out ? rx - U * 6.5 : work * 6, r0 + 2.2, 'UNLOAD', '#e8c23a', '#1c1917', 4.6, fl);
-    board(g, rx, -14.5, 'RAISE BAR', '#f6f3ea', hex(dim(P.main, 0.8)), 5.2, 0, 1.2);
   } else {
     // the loading line on the snow under the up cable, and a loading carpet on a detachable
     const lx = rx, ly = 0.8;
@@ -417,7 +403,7 @@ function paintStation(g, end, look, k, work = 1) {
     g.fillStyle = '#c8322a'; g.fillRect(lx - 2.8, ly - 0.15, 5.6, 0.4);
     g.fillStyle = '#e8eef5'; g.fillRect(lx - 2.8, ly - 1.1, 5.6, 0.12);   // the "wait here" line behind it
     // the maze where you wait: ropes on bamboo, switching back and forth, out on the work side
-    const o = work, mz = [[lx + o * 0.6, ly + 4.2], [lx + o * 6.6, ly + 4.2], [lx + o * 6.6, ly + 6.2], [lx - o * 1.5, ly + 6.2], [lx - o * 1.5, ly + 8.2], [lx + o * 6.6, ly + 8.2]];
+    const o = work, mz = [[lx + o * 0.6, ly + 4.2], [lx + o * 6.6, ly + 4.2], [lx + o * 6.6, ly + 6.2], [lx + o * 0.6, ly + 6.2]];
     g.lineCap = 'round';
     for (let i = 1; i < mz.length; i++) {
       const [ax, ay] = mz[i - 1], [bx, by] = mz[i];
@@ -430,14 +416,12 @@ function paintStation(g, end, look, k, work = 1) {
     }
     // a few riders waiting their turn in the maze, skis on, poles planted
     const JACKETS = [[200, 70, 52], [52, 92, 150], [236, 186, 60], [70, 130, 96], [150, 80, 160]];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       if (hash(n * 3.1 + i) < 0.3) continue;
       const row = i % 2, px = lx + o * (0.6 + 1.4 + 1.6 * i + (row ? 0 : 0.4)), py = ly + 5.3 + row * 2.0;
       waiter(g, px, py, JACKETS[Math.floor(hash(n + i * 7.7) * JACKETS.length)], JACKETS[Math.floor(hash(n + i * 3.3) * JACKETS.length)]);
     }
     board(g, lx - o * 5.2, ly + 1.6, 'LOAD', '#c8322a', '#fbf6e8', 3.6, o);
-    // the lift's name board, by the maze
-    board(g, lx + o * 4, ly + 12.6, `${name} ${look.kind === 'double' ? '2' : look.kind === 'triple' ? '3' : look.kind === 'quad' ? '4' : '6'}`, hex(P.main), '#fbf6e8', 6.6, 0, 1.4);
   }
   // the operator's hut on the work side, its window on the line
   hut(g, work * (A + 6.2), -0.6, look.hut, n, P);

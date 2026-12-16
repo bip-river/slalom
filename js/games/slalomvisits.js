@@ -181,11 +181,11 @@ const PLACE = {
   },
 };
 
-// The animals stand up as the trees do (slalomfauna.js draws them, in metres): FAUNA.m is hill
-// units to a metre (round 4: 3, so a bull moose's shoulder is about half a fir's height). DEER
-// spaces a herd out. Is (x, y) on this one (m: where it is, the snow under its middle), give or
+// The animals (slalomfauna.js draws them from above, in metres): FAUNA.m is hill units to a
+// metre, drawn larger than life (as the skier is) so they read at speed on a phone. DEER spaces a
+// herd out. Is (x, y) on this one (m: where it is, the snow under its middle), give or
 // take pad? Its footprint: rump to nose along the way it walks, and its depth across.
-export const FAUNA = { m: 3 };
+export const FAUNA = { m: 4.2 };
 export const DEER = { moose: 1.8, elk: 1.55 };
 function onDeer(it, m, x, y, pad) {
   const k = FAUNA.m, along = (x - m.x) * it.dir;
