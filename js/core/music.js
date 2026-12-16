@@ -4,7 +4,7 @@
 //
 // How it plays (Jack's picks, 2026-12-15, all my reads):
 //   - one track at a time: the Lodge as the app opens, then each run its own track, crossfading
-//     only when the course changes; the Open hill follows the day. Menus, Settings, guides,
+//     only when the course changes, never within a run. Menus, Settings, guides,
 //     stats and the trail map only turn the track down (Jack, 2026-12-15).
 //   - a track's intro plays once, the first time it starts; after that it loops with no gap. A
 //     track left and come back to carries on where it was, so a run's track never starts over
@@ -32,8 +32,8 @@ export { SETS, TRACKS, DEFAULT_SET };
 
 // Levels, as gain: the whole music sits under the game's own sounds.
 export const MIX = { master: 0.62, full: 1, card: 0.55, quiet: 0.5, duck: 0.32 };
-// Crossfades in seconds: between places; the Open hill's day turning; a change of level.
-export const FADE = { place: 1.4, day: 5, duck: 0.35 };
+// Crossfades in seconds: between tracks; a change of level.
+export const FADE = { place: 1.4, duck: 0.35 };
 // The muffle (Jack's pick 6b): the low-pass's lowest cutoff, and the speeds (the game's units)
 // from which it starts to open and at which it is fully open.
 export const MUFFLE = { low: 1300, from: 3, open: 15 };
@@ -168,7 +168,7 @@ function tick() {
   const name = want.name;
   if (!voice || voice.name !== name || voice.set !== setOf()) {
     const key = `${setOf()}/${name}`;
-    if (starting !== key && failed !== key) start(name, voice ? (dayTurn(voice.name, name) ? FADE.day : FADE.place) : FADE.place);
+    if (starting !== key && failed !== key) start(name, FADE.place);
   }
   if (voice) {
     const g = levelOf();
@@ -177,8 +177,6 @@ function tick() {
     if (Math.abs((voice.lpAim || 20000) - f) > 50) { voice.lpAim = f; setGain(voice.lp.frequency, f, 0.25); }
   }
 }
-const DAY = new Set(['open', 'dawn', 'dusk', 'night']);
-const dayTurn = (a, b) => want.moving && DAY.has(a) && DAY.has(b);
 export const music = {
   // What plays, asked four times a second: () => { track, level, moving } (see the top).
   follow(fn) {
