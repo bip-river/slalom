@@ -56,43 +56,103 @@ export function drawDen(g, u, d, time, look = 1) {
   }
 }
 
-// one leg, from the hip at (x, y), reaching `reach` along the body (+ forward), the paw and claws
-function leg(g, u, x, y, reach, front) {
-  const px = x * 1.05, py = y + reach;
-  g.strokeStyle = FUR.dark; g.lineWidth = 1.15 * u; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(x * u, y * u); g.lineTo(px * u, py * u); g.stroke();
-  g.fillStyle = '#3a2416'; g.beginPath(); g.ellipse(px * u, (py + 0.25) * u, 0.62 * u, 0.5 * u, 0, 0, 7); g.fill();
-  if (front) {
-    g.strokeStyle = '#e8dcc4'; g.lineWidth = 0.1 * u;
-    g.beginPath(); for (const o of [-0.35, 0, 0.35]) { g.moveTo((px + o) * u, (py + 0.6) * u); g.lineTo((px + o * 1.2) * u, (py + 1.0) * u); } g.stroke();
-  }
-}
-// the head, facing +y: ears, the broad brow, the long snout, the nose; roar: 0..1, the jaw open
-function head(g, u, y, roar, tilt = 0) {
-  g.save(); g.translate(0, y * u); g.rotate(tilt);
-  for (const s of [-1, 1]) { g.fillStyle = FUR.dark; g.beginPath(); g.arc(s * 0.95 * u, -0.55 * u, 0.45 * u, 0, 7); g.fill(); g.fillStyle = FUR.mid; g.beginPath(); g.arc(s * 0.95 * u, -0.5 * u, 0.22 * u, 0, 7); g.fill(); }
-  const hg = g.createRadialGradient(-0.4 * u, -0.2 * u, 0, 0, 0, 1.5 * u);
-  hg.addColorStop(0, FUR.lit); hg.addColorStop(1, FUR.dark);
-  g.fillStyle = hg; g.beginPath(); g.ellipse(0, 0, 1.3 * u, 1.35 * u, 0, 0, 7); g.fill();
-  if (roar > 0) {
-    // the jaw dropped open: dark mouth, pale teeth, as she roars
-    g.fillStyle = '#5a1e1a'; g.beginPath(); g.ellipse(0, 1.55 * u, 0.6 * u, (0.45 + 0.45 * roar) * u, 0, 0, 7); g.fill();
-    g.fillStyle = '#f1ead8'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.35 * u, 1.2 * u); g.lineTo(s * 0.25 * u, (1.45 + 0.1 * roar) * u); g.lineTo(s * 0.15 * u, 1.2 * u); g.fill(); }
-  }
-  g.fillStyle = FUR.snout; g.beginPath(); g.ellipse(0, 1.15 * u, 0.62 * u, 0.78 * u, 0, 0, 7); g.fill();
-  g.fillStyle = FUR.nose; g.beginPath(); g.ellipse(0, 1.75 * u, 0.32 * u, 0.22 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#120d0b'; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 0.48 * u, 0.15 * u, 0.13 * u, 0, 7); g.fill(); }
+// A limb from above: from the joint J to the paw P through an elbow pushed out to the side,
+// tapering; the paw a broad pad, its claws (long and pale on the forepaws: a grizzly's) splayed
+// when `spread`. In hill units, facing +y.
+function limb(g, u, J, P, out, w, front, spread = 0, tone = FUR.dark) {
+  const E = [(J[0] + P[0]) / 2 + out, (J[1] + P[1]) / 2];
+  g.strokeStyle = tone; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = w * u; g.beginPath(); g.moveTo(J[0] * u, J[1] * u); g.lineTo(E[0] * u, E[1] * u); g.stroke();
+  g.lineWidth = w * 0.78 * u; g.beginPath(); g.moveTo(E[0] * u, E[1] * u); g.lineTo(P[0] * u, P[1] * u); g.stroke();
+  const a = Math.atan2(P[0] - E[0], P[1] - E[1]);
+  g.save(); g.translate(P[0] * u, P[1] * u); g.rotate(-a);
+  g.fillStyle = '#35210f'; g.beginPath(); g.ellipse(0, 0.1 * u, w * 0.62 * u, w * 0.5 * u, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(160,120,80,.35)'; g.beginPath(); g.ellipse(-0.1 * u, 0, w * 0.35 * u, w * 0.22 * u, 0, 0, 7); g.fill();
+  g.strokeStyle = '#ece3cf'; g.lineWidth = 0.09 * u;
+  const L = front ? 0.5 + 0.25 * spread : 0.22;
+  g.beginPath();
+  for (let i = 0; i < 5; i++) { const o = (i - 2) * (0.17 + 0.07 * spread); g.moveTo(o * u, (0.3) * u); g.lineTo((o * (1 + spread * 0.6)) * u, (0.3 + L) * u); }
+  g.stroke();
   g.restore();
 }
-// fur: a few strokes along the back, grizzled tips over the hump
-function fur(g, u, n) {
-  g.lineCap = 'round';
-  for (let i = 0; i < 22; i++) {
-    const x = (hash(n + i) - 0.5) * 3.2, y = -3.4 + hash(n * 2 + i) * 6.2, l = 0.5 + 0.4 * hash(i);
-    const hump = Math.max(0, 1 - Math.abs(y - 1.1) / 1.6);
-    g.strokeStyle = hump > 0.3 && hash(n + i * 3) < 0.7 ? `rgba(214,192,156,${0.35 + 0.3 * hump})` : 'rgba(40,24,14,.35)';
-    g.lineWidth = 0.12 * u; g.beginPath(); g.moveTo(x * u, y * u); g.lineTo((x + (hash(i) - 0.5) * 0.3) * u, (y - l) * u); g.stroke();
+// The head from above, facing +y: round ears set wide, a broad dished brow grizzled pale, the
+// long muzzle, the nose. roar: 0..1 the jaw dropped open; ears: 0 up .. 1 laid back (crouching).
+function head(g, u, y, roar, tilt = 0, ears = 0) {
+  g.save(); g.translate(0, y * u); g.rotate(tilt); u *= 1.15;   // (a grizzly's head is big)
+  for (const s of [-1, 1]) {
+    const ex = s * (0.95 - 0.15 * ears), ey = -0.45 - 0.35 * ears;
+    g.fillStyle = FUR.dark; g.beginPath(); g.ellipse(ex * u, ey * u, 0.42 * u, (0.38 - 0.1 * ears) * u, s * 0.4, 0, 7); g.fill();
+    g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(ex * u, (ey + 0.05) * u, 0.2 * u, 0.16 * u, 0, 0, 7); g.fill();
   }
+  // the skull: broad at the brow, narrowing to the muzzle
+  const hg = g.createRadialGradient(-0.35 * u, -0.25 * u, 0.1 * u, 0, 0.2 * u, 1.6 * u);
+  hg.addColorStop(0, FUR.tip); hg.addColorStop(0.35, FUR.lit); hg.addColorStop(1, FUR.dark);
+  g.fillStyle = hg; g.beginPath();
+  g.moveTo(0, -0.95 * u);
+  g.bezierCurveTo(0.9 * u, -0.95 * u, 1.35 * u, -0.3 * u, 1.15 * u, 0.35 * u);
+  g.bezierCurveTo(1.0 * u, 0.8 * u, 0.7 * u, 1.0 * u, 0.55 * u, 1.2 * u);
+  g.lineTo(-0.55 * u, 1.2 * u);
+  g.bezierCurveTo(-0.7 * u, 1.0 * u, -1.0 * u, 0.8 * u, -1.15 * u, 0.35 * u);
+  g.bezierCurveTo(-1.35 * u, -0.3 * u, -0.9 * u, -0.95 * u, 0, -0.95 * u);
+  g.fill();
+  if (roar > 0) {
+    g.fillStyle = '#4e1a16'; g.beginPath(); g.ellipse(0, 1.75 * u, 0.55 * u, (0.35 + 0.5 * roar) * u, 0, 0, 7); g.fill();
+    g.fillStyle = '#f1ead8'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.38 * u, 1.45 * u); g.lineTo(s * 0.3 * u, (1.72 + 0.12 * roar) * u); g.lineTo(s * 0.2 * u, 1.45 * u); g.fill(); }
+  }
+  // the muzzle, paler, and the nose at its end
+  const mg = g.createLinearGradient(0, 0.6 * u, 0, 2.0 * u); mg.addColorStop(0, FUR.mid); mg.addColorStop(0.4, FUR.snout); mg.addColorStop(1, '#9a7650');
+  g.fillStyle = mg; g.beginPath(); g.moveTo(-0.62 * u, 0.7 * u); g.quadraticCurveTo(-0.6 * u, 1.85 * u, 0, 1.98 * u); g.quadraticCurveTo(0.6 * u, 1.85 * u, 0.62 * u, 0.7 * u); g.closePath(); g.fill();
+  g.fillStyle = FUR.nose; g.beginPath(); g.ellipse(0, 1.86 * u, 0.3 * u, 0.2 * u, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(-0.08 * u, 1.8 * u, 0.1 * u, 0.05 * u, 0, 0, 7); g.fill();
+  // small dark eyes under the brow
+  g.fillStyle = '#120d0b'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.5 * u, 0.42 * u, 0.12 * u, 0.09 * u, 0, 0, 7); g.fill(); }
+  g.restore();
+}
+// The body from above, facing +y (rump at about -3.8, shoulders at +1.4), drawn along a stretch:
+// sy scales its length (long in a leap, short in a crouch), hump: how high the shoulder hump
+// stands (a crouch bunches it). Her fur: soft strokes along her, silver-tipped over the hump.
+function torso(g, u, sy, hump, seed) {
+  const Y = v => v * sy * u, X = v => v * u;
+  const path = () => {
+    g.beginPath();
+    g.moveTo(X(0), Y(-3.95));
+    g.bezierCurveTo(X(1.5), Y(-3.95), X(2.0), Y(-3.1), X(1.95), Y(-2.3));   // round haunch
+    g.bezierCurveTo(X(1.9), Y(-1.4), X(1.55), Y(-0.9), X(1.6), Y(-0.2));    // the waist
+    g.bezierCurveTo(X(1.65), Y(0.6), X(2.15 + hump * 0.15), Y(0.9), X(2.0 + hump * 0.1), Y(1.6));     // the shoulder, wide
+    g.bezierCurveTo(X(1.85), Y(2.4), X(1.2), Y(2.7), X(0.95), Y(3.1));      // into the neck
+    g.lineTo(X(-0.95), Y(3.1));
+    g.bezierCurveTo(X(-1.2), Y(2.7), X(-1.85), Y(2.4), X(-2.0 - hump * 0.1), Y(1.6));
+    g.bezierCurveTo(X(-2.15 - hump * 0.15), Y(0.9), X(-1.65), Y(0.6), X(-1.6), Y(-0.2));
+    g.bezierCurveTo(X(-1.55), Y(-0.9), X(-1.9), Y(-1.4), X(-1.95), Y(-2.3));
+    g.bezierCurveTo(X(-2.0), Y(-3.1), X(-1.5), Y(-3.95), X(0), Y(-3.95));
+    g.closePath();
+  };
+  const bg = g.createLinearGradient(X(-2.2), 0, X(2.2), 0);
+  bg.addColorStop(0, FUR.lit); bg.addColorStop(0.45, FUR.mid); bg.addColorStop(1, FUR.dark);
+  g.fillStyle = bg; path(); g.fill();
+  g.save(); path(); g.clip();
+  // the spine's ridge, catching the light, and the hump over the shoulders, silver-tipped
+  const hg = g.createRadialGradient(X(-0.3), Y(1.1), 0, X(0), Y(1.1), (1.8 + hump * 0.5) * u);
+  hg.addColorStop(0, FUR.tip); hg.addColorStop(0.45, 'rgba(201,173,134,.55)'); hg.addColorStop(1, 'rgba(201,173,134,0)');
+  g.fillStyle = hg; g.fillRect(X(-2.4), Y(-1), X(4.8), Y(4.4));
+  const rg = g.createLinearGradient(X(-0.6), 0, X(0.6), 0); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(0.4, 'rgba(255,230,190,.12)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg; g.fillRect(X(-0.6), Y(-3.9), X(1.2), Y(6.8));
+  // fur: strokes along her, from rump to shoulder
+  g.lineCap = 'round';
+  for (let i = 0; i < 46; i++) {
+    const x = (hash(seed + i) - 0.5) * 3.6, y = -3.6 + hash(seed * 2 + i) * 6.4, l = 0.45 + 0.35 * hash(i * 1.7);
+    const near = Math.max(0, 1 - Math.hypot(x * 0.8, y - 1.1) / 2.2);
+    g.strokeStyle = near > 0.25 && hash(seed + i * 3) < 0.75 ? `rgba(226,206,170,${0.25 + 0.4 * near})` : x > 0.6 ? 'rgba(30,18,10,.32)' : 'rgba(60,38,22,.28)';
+    g.lineWidth = (0.1 + 0.05 * hash(i)) * u;
+    const bend = (x > 0 ? 1 : -1) * 0.12;
+    g.beginPath(); g.moveTo(X(x), Y(y)); g.quadraticCurveTo(X(x + bend), Y(y + l * 0.5), X(x + bend * 1.6), Y(y + l)); g.stroke();
+  }
+  // shade down her right flank (away from the sun)
+  const sg = g.createLinearGradient(X(0.8), 0, X(2.1), 0); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(20,10,4,.35)');
+  g.fillStyle = sg; g.fillRect(X(0.8), Y(-4), X(1.5), Y(7.2));
+  g.restore();
+  // the stubby tail
+  g.fillStyle = FUR.dark; g.beginPath(); g.ellipse(0, Y(-3.95), 0.32 * u, 0.26 * u, 0, 0, 7); g.fill();
 }
 
 // The bear, at the origin, as she is now: B from slalomwild.js (phase, face, gait), wake 0..1,
@@ -118,8 +178,8 @@ export function drawBear(g, u, B, time, wake, calm = false, crouch = 0, leap = 0
     const shake = wake < 0.72 ? (calm ? 0 : Math.sin(time * 38) * 0.35 * (1 - (wake - 0.5) / 0.22)) : 0;
     const up = wake < 0.72 ? 0.85 : 0.85 + 0.15 * (wake - 0.72) / 0.28;
     g.scale(up, up);
-    body(g, u, B, 0, true);
-    head(g, u, 3.7, wake >= 0.72 ? Math.sin(clamp((wake - 0.72) / 0.28, 0, 1) * Math.PI) : 0, shake);
+    const sy0 = body(g, u, B, { stand: true });
+    head(g, u, 3.1 * sy0 + 0.9, wake >= 0.72 ? Math.sin(clamp((wake - 0.72) / 0.28, 0, 1) * Math.PI) : 0, shake);
     if (wake < 0.72 && !calm) {
       // the snow she shakes off, flung out round her
       g.fillStyle = 'rgba(251,250,245,.85)';
@@ -138,11 +198,13 @@ export function drawBear(g, u, B, time, wake, calm = false, crouch = 0, leap = 0
     }
   }
   g.save();
-  if (gather) g.scale(1 + 0.08 * crouch, 1 - 0.16 * crouch);       // low, bunched up
-  if (lunge) g.scale(1 + 0.18 * air, 1 + 0.22 * air);              // in the air, nearer you
+  if (gather) g.scale(1 + 0.05 * crouch, 1);       // bunched up (body() shortens her)
+  if (lunge) g.scale(1 + 0.16 * air, 1 + 0.16 * air);              // in the air, nearer you
   if (miss) g.rotate(Math.sin(Math.min(1, B.gait) * 3) * 0.35);    // slewing round in the skid
-  body(g, u, B, lunge ? 1 : miss ? -1 : gather ? -0.5 * crouch : 0, got || leave && B.got);
-  head(g, u, 3.9 + (lunge ? 0.6 : 0) + (gather ? -0.4 * crouch : 0) + (got ? 0.3 : 0), lunge ? 1 : gather ? 0.35 * crouch : 0, miss ? Math.sin(time * 20) * 0.15 : got ? Math.sin(time * 2.2) * 0.25 : 0);
+  const sy = body(g, u, B, { stretch: lunge ? 0.4 + 0.6 * air : 0, crouch: gather ? crouch : 0, skid: miss, stand: got || leave && B.got });
+  // the head: low and forward with the ears laid back as she gathers; thrown out ahead in the
+  // leap, jaws open; shaking as she skids; swinging over you when she has you
+  head(g, u, 3.1 * sy + 0.9 + (lunge ? 0.4 * air : 0) - (gather ? 0.25 * crouch : 0) + (got ? 0.2 : 0), lunge ? 0.6 + 0.4 * air : gather ? 0.3 * crouch : 0, miss ? Math.sin(time * 20) * 0.15 : got ? Math.sin(time * 2.2) * 0.25 : 0, gather ? crouch : lunge ? 0.7 : 0);
   g.restore();
   // her breath in the cold: a growl as she gathers, a huff standing over you
   if (gather && !calm) breath(g, u, crouch, 5.2, 0.5);
@@ -153,26 +215,28 @@ export function drawBear(g, u, B, time, wake, calm = false, crouch = 0, leap = 0
 function breath(g, u, k, at, a) {
   for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(244,247,252,${a * (1 - k)})`; g.beginPath(); g.arc((hash(i) - 0.5) * 1.6 * u, (at + k * 3 + i * 0.7) * u, (0.6 + k + i * 0.2) * u, 0, 7); g.fill(); }
 }
-// legs, body, hump: stretch 1 for a lunge (reaching out), -1 for a skid
-function body(g, u, B, stretch, standing) {
-  const s = Math.sin(B.gait * 2.2), c = Math.cos(B.gait * 2.2);
-  const fr = standing ? 0.4 : 1.2 * s + stretch * 1.2, bk = standing ? -0.3 : -1.2 * s - 0.2;
-  // legs under her: a gallop (fronts together, backs together, opposite), splayed in a skid
+// legs, then the body over them, then nothing else (the head is drawn by the caller): pose
+// { stretch: 1 a leap's reach, crouch: 0..1 gathered to spring, skid: a slewing stop, stand:
+// standing four-square }. A gallop: the forepaws in turn, then the hind paws in turn.
+function body(g, u, B, pose) {
+  const p = (B.gait || 0) * 0.35, cyc = q => Math.cos((p + q) * Math.PI * 2);
+  const st = pose.stretch || 0, cr = pose.crouch || 0, sk = pose.skid || 0, stand = pose.stand;
+  const sy = 1 + 0.16 * st - 0.14 * cr;
+  const fy = 1.5 * sy, hy = -2.6 * sy;
   for (const sd of [-1, 1]) {
-    leg(g, u, sd * (1.55 + (stretch < 0 ? 0.5 : 0)), 1.6, fr + sd * 0.15 * c, true);
-    leg(g, u, sd * (1.45 + (stretch < 0 ? 0.4 : 0)), -2.4, bk - sd * 0.15 * c, false);
+    const q = sd < 0 ? 0 : 0.12;
+    // forelegs: reaching ahead and pulling back; in a leap both thrown out ahead, claws spread;
+    // gathered, planted a little ahead; skidding, splayed wide
+    const fr = stand ? 0.5 : st > 0 ? 3.6 * st : cr > 0 ? 0.9 : sk ? 1.2 : 1.6 * cyc(q) + 0.4;
+    const fx = sd * (1.9 + (sk ? 1.2 : 0) + (st > 0 ? 0.8 * st : 0));
+    limb(g, u, [sd * 1.45, fy], [fx, fy + fr], sd * 0.35, 1.0, true, st > 0 ? st : sk ? 0.6 : 0);
+    // hind legs: pushing off behind; gathered, drawn up under her; in a leap trailing back
+    const hr = stand ? -0.4 : st > 0 ? -2.4 * st : cr > 0 ? 1.6 * cr : sk ? -1.4 : 1.5 * cyc(q + 0.5) - 0.4;
+    const hx = sd * (1.55 + (sk ? 1.0 : 0) + (cr > 0 ? 0.3 * cr : 0));
+    limb(g, u, [sd * 1.35, hy], [hx, hy + hr], sd * 0.45, 1.15, false, 0, '#3e2716');
   }
-  // the body: long, heavy, lit on its left
-  const bg = g.createRadialGradient(-0.8 * u, 0, 0, 0, 0, 4 * u);
-  bg.addColorStop(0, FUR.lit); bg.addColorStop(0.6, FUR.mid); bg.addColorStop(1, FUR.dark);
-  g.fillStyle = bg; g.beginPath(); g.ellipse(0, -0.4 * u, 2.15 * u, (3.6 + stretch * 0.3) * u, 0, 0, 7); g.fill();
-  // the grizzly's hump over her shoulders, silver-tipped
-  const hg = g.createRadialGradient(-0.4 * u, 1.0 * u, 0, 0, 1.1 * u, 1.9 * u);
-  hg.addColorStop(0, FUR.tip); hg.addColorStop(0.5, FUR.lit); hg.addColorStop(1, 'rgba(116,80,47,0)');
-  g.fillStyle = hg; g.beginPath(); g.ellipse(0, 1.1 * u, 1.9 * u, 1.4 * u, 0, 0, 7); g.fill();
-  fur(g, u, B.seed || 1);
-  // the stubby tail
-  g.fillStyle = FUR.dark; g.beginPath(); g.arc(0, -4.0 * u, 0.35 * u, 0, 7); g.fill();
+  torso(g, u, sy, cr + (stand ? 0.3 : 0), B.seed || 1);
+  return sy;
 }
 
 // She's behind you, off the top of the screen: a warning at the top edge where she is, closer

@@ -730,8 +730,10 @@ export const setOpenClimb = o => Object.assign(OPEN_CLIMB, o);
 // Tree wells (Jack's pick, the wild Open hill page): from Double black on, the snow round a fir's
 // trunk is a soft hollow; ski within `ring` of its trunk and you sink in: slow (`slow` of your
 // speed at most) and slow to turn (`grip`). Only on the Open hill, from gate `from`.
-export const WELLS = { on: true, from: 160, ring: 2.4, slow: 0.72, grip: 0.75 };
+// share: how many firs have one (Jack, round 3: "rarer still"; it was every fir).
+export const WELLS = { on: true, from: 160, ring: 2.4, slow: 0.72, grip: 0.75, share: 0.3 };
 export const setWells = o => Object.assign(WELLS, o);
+export const wellOf = t => t.kind === 'tree' && (WELLS.share >= 1 || hash01(t.x * 0.37 + t.y * 0.013 + 5.1) < WELLS.share);
 export const wellsOn = (S, n) => WELLS.on && S.mode === 'open' && n >= WELLS.from;
 // how far up the climb past Black (0 at gate 90, 1 at OPEN_CLIMB.to and on)
 export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp((Math.min(n, S.free ? FREE.cap : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
@@ -1362,7 +1364,9 @@ export function newRun(mode, course, seed, spec = null) {
 // Now a hidden setter lays the hill out a few gates (chunk) at a time well ahead of you (ahead),
 // skis each stretch on the hint line, and if the line falls, misses or brushes a flag there,
 // lays that stretch out again (up to tries times). on: false is as through 0.10.0.
-export const LOOK = { on: true, chunk: 4, lead: 2, tries: 10, back: 3, ahead: 900, steps: 30, catchUp: 0.15, plain: 3, see: 60, rush: 200, room: 220 };
+// (tries 12 from round 4 of the wild Open hill: with wells round only some firs, one hard stretch
+// at gate 253 took eleven tries to ski clean)
+export const LOOK = { on: true, chunk: 4, lead: 2, tries: 12, back: 3, ahead: 900, steps: 30, catchUp: 0.15, plain: 3, see: 60, rush: 200, room: 220 };
 export const LOOK_V1 = { ...LOOK, on: false };
 export const setLook = o => Object.assign(LOOK, o);
 const WORLD = ['gates', 'obs', 'patches', 'ramps', 'crests', 'chutes', 'cornices', 'ridges', 'creeks', 'walls', 'flats', 'slush', 'ponds', 'gusts', 'lakes', 'lifts'];

@@ -71,6 +71,7 @@ const FILES = [
   'js/games/slalomclip.js',
   'js/games/slalomcrest.js',
   'js/games/slalomedges.js',
+  'js/games/slalomfauna.js',
   'js/games/slalomhill.js',
   'js/games/slalomkit.js',
   'js/games/slalomlift.js',

@@ -21,7 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellsOn, passed } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -811,7 +811,7 @@ export function drawScene(g, view, S, o) {
     if (t.kind === 'tree' || t.kind === 'birch') {
       // the tree's own silhouette laid on the snow (slalomtrees.js), then its hollow
       TR.drawShadow(g, u, S, t, t.big ? 1.75 : 1.3, shadowsAt(S, o, t.x, t.y), dpr);
-      if (wells && t.kind === 'tree') { g.globalAlpha = wells; VA.drawWell(g, u, 0, 0, hitRadius(t) + WELLS.ring); g.globalAlpha = 1; }
+      if (wells && wellOf(t)) { g.globalAlpha = wells; VA.drawWell(g, u, 0, 0, hitRadius(t) + WELLS.ring); g.globalAlpha = 1; }
       P.foot(g, u, hitRadius(t), tall, []);
     } else if (t.kind === 'rock') {
       TH.drawRockShadow(g, u, S, t, 1.25 * P.drawnSize('rock', n) / 1.075, shadowsAt(S, o, t.x, t.y), dpr);

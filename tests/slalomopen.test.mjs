@@ -53,13 +53,14 @@ test('open hill: the hint line skis it clean, and the courses\' ideas come as st
   // (but for the grizzly: her den is on the hint line on purpose, and the hint line never looks back)
   const was = M.WILD.on; M.setWild({ on: false });
   const sigs = new Set();
+  try {
   for (const [seed, from, sec] of [[3, 0, 150], [21, 90, 120], [144, 160, 120]]) {
     const out = {};
     const S = ski(M.newRun('open', 0, seed, from ? { from } : null), sec, out);
     assert.ok(!S.missed && !S.falls && !out.touched, `${seed} from ${from}: ${S.missed} missed, ${S.falls} falls, ${out.touched || 0} touched by gate ${M.openScore(S)}`);
     for (const s of out.sigs || []) sigs.add(s);
   }
-  M.setWild({ on: was });
+  } finally { M.setWild({ on: was }); }
   assert.ok(sigs.size >= 6, [...sigs].join(' '));
   for (const s of sigs) assert.ok(M.STRETCHES[s], s);
 });
@@ -217,12 +218,17 @@ test('open hill: a powder stash\'s gold gates add to the score', () => keep(M.VI
 
 test('open hill: up top, a fir\'s well grabs your skis', () => {
   const S = M.newRun('open', 0, 5, { from: 200 });
-  const t = S.obs.find(o => o.kind === 'tree' && o.y > S.y + 20);
+  const firs = S.obs.filter(o => o.kind === 'tree' && o.y > S.y + 20), t = firs.find(M.wellOf);
   assert.ok(t);
+  // (only some firs have one: Jack, round 3, "rarer still")
+  const plain = firs.find(o => !M.wellOf(o));
+  assert.ok(plain, 'a fir with no well');
+  S.x = plain.x + plain.r + 1; S.y = plain.y;
+  assert.notEqual(M.under(S), 'well');
   S.x = t.x + t.r + 1; S.y = t.y;
   assert.equal(M.under(S), 'well');
   const T = M.newRun('open', 0, 5, { from: 60 });
-  const t2 = T.obs.find(o => o.kind === 'tree' && o.y > T.y + 20);
+  const t2 = T.obs.find(o => M.wellOf(o) && o.y > T.y + 20);
   T.x = t2.x + t2.r + 1; T.y = t2.y;
   assert.notEqual(M.under(T), 'well', 'not lower down');
 });

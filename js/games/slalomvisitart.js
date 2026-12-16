@@ -1,9 +1,10 @@
 // The Open hill's visitors, painted (slalomvisits.js moves them): ptarmigan, a fox, a moose or a
 // few elk, the groomer and its corduroy, a warming hut, a powder stash, and tree wells.
-// Seen from above and behind, as the skier and the grizzly are: the sun from the upper left,
-// shadows down and to the right. In hill units (u px each).
+// The groomer and the grizzly are seen from above and behind, as the skier is; the animals and the
+// hut stand up as the trees do (slalomfauna.js). The sun from the upper left, shadows down and to
+// the right. In hill units (u px each).
 
-import { herdOf, VISITS, DEER, HUT_SIZE, YARD } from './slalomvisits.js';
+import { herdOf, VISITS, DEER, FAUNA, HUT_SIZE, YARD } from './slalomvisits.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -11,6 +12,7 @@ const SHADOW = 'rgba(110,135,165,';
 // the groomer is drawn this much bigger than its plan (a real one is wider than a gate); its
 // rules in slalomvisits.js use the same size
 import { CAT_SIZE } from './slalomvisits.js';
+import * as FA from './slalomfauna.js';
 
 // ---------- on the snow (under everything standing) ----------
 
@@ -63,11 +65,11 @@ function powder(g, u, S, it, sx, sy, top, bottom, calm) {
       if (py < it.y0 + 3 || py > it.y1 - 3) continue;
       const cx = sx(px) + r * 0.35, cy = sy(py) + r * 0.3;
       const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r * 1.3);
-      gr.addColorStop(0, 'rgba(150,178,214,.24)'); gr.addColorStop(1, 'rgba(150,178,214,0)');
+      gr.addColorStop(0, 'rgba(140,170,210,.34)'); gr.addColorStop(1, 'rgba(140,170,210,0)');
       g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
       // its lit crest, up and to the left
       const hg = g.createRadialGradient(cx - r * 0.5, cy - r * 0.4, 0, cx - r * 0.5, cy - r * 0.4, r * 0.8);
-      hg.addColorStop(0, 'rgba(255,255,255,.7)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+      hg.addColorStop(0, 'rgba(255,255,255,.9)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = hg; g.beginPath(); g.arc(cx - r * 0.5, cy - r * 0.4, r * 0.8, 0, 7); g.fill();
     }
     // a few small wind ripples, short soft arcs
@@ -123,36 +125,47 @@ function yardLamp(g, u, i, time, calm, used) {
   g.fillStyle = '#2b2e33'; g.fillRect(0.2 * u, -2.3 * u, 0.44 * u, 0.1 * u);
   g.fillStyle = '#f7f9fc'; g.fillRect(-0.14 * u, -2.7 * u, 0.3 * u, 0.12 * u);   // a cap of snow
 }
-// ptarmigan sitting tight in the snow: white on white, a dark eye, the black of a tail
+// ptarmigan sitting tight in the snow, white on white (slalomfauna.js), each in its own hollow
 function hidden(g, u, it, sx, sy, time) {
-  u *= 2.2;
   for (let i = 0; i < it.n; i++) {
     const bx = sx(it.x + (hash(it.seed + i) - 0.5) * 6), by = sy(it.y + (hash(it.seed * 3 + i) - 0.5) * 3.5);
-    g.fillStyle = SHADOW + '.22)'; g.beginPath(); g.ellipse(bx + 0.35 * u, by + 0.25 * u, 0.75 * u, 0.4 * u, 0, 0, 7); g.fill();
-    g.fillStyle = '#fbfcfe'; g.beginPath(); g.ellipse(bx, by, 0.65 * u, 0.45 * u, 0, 0, 7); g.fill();
-    g.fillStyle = '#151515'; g.beginPath(); g.arc(bx - 0.35 * u, by - 0.05 * u, 0.07 * u, 0, 7); g.fill();
-    g.fillRect(bx + 0.45 * u, by - 0.08 * u, 0.2 * u, 0.16 * u);
-    // now and then one shifts: a blink of its red eyebrow
-    if ((time + i * 1.3) % 5 < 0.15) { g.fillStyle = '#d8322a'; g.fillRect(bx - 0.45 * u, by - 0.2 * u, 0.2 * u, 0.06 * u); }
+    g.save(); g.translate(bx, by); g.scale(hash(it.seed * 5 + i) < 0.5 ? -1 : 1, 1);
+    FA.drawGrouseSitting(g, u * FAUNA.m * 1.5, { time, i, calm: false });
+    g.restore();
   }
 }
 
 // Tree wells: the soft hollow round a fir's foot where the snow never packs. Its inner wall on
 // the sun's side (upper left) lies in shade; the far wall catches the light; a bright rim round it.
 export function drawWell(g, u, x, y, r) {
-  const R = r * u, ry = 0.62;
-  g.save(); g.translate(x + 0.1 * R, y + 0.12 * R); g.scale(1, ry);
-  const gr = g.createRadialGradient(0, 0, 0.15 * R, 0, 0, R);
-  gr.addColorStop(0, 'rgba(92,118,158,.55)'); gr.addColorStop(0.6, 'rgba(120,146,184,.38)'); gr.addColorStop(0.92, 'rgba(160,184,214,.12)'); gr.addColorStop(1, 'rgba(160,184,214,0)');
-  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
-  // the shaded inner wall, upper left
-  const sh = g.createRadialGradient(0.25 * R, 0.25 * R, 0.45 * R, 0.1 * R, 0.1 * R, R * 0.98);
-  sh.addColorStop(0, 'rgba(70,96,138,0)'); sh.addColorStop(0.8, 'rgba(70,96,138,.32)'); sh.addColorStop(1, 'rgba(70,96,138,0)');
-  g.fillStyle = sh; g.beginPath(); g.arc(0, 0, R * 0.98, Math.PI * 0.85, Math.PI * 1.85); g.closePath(); g.fill();
-  // the lit far wall, lower right
-  g.strokeStyle = 'rgba(236,243,252,.55)'; g.lineWidth = 0.22 * R; g.beginPath(); g.arc(0, 0, R * 0.78, Math.PI * -0.15, Math.PI * 0.7); g.stroke();
-  // the rim
-  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(0.8, 0.07 * R) / ry * 0.7; g.beginPath(); g.arc(0, 0, R * 0.98, Math.PI * 0.9, Math.PI * 1.8); g.stroke();
+  // a hollow round the trunk, deepest just under the boughs: its uphill wall (upper left, toward
+  // the sun) in shade, its downhill wall lit, a raised lip of soft snow all round, firmest on the
+  // downhill side where the snow drifts in; needles and a cone or two fallen in it
+  const R = r * u, ry = 0.58;
+  g.save(); g.translate(x + 0.06 * R, y + 0.1 * R); g.scale(1, ry);
+  // the lip's soft shadow outside it, down and right
+  const ls = g.createRadialGradient(0.12 * R, 0.14 * R, R * 0.85, 0.12 * R, 0.14 * R, R * 1.2);
+  ls.addColorStop(0, 'rgba(120,146,184,.22)'); ls.addColorStop(1, 'rgba(120,146,184,0)');
+  g.fillStyle = ls; g.beginPath(); g.arc(0.12 * R, 0.14 * R, R * 1.2, 0, 7); g.fill();
+  // the hollow
+  const gr = g.createRadialGradient(-0.12 * R, -0.12 * R, 0.1 * R, 0, 0, R * 0.92);
+  gr.addColorStop(0, 'rgba(70,94,134,.62)'); gr.addColorStop(0.55, 'rgba(104,130,170,.48)'); gr.addColorStop(1, 'rgba(176,198,226,.28)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R * 0.92, 0, 7); g.fill();
+  // the shaded uphill wall
+  const sh = g.createLinearGradient(-R, -R, R * 0.4, R * 0.4);
+  sh.addColorStop(0, 'rgba(58,80,120,.45)'); sh.addColorStop(0.55, 'rgba(58,80,120,0)');
+  g.fillStyle = sh; g.beginPath(); g.arc(0, 0, R * 0.92, 0, 7); g.fill();
+  // the lit downhill wall
+  g.strokeStyle = 'rgba(240,246,253,.6)'; g.lineWidth = 0.26 * R; g.beginPath(); g.arc(-0.04 * R, -0.04 * R, R * 0.74, Math.PI * -0.2, Math.PI * 0.75); g.stroke();
+  // the lip: a bright rim all round, thicker downhill
+  for (const [a0, a1, w, al] of [[Math.PI * 0.75, Math.PI * 1.85, 0.05, 0.5], [Math.PI * -0.15, Math.PI * 0.75, 0.09, 0.72]]) {
+    g.strokeStyle = `rgba(255,255,255,${al})`; g.lineWidth = Math.max(0.8, w * R); g.beginPath(); g.arc(0, 0, R * 0.95, a0, a1); g.stroke();
+  }
+  // fallen needles and a cone
+  g.strokeStyle = 'rgba(60,72,52,.45)'; g.lineWidth = Math.max(0.5, 0.025 * R); g.beginPath();
+  for (let i = 0; i < 9; i++) { const a = hash(i * 3.1 + r) * 7, d = (0.35 + 0.45 * hash(i * 1.7 + r)) * R; const px = Math.cos(a) * d, py = Math.sin(a) * d; g.moveTo(px, py); g.lineTo(px + 0.08 * R * Math.cos(a * 3), py + 0.08 * R * Math.sin(a * 3)); }
+  g.stroke();
+  g.fillStyle = '#6b4a2e'; g.beginPath(); g.ellipse(0.42 * R, 0.3 * R, 0.07 * R, 0.045 * R / ry, 0.6, 0, 7); g.fill();
   g.restore();
 }
 
@@ -174,110 +187,16 @@ export function standing(S, it, u, sx, sy, top, bottom, calm, dark) {
   return out;
 }
 
-// a moose (a bull with broad palmed antlers, or a cow) or an elk, walking across, seen from
-// above as she and the bear are: its long back along the way it walks, the shoulders high, the
-// head out front with its ears sticking out each side, the legs only just showing as they step
+// a moose (a bull with broad palmed antlers, or a cow, and her calf) or an elk (a bull and his
+// cows), walking across, standing up as the trees do: slalomfauna.js draws them, legs and all.
+// (DEER.moose/elk set the herd's spacing; FAUNA.m is hill units to a metre: slalomvisits.js.)
 function deer(g, u, it, i, time, calm) {
-  const elk = it.elk, s = elk ? DEER.elk : DEER.moose, dir = it.dir, ph = (calm ? 0 : time * (elk ? 4.4 : 3.4)) + i * 1.7;
-  const bull = elk ? i === 0 : hash(it.seed) < 0.6, calf = !elk && i > 0;
-  const C = elk ? { body: '#a07a52', dark: '#5a3d26', lit: '#c9a57c', head: '#6a4a30', rump: '#efe0c2' }
-    : { body: '#4f3a28', dark: '#2a1d14', lit: '#7a5c40', head: '#3a2a1e', rump: '#4f3a28' };
-  const k = s * (calf ? 0.7 : 1);
-  // its shadow, down and to the right
-  g.fillStyle = SHADOW + '.32)'; g.beginPath(); g.ellipse(1.4 * u, 1.2 * u, 4.6 * k * u, 1.7 * k * u, 0, 0, 7); g.fill();
-  g.save(); g.scale(dir * k, k);   // drawn walking to +x
-  // hooves, just showing past the body as each leg reaches and pushes
-  for (const [hx, side, off] of [[2.1, -1, 0], [2.1, 1, Math.PI], [-2.2, -1, Math.PI], [-2.2, 1, 0]]) {
-    const sw = Math.sin(ph + off) * 0.7, up = Math.max(0, Math.cos(ph + off));
-    g.fillStyle = C.dark; g.beginPath(); g.ellipse((hx + sw) * u, side * 1.25 * u, 0.42 * u, 0.26 * u, 0, 0, 7); g.fill();
-    if (up > 0.6) { g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc((hx + sw - 0.5) * u, side * 1.35 * u, 0.15 * u, 0, 7); g.fill(); }
-  }
-  // the body, lit from the upper left, rolling a little as it walks
-  const roll = calm ? 0 : Math.sin(ph) * 0.06;
-  g.save(); g.rotate(roll);
-  // shaded round, as a body is (not a log): lit high on the upper left
-  const bg = g.createRadialGradient(-0.4 * u, -0.7 * u, 0.2 * u, 0, 0, 3.6 * u);
-  bg.addColorStop(0, C.lit); bg.addColorStop(0.55, C.body); bg.addColorStop(1, C.dark);
-  g.fillStyle = bg;
-  g.beginPath();
-  if (elk) {
-    // an elk: round haunches, a slimmer middle, deep shoulders
-    g.moveTo(-3.1 * u, 0);
-    g.bezierCurveTo(-3.1 * u, -1.25 * u, -1.6 * u, -1.25 * u, -0.6 * u, -0.95 * u);
-    g.bezierCurveTo(0.6 * u, -0.85 * u, 1.4 * u, -1.25 * u, 2.4 * u, -1.0 * u);
-    g.bezierCurveTo(3.2 * u, -0.7 * u, 3.2 * u, 0.7 * u, 2.4 * u, 1.0 * u);
-    g.bezierCurveTo(1.4 * u, 1.25 * u, 0.6 * u, 0.85 * u, -0.6 * u, 0.95 * u);
-    g.bezierCurveTo(-1.6 * u, 1.25 * u, -3.1 * u, 1.25 * u, -3.1 * u, 0);
-  } else {
-    // a moose: the withers stand high and wide, the rump falls away
-    g.moveTo(-3.3 * u, 0);
-    g.bezierCurveTo(-3.3 * u, -1.15 * u, -1 * u, -1.1 * u, 0.6 * u, -1.15 * u);
-    g.bezierCurveTo(2.0 * u, -1.5 * u, 3.0 * u, -0.9 * u, 3.3 * u, 0);
-    g.bezierCurveTo(3.0 * u, 0.9 * u, 2.0 * u, 1.5 * u, 0.6 * u, 1.15 * u);
-    g.bezierCurveTo(-1 * u, 1.1 * u, -3.3 * u, 1.15 * u, -3.3 * u, 0);
-  }
-  g.fill();
-  if (elk) {
-    // the pale rump patch, soft-edged, and the dark mane over the shoulders, soft too
-    const rg = g.createRadialGradient(-2.6 * u, 0, 0, -2.6 * u, 0, 0.9 * u);
-    rg.addColorStop(0, C.rump); rg.addColorStop(0.7, C.rump); rg.addColorStop(1, 'rgba(239,224,194,0)');
-    g.fillStyle = rg; g.beginPath(); g.ellipse(-2.6 * u, 0, 0.75 * u, 0.85 * u, 0, 0, 7); g.fill();
-    const mg = g.createRadialGradient(2.2 * u, -0.1 * u, 0, 2.2 * u, 0, 1.2 * u);
-    mg.addColorStop(0, C.dark); mg.addColorStop(0.75, 'rgba(90,61,38,.85)'); mg.addColorStop(1, 'rgba(90,61,38,0)');
-    g.fillStyle = mg; g.beginPath(); g.ellipse(2.2 * u, 0, 1.25 * u, 1.05 * u, 0, 0, 7); g.fill();
-  } else {
-    // the dark hump of the withers, a sheen of light along it
-    const hm = g.createRadialGradient(1.7 * u, -0.1 * u, 0, 1.7 * u, 0, 1.4 * u);
-    hm.addColorStop(0, C.dark); hm.addColorStop(0.7, 'rgba(42,29,20,.8)'); hm.addColorStop(1, 'rgba(42,29,20,0)');
-    g.fillStyle = hm; g.beginPath(); g.ellipse(1.7 * u, 0, 1.45 * u, 1.15 * u, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(140,110,80,.45)'; g.beginPath(); g.ellipse(1.4 * u, -0.5 * u, 0.85 * u, 0.32 * u, 0, 0, 7); g.fill();
-  }
-  // the little tail
-  g.fillStyle = elk ? '#cdb994' : C.dark; g.beginPath(); g.ellipse((elk ? -3.2 : -3.45) * u, 0, 0.3 * u, 0.2 * u, 0, 0, 7); g.fill();
-  g.restore();
-  // neck and head, out front, nodding with each step
-  const nod = calm ? 0 : Math.sin(ph * 2) * 0.08;
-  g.save(); g.translate(3.1 * u, 0); g.rotate(nod);
-  g.fillStyle = C.dark; g.beginPath(); g.ellipse(0.55 * u, 0, 0.9 * u, 0.62 * u, 0, 0, 7); g.fill();
-  // the head: a broad brow tapering to the muzzle (a moose's long and heavy, an elk's finer)
-  const L = elk ? 1.9 : 2.3, Wd = elk ? 0.62 : 0.72;
-  const hg = g.createLinearGradient(0, -Wd * u, 0, Wd * u); hg.addColorStop(0, C.lit); hg.addColorStop(0.5, C.head); hg.addColorStop(1, C.dark);
-  g.fillStyle = hg; g.beginPath();
-  g.moveTo(0.9 * u, -Wd * u); g.quadraticCurveTo((0.9 + L) * u, -Wd * 0.75 * u, (1.0 + L) * u, 0); g.quadraticCurveTo((0.9 + L) * u, Wd * 0.75 * u, 0.9 * u, Wd * u);
-  g.quadraticCurveTo(0.55 * u, 0, 0.9 * u, -Wd * u); g.fill();
-  if (!elk) { g.fillStyle = C.dark; g.beginPath(); g.ellipse((0.75 + L) * u, 0, 0.55 * u, Wd * 0.8 * u, 0, 0, 7); g.fill(); }   // the moose's big nose
-  // ears, sticking out each side and flicking
-  for (const sd of [-1, 1]) {
-    const fl = calm ? 0 : Math.max(0, Math.sin(time * 1.3 + i * 2 + sd)) ** 8 * 0.5;
-    g.save(); g.translate(0.95 * u, sd * Wd * 0.9 * u); g.rotate(sd * (0.9 + fl));
-    g.fillStyle = C.head; g.beginPath(); g.ellipse(0, sd * 0.45 * u, 0.24 * u, 0.55 * u, 0, 0, 7); g.fill();
-    g.fillStyle = 'rgba(240,220,190,.5)'; g.beginPath(); g.ellipse(0, sd * 0.45 * u, 0.1 * u, 0.32 * u, 0, 0, 7); g.fill();
-    g.restore();
-  }
-  // eyes, a glint each
-  g.fillStyle = '#120d0b'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(1.55 * u, sd * Wd * 0.75 * u, 0.13 * u, 0, 7); g.fill(); }
-  // antlers
-  if (bull) {
-    g.fillStyle = elk ? '#e2d2b0' : '#d6c29e'; g.strokeStyle = elk ? '#a8916a' : '#9c8460'; g.lineWidth = 0.12 * u; g.lineJoin = 'round';
-    for (const sd of [-1, 1]) {
-      if (elk) {
-        // a long beam swept back over the shoulders, its tines pointing up and forward
-        g.lineWidth = 0.3 * u; g.strokeStyle = '#cdb994'; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(0.9 * u, sd * 0.4 * u); g.bezierCurveTo(0.6 * u, sd * 1.6 * u, -0.8 * u, sd * 2.0 * u, -2.0 * u, sd * 1.6 * u); g.stroke();
-        g.lineWidth = 0.2 * u;
-        g.beginPath(); for (const [bx, by] of [[0.7, 1.05], [0.15, 1.6], [-0.6, 1.85], [-1.3, 1.85]]) { g.moveTo(bx * u, sd * by * u); g.lineTo((bx + 0.7) * u, sd * (by + 0.5) * u); } g.stroke();
-      } else {
-        // the broad palms out to each side, fingered round their edge
-        g.beginPath(); g.moveTo(0.95 * u, sd * 0.5 * u); g.quadraticCurveTo(0.7 * u, sd * 1.2 * u, -0.2 * u, sd * 1.9 * u);
-        for (let k2 = 0; k2 < 6; k2++) g.lineTo((-0.2 + k2 * 0.42) * u, sd * (1.9 + (k2 % 2 ? 0.25 : 0.7)) * u);
-        g.lineTo(2.2 * u, sd * 1.5 * u); g.quadraticCurveTo(1.6 * u, sd * 0.9 * u, 0.95 * u, sd * 0.5 * u); g.closePath(); g.fill(); g.stroke();
-        g.strokeStyle = 'rgba(120,100,70,.5)'; g.beginPath(); g.moveTo(0.9 * u, sd * 0.6 * u); g.lineTo(0.5 * u, sd * 1.6 * u); g.stroke();
-      }
-    }
-  }
-  g.restore();
-  // its breath in the cold
-  if (!calm) { const b = (time * 0.7 + i * 0.37) % 1; g.fillStyle = `rgba(244,247,252,${0.45 * (1 - b)})`; g.beginPath(); g.arc((3.1 + 1.1 + (elk ? 1.9 : 2.3) + b * 2) * u, 0, (0.45 + b) * u, 0, 7); g.fill(); }
+  const elk = it.elk, kind = elk ? 'elk' : 'moose', dir = it.dir;
+  const bull = elk ? i === 0 : hash(it.seed) < 0.6 && i === 0, calf = !elk && i > 0;
+  // (its feet keep pace with the snow going by under it: the walk dial, in metres)
+  const walked = time * VISITS.moose.walk / FAUNA.m;
+  g.save(); g.scale(dir, 1);
+  FA.drawDeer(g, u * FAUNA.m, { kind, bull, calf, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37, calm, time, i });
   g.restore();
 }
 
@@ -292,11 +211,19 @@ function cat(g, u, it, time, calm) {
   g.fillStyle = '#3a3e44'; for (let k = 0; k < 16; k++) g.fillRect((-3.9 + k * 0.5) * u, -4.7 * u, 0.18 * u, 0.5 * u);
   // the tracks, their cleats rolling back
   for (const sd of [-1, 1]) {
-    g.fillStyle = '#2b2e33'; g.beginPath(); g.roundRect((sd < 0 ? -3.8 : 1.5) * u, -4.4 * u, 2.3 * u, 8.6 * u, 0.6 * u); g.fill();
-    g.strokeStyle = '#4c5058'; g.lineWidth = Math.max(0.6, 0.16 * u); g.beginPath();
+    // a wide rubber belt round its wheels, shaded across (lit on the sun's side), its lugs rolling
+    // back, the steel cleats bright where they catch the light, snow packed between them
+    const x0 = (sd < 0 ? -3.8 : 1.5) * u, tw = 2.3 * u;
+    const tg = g.createLinearGradient(x0, 0, x0 + tw, 0); tg.addColorStop(0, '#454a52'); tg.addColorStop(0.5, '#2b2e33'); tg.addColorStop(1, '#1c1e22');
+    g.fillStyle = tg; g.beginPath(); g.roundRect(x0, -4.4 * u, tw, 8.6 * u, 1.0 * u); g.fill();
+    g.save(); g.beginPath(); g.roundRect(x0, -4.4 * u, tw, 8.6 * u, 1.0 * u); g.clip();
     const roll = calm ? 0 : (time * VISITS.cat.drive * 1.6) % 0.9;
-    for (let y = -4.2 + roll; y < 4.1; y += 0.9) { g.moveTo((sd < 0 ? -3.7 : 1.6) * u, y * u); g.lineTo((sd < 0 ? -1.6 : 3.7) * u, y * u); }
-    g.stroke();
+    for (let y = -4.6 + roll; y < 4.4; y += 0.9) {
+      g.fillStyle = '#16181b'; g.fillRect(x0, y * u, tw, 0.32 * u);
+      g.fillStyle = 'rgba(190,198,210,.55)'; g.fillRect(x0 + 0.15 * u, y * u, tw - 0.3 * u, 0.08 * u);
+      g.fillStyle = 'rgba(246,248,252,.5)'; g.fillRect(x0 + 0.3 * u, (y + 0.45) * u, tw - 0.6 * u, 0.14 * u);
+    }
+    g.restore();
   }
   // the body: a red hood out front (downhill), the cab set back, glass all round under a white
   // roof, a deck behind it
@@ -323,34 +250,22 @@ function cat(g, u, it, time, calm) {
   // the blade out front: a wide curved steel shovel, snow rolling ahead of it
   const blg = g.createLinearGradient(0, 4.4 * u, 0, 5.6 * u); blg.addColorStop(0, '#9aa1ab'); blg.addColorStop(1, '#5d636c');
   g.fillStyle = blg; g.beginPath(); g.moveTo(-4.6 * u, 4.2 * u); g.quadraticCurveTo(0, 5.4 * u, 4.6 * u, 4.2 * u); g.lineTo(4.4 * u, 5.4 * u); g.quadraticCurveTo(0, 6.4 * u, -4.4 * u, 5.4 * u); g.closePath(); g.fill();
-  g.fillStyle = '#f6f8fb'; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc((-3.6 + k * 1.2) * u, (6.1 + 0.25 * Math.sin(k * 2 + time * 3)) * u, (0.45 + 0.2 * hash(k)) * u, 0, 7); g.fill(); }
+  // the snow rolling ahead of the blade: one soft berm, lumpy, shaded under, lit on top
+  g.fillStyle = 'rgba(150,170,198,.45)'; g.beginPath(); g.ellipse(0.3 * u, 6.5 * u, 4.9 * u, 0.9 * u, 0, 0, 7); g.fill();
+  g.fillStyle = '#f6f8fb'; g.beginPath(); g.moveTo(-4.6 * u, 5.9 * u);
+  for (let k = 0; k <= 12; k++) { const x = -4.6 + k * 0.77, w = calm ? 0 : Math.sin(k * 2.1 + time * 4) * 0.12; g.lineTo(x * u, (6.6 + 0.25 * hash(k) + w) * u); }
+  g.lineTo(4.6 * u, 5.9 * u); g.quadraticCurveTo(0, 6.4 * u, -4.6 * u, 5.9 * u); g.fill();
+  if (!calm) for (let k = 0; k < 6; k++) { const e = (time * 1.4 + k / 6) % 1; g.fillStyle = `rgba(255,255,255,${0.8 * (1 - e)})`; g.beginPath(); g.arc((-4.4 + k * 1.7 + e * 0.6) * u, (6.4 + e * 1.0) * u, (0.18 + 0.12 * e) * u, 0, 7); g.fill(); }
   // its head lamps on the cab's front
   g.fillStyle = '#fff6d8'; for (const sd of [-1, 1]) { g.beginPath(); g.roundRect((sd * 1.15 - 0.3) * u, 3.55 * u, 0.6 * u, 0.3 * u, 0.1 * u); g.fill(); }
 }
 
-// a red fox loping beside you: from above, its body stretching and gathering, its brush out behind
+// a red fox loping beside you, standing up as the trees do (slalomfauna.js), facing the way
+// she's heading across, her stride from her own gait clock
 function fox(g, u, it, time, calm) {
-  u *= 2;   // (a fox is about half her length, its brush and all)
-  const a = Math.atan2(it.vx, Math.max(1, it.vy)), ph = calm ? 0 : it.gait * 2.4, stretch = Math.sin(ph) * 0.25;
-  g.fillStyle = SHADOW + '.25)'; g.beginPath(); g.ellipse(0.8 * u, 0.7 * u, 1.0 * u, 2.4 * u, -a, 0, 7); g.fill();
-  g.save(); g.rotate(-a);
-  // the brush: long, full, white-tipped, swaying
-  const sw = calm ? 0 : Math.sin(ph * 0.5) * 0.35;
-  g.save(); g.translate(0, -1.4 * u); g.rotate(sw);
-  const tg = g.createLinearGradient(0, 0, 0, -2.6 * u); tg.addColorStop(0, '#c4561c'); tg.addColorStop(0.75, '#d9692a'); tg.addColorStop(0.76, '#f6f1e6'); tg.addColorStop(1, '#f6f1e6');
-  g.fillStyle = tg; g.beginPath(); g.ellipse(0, -1.3 * u, 0.62 * u, 1.4 * u, 0, 0, 7); g.fill();
-  g.restore();
-  // legs: black stockings, reaching and gathering
-  g.strokeStyle = '#1e1714'; g.lineWidth = 0.22 * u; g.lineCap = 'round';
-  for (const [hy, sd] of [[0.8, -1], [0.8, 1], [-0.9, -1], [-0.9, 1]]) { const r = (hy > 0 ? 1 : -1) * (0.5 + stretch * 1.6); g.beginPath(); g.moveTo(sd * 0.35 * u, hy * u); g.lineTo(sd * 0.55 * u, (hy + r) * u); g.stroke(); }
-  // the body, rufous, lit on its left
-  const bg = g.createRadialGradient(-0.2 * u, 0, 0, 0, 0, 1.6 * u); bg.addColorStop(0, '#e87a3a'); bg.addColorStop(1, '#a8461a');
-  g.fillStyle = bg; g.beginPath(); g.ellipse(0, 0, 0.72 * u, (1.5 + stretch * 0.4) * u, 0, 0, 7); g.fill();
-  // the head: white cheeks, black-backed ears, a dark nose
-  g.fillStyle = '#d9692a'; g.beginPath(); g.ellipse(0, 1.8 * u, 0.5 * u, 0.6 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#f6f1e6'; g.beginPath(); g.ellipse(0, 2.2 * u, 0.32 * u, 0.35 * u, 0, 0, 7); g.fill();
-  g.fillStyle = '#1e1714'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 0.2 * u, 1.55 * u); g.lineTo(sd * 0.55 * u, 1.25 * u); g.lineTo(sd * 0.42 * u, 1.75 * u); g.closePath(); g.fill(); }
-  g.beginPath(); g.arc(0, 2.55 * u, 0.1 * u, 0, 7); g.fill();
+  const dir = (it.vx || 0) < -0.5 ? -1 : 1;
+  g.save(); g.scale(dir * 1, 1);
+  FA.drawFox(g, u * FAUNA.m * 1.6, { ph: (it.gait || 0) * 0.42, calm, time });
   g.restore();
 }
 
@@ -410,7 +325,8 @@ export function bonusSparks(g, u, q, sx, sy, time) {
 
 // ---------- in the air (over everything) ----------
 
-// ptarmigan put up: white birds, black tails, wings beating fast, away and down the hill, rising
+// ptarmigan put up: a whirr of white wings, black tails, away low and fast down the hill and
+// across, climbing as they go, their shadows falling behind on the snow
 export function drawFlying(g, u, S, it, sx, sy, calm) {
   if (it.kind !== 'birds' || it.state !== 'up') return;
   const e = S.time - it.at;
@@ -419,16 +335,13 @@ export function drawFlying(g, u, S, it, sx, sy, calm) {
     if (d < 0) continue;
     const ang = it.dir * (0.45 + 0.45 * hash(it.seed + i)), sp = 58 + 16 * hash(i + it.seed);   // (fast and low, away down the hill and across)
     const x = it.x + (hash(it.seed + i) - 0.5) * 6 + Math.sin(ang) * sp * d, y = it.y + (hash(it.seed * 3 + i) - 0.5) * 3.5 + Math.cos(ang) * sp * d;
-    const sc = 1 + Math.min(0.6, d * 0.5), a = clamp(2.2 - d * 0.6, 0, 1), flap = calm ? 0.5 : Math.abs(Math.sin(d * 28 + i));
+    const a = clamp(2.2 - d * 0.6, 0, 1), alt = Math.min(1, d * 3) * (1.2 + d * 4);   // (up off the snow, then climbing)
+    // a burst of quick beats, then a glide on bowed wings, then beating again (as ptarmigan fly)
+    const beat = calm ? 0.25 : (d % 1.1) < 0.7 ? (d * 9 + i * 0.3) % 1 : 0.62;
     const X = sx(x), Y = sy(y);
-    const U = u * 2.2;
-    // its shadow on the snow, further off as it climbs
-    g.fillStyle = `rgba(110,135,165,${0.2 * a})`; g.beginPath(); g.ellipse(X + (0.8 + d * 6) * u, Y + (0.6 + d * 5) * u, 0.6 * u, 0.3 * u, 0, 0, 7); g.fill();
-    g.save(); g.translate(X, Y); g.rotate(-ang + Math.PI); g.scale(sc * U, sc * U); g.globalAlpha = a;
-    g.fillStyle = '#fbfcfe'; g.strokeStyle = 'rgba(120,130,150,.6)'; g.lineWidth = 0.06;
-    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(0, -0.1); g.quadraticCurveTo(sd * 0.9, -0.5 - flap * 0.6, sd * 1.5 * (0.4 + 0.6 * flap), -0.2 + flap * 0.3); g.quadraticCurveTo(sd * 0.7, 0.2, 0, 0.25); g.closePath(); g.fill(); g.stroke(); }
-    g.beginPath(); g.ellipse(0, 0, 0.32, 0.6, 0, 0, 7); g.fill();
-    g.fillStyle = '#151515'; g.beginPath(); g.ellipse(0, 0.62, 0.22, 0.14, 0, 0, 7); g.fill(); g.beginPath(); g.arc(0, -0.48, 0.06, 0, 7); g.fill();
+    g.fillStyle = `rgba(110,135,165,${0.22 * a / (1 + alt * 0.15)})`; g.beginPath(); g.ellipse(X + alt * 0.4 * u, Y + 0.2 * u, 0.9 * u, 0.25 * u, 0, 0, 7); g.fill();
+    g.save(); g.translate(X, Y - alt * u); g.scale(Math.sin(ang) < 0 ? -1 : 1, 1); g.globalAlpha = a;
+    FA.drawGrouseFlying(g, u * FAUNA.m * 1.5 * (1 + Math.min(0.4, d * 0.3)), { flap: beat, bank: -0.12 });
     g.restore();
   }
 }
@@ -461,7 +374,7 @@ export function lightsOf(S, top, bottom) {
 // One wild thing on a patch of snow, w by h px, gently alive (time in seconds; calm: still).
 // kind: bear, den, moose, elk, cat, hut, stash, birds, fox, well.
 export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, TR = null) {
-  const Z = { bear: 1.5, den: 1.8, moose: 0.78, elk: 0.62, cat: 0.62, hut: 0.72, stash: 0.6, well: 0.9, birds: 1.06, fox: 1.28 };
+  const Z = { bear: 1.5, den: 1.8, moose: 1.2, elk: 0.85, cat: 0.5, hut: 0.6, stash: 0.42, well: 1.1, birds: 2, fox: 1.3 };
   const u = Math.min(w / 34, h / 20) * (Z[kind] || 1), sx = x => w / 2 + x * u, sy = y => h / 2 + y * u, top = -h / 2 / u - 4, bottom = h / 2 / u + 4;
   const sn = g.createLinearGradient(0, 0, w, h); sn.addColorStop(0, '#fbfcfe'); sn.addColorStop(1, '#e9eef5');
   g.fillStyle = sn; g.fillRect(0, 0, w, h);
@@ -470,11 +383,11 @@ export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, T
   const tree = (x, y) => { if (!TR) return; const o = { kind: 'tree', x: 40 + x, y: 4000 + y, r: 2.6 }; at(x, y, () => TR.drawTree(g, u, S, o, 1.3, 0, 1, 0)); };
   if (kind === 'bear' && BR) at(0, 0, () => BR.drawBear(g, u, { phase: 'run', face: 0.25, gait: t * 7, seed: 1 }, t, 1, calm));
   if (kind === 'den' && BR) at(0, 0, () => BR.drawDen(g, u, { state: 'sleep', n: 1 }, t, 2.4));
-  if (kind === 'moose') at(-1, 0, () => deer(g, u, { elk: false, dir: 1, seed: 1 }, 0, t, calm));
-  if (kind === 'elk') { const it = { elk: true, dir: -1, seed: 2 }; [[-6, -3], [1, 1], [8, -1.5]].forEach(([x, y], i) => at(x, y, () => deer(g, u, it, i, t, calm))); }
+  if (kind === 'moose') at(-1, 3.5, () => deer(g, u, { elk: false, dir: 1, seed: 1 }, 0, t, calm));
+  if (kind === 'elk') { const it = { elk: true, dir: -1, seed: 2 }; [[-7, 1], [0.5, 5], [8, 2.5]].forEach(([x, y], i) => at(x, y, () => deer(g, u, it, i, t, calm))); }
   if (kind === 'cat') { const it = { x: 0, y: 2, top: -60, seed: 1 }; corduroy(g, u, it, sx, sy, top, bottom); at(0, 3, () => cat(g, u, it, t, calm)); }
   if (kind === 'hut') {
-    const it = { kind: 'hut', side: -1, x: 6, y: 4.5, hx: -5.5, hy: -3, seed: 2, used: false };
+    const it = { kind: 'hut', side: -1, x: 6, y: 9.5, hx: -5.5, hy: 2, seed: 2, used: false };
     yard(g, u, it, sx, sy);
     const things = [{ y: it.hy, f: () => at(it.hx, it.hy, () => hut(g, u, it, t, calm, 0)) }, ...yardLamps(it).map(p => ({ y: p.y, f: () => at(p.x, p.y, () => yardLamp(g, u, p.i, t, calm, false)) }))];
     things.sort((a, b) => a.y - b.y).forEach(o => o.f());
@@ -488,6 +401,6 @@ export function drawSpecimen(g, w, h, kind, time = 0, calm = false, BR = null, T
     const k = t % 3.2, it = { kind: 'birds', x: 0, y: 2, n: 5, seed: 5, state: k < 1.2 ? 'hid' : 'up', at: 1.2, dir: 1 };
     if (it.state === 'hid') hidden(g, u, it, sx, sy, k); else drawFlying(g, u, { time: k }, it, sx, sy, calm);
   }
-  if (kind === 'fox') at(0, 0, () => fox(g, u, { vx: 6, vy: 18, gait: t * 6 }, t, calm));
+  if (kind === 'fox') at(-1, 2, () => fox(g, u, { vx: 6, vy: 18, gait: t * 6 }, t, calm));
   if (kind === 'well') { at(0, 4, () => drawWell(g, u, 0, 0, 2.6 + 2.4)); tree(0, 4); }
 }

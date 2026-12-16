@@ -32,18 +32,21 @@ const r1 = v => Math.round(v * 10) / 10;
 // this dark (a lit hut at night). stash: slow, how much slower the deep powder is;
 // bonus, bonus gates in it.
 // (Jack's round-2 picks, 2026-12-15 5:48 PM MT: less often than first built (gaps doubled), the fox
-// rare company, the warming hut only at night (dark, as the groomer's), no sluff.)
+// rare company, the warming hut only at night (dark, as the groomer's), no sluff. Round 3,
+// 6:43 PM MT: "all of these things should be rarer still", the fox rarer than the rest, and the
+// groomer bigger, its blade wider than a gate.)
 export const VISITS = {
   on: true, force: '',
-  birds: { on: true, from: 12, gap: 28, chance: 0.6, near: 12 },
-  fox: { on: true, from: 60, gap: 150, chance: 0.5, streak: 8, gates: 5 },
-  moose: { on: true, from: 50, gap: 140, chance: 0.6, walk: 7, herd: 0.35 },
-  cat: { on: true, from: 60, gap: 80, chance: 0.8, dark: 0.55, drive: 7, fast: 1.08 },
-  hut: { on: true, from: 100, gap: 120, chance: 0.6, dark: 0.55 },
-  stash: { on: true, from: 80, gap: 240, chance: 0.6, slow: 0.92, bonus: 2 },
+  birds: { on: true, from: 12, gap: 50, chance: 0.5, near: 12 },
+  fox: { on: true, from: 80, gap: 300, chance: 0.4, streak: 8, gates: 5 },
+  moose: { on: true, from: 50, gap: 240, chance: 0.6, walk: 7, herd: 0.35 },
+  cat: { on: true, from: 60, gap: 150, chance: 0.8, dark: 0.55, drive: 7, fast: 1.08 },
+  hut: { on: true, from: 100, gap: 200, chance: 0.6, dark: 0.55 },
+  stash: { on: true, from: 80, gap: 400, chance: 0.6, slow: 0.92, bonus: 2 },
 };
 // the groomer's size against its first plan (blade 9.2 across, 12 long): drawn and run into alike
-export const CAT_SIZE = 1.35;
+// (1.8: its blade 16.6 across, wider than any gate on the Open hill past Black)
+export const CAT_SIZE = 1.8;
 // the warming hut's size (its plan is 7.2 across) and its yard's (how near its middle counts)
 export const HUT_SIZE = 1.85, YARD = { rx: 7.5, ry: 6.5 };
 export const KINDS = ['birds', 'fox', 'moose', 'cat', 'hut', 'stash'];
@@ -126,11 +129,13 @@ const PLACE = {
     const a = gateAt(S, at + 3), z = gateAt(S, at + 8) || S.gates[S.gates.length - 1];
     if (!a || !z || z.y - a.y < 240) return null;
     for (const side of hash(s) < 0.5 ? [-1, 1] : [1, -1]) {
-      const x = side < 0 ? 11 + 3 * hash(s * 3) : 89 - 3 * hash(s * 3);
-      if (!open(S, a.y, z.y, x - 8, x + 8, true)) continue;
-      if (P.some(q => q[1] > a.y - 20 && q[1] < z.y + 20 && Math.abs(q[0] - x) < 19)) continue;
-      if (S.gates.some(g => g.y > a.y - 20 && g.y < z.y + 20 && Math.abs(g.x - x) < (g.w || 0) / 2 + 17)) continue;
-      clearZone(S, [x - 11, x + 11, a.y - 10, z.y + 160]);
+      const x = side < 0 ? 9.5 + CAT_SIZE + 3 * hash(s * 3) : 90.5 - CAT_SIZE - 3 * hash(s * 3);
+      // (room for its blade, CAT_SIZE x 9.2 across, and a little more: kept clear of your line)
+      const c = CAT_SIZE / 1.35;
+      if (!open(S, a.y, z.y, x - 8 * c, x + 8 * c, true)) continue;
+      if (P.some(q => q[1] > a.y - 20 && q[1] < z.y + 20 && Math.abs(q[0] - x) < 19 * c)) continue;
+      if (S.gates.some(g => g.y > a.y - 20 && g.y < z.y + 20 && Math.abs(g.x - x) < (g.w || 0) / 2 + 17 * c)) continue;
+      clearZone(S, [x - 11 * c, x + 11 * c, a.y - 10, z.y + 160]);
       return { kind: 'cat', x: r1(x), y: r1(a.y + 160), top: r1(a.y), y0: a.y, y1: z.y + 160, end: r1(z.y + 150), side, seed: at };
     }
     return null;
@@ -176,12 +181,15 @@ const PLACE = {
   },
 };
 
-// the size a moose and an elk are drawn (slalomvisitart.js), and their bodies, rump to nose, as
-// the drawing has them: is (x, y) on this one (m: where it is), give or take pad?
-export const DEER = { moose: 1.8, elk: 1.55 };   // (round 3: big enough to read at speed on a phone)
+// The animals stand up as the trees do (slalomfauna.js draws them, in metres): FAUNA.m is hill
+// units to a metre (round 4: 3, so a bull moose's shoulder is about half a fir's height). DEER
+// spaces a herd out. Is (x, y) on this one (m: where it is, the snow under its middle), give or
+// take pad? Its footprint: rump to nose along the way it walks, and its depth across.
+export const FAUNA = { m: 3 };
+export const DEER = { moose: 1.8, elk: 1.55 };
 function onDeer(it, m, x, y, pad) {
-  const k = it.elk ? DEER.elk : DEER.moose, along = (x - m.x) * it.dir;
-  return along > -3.4 * k - 0.6 - pad && along < (it.elk ? 5.0 : 5.4) * k + 0.4 + pad && Math.abs(y - m.y) < 1.3 * k + 0.9 + pad;
+  const k = FAUNA.m, along = (x - m.x) * it.dir;
+  return along > -1.2 * k - 0.6 - pad && along < (it.elk ? 2.0 : 2.15) * k + 0.4 + pad && Math.abs(y - m.y) < 0.5 * k + 0.9 + pad;
 }
 // the herd where they are t seconds after setting off
 function herd(it, t) {

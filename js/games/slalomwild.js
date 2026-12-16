@@ -37,9 +37,10 @@ const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v
 // look: how easy the den is to see (1 as built). view: how far down the screen you ride while she's
 // after you, so you can see her coming. force: (the options page) a den soon, every time.
 // (Jack's round-2 dials, 2026-12-15 5:48 PM MT, "a little kinder": a longer crouch .56 s, a shorter
-// reach 2.6, one leap, six seconds of chase.)
+// reach 2.6, one leap, six seconds of chase. Round 3, 6:43 PM MT, "rarer still": about one den
+// every 500 gates.)
 export const WILD = {
-  on: true, from: 90, gap: 160, chance: 0.67, near: 3.6, wake: 1.3, pace: 1.7, min: 38, max: 130, grip: 60,
+  on: true, from: 90, gap: 200, chance: 0.6, near: 3.6, wake: 1.3, pace: 1.7, min: 38, max: 130, grip: 60,
   spring: 15, gather: 0.56, fly: 0.24, room: 0.3, reach: 2.6, miss: 2.2, lane: 8, clear: 14, tries: 1, chase: 6, track: 4,
   force: false, look: 1, view: 0.2,
 };

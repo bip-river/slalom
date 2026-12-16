@@ -7,7 +7,7 @@ import {
   GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
   SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
-  WELLS, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
+  WELLS, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
   rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
@@ -48,7 +48,7 @@ export function under(S) {
   }
   // a tree well: the soft hollow round a fir's trunk, up top on the Open hill (WELLS)
   if (S.mode === 'open' && WELLS.on && wellsOn(S, (S.from || 0) + passed(S))) {
-    for (const o of S.obs) if (o.kind === 'tree' && Math.abs(o.y - S.y) < o.r + WELLS.ring && Math.hypot(o.x - S.x, (o.y - S.y) * 1.2) < o.r + WELLS.ring) return 'well';
+    for (const o of S.obs) if (wellOf(o) && Math.abs(o.y - S.y) < o.r + WELLS.ring && Math.hypot(o.x - S.x, (o.y - S.y) * 1.2) < o.r + WELLS.ring) return 'well';
   }
   return null;
 }
