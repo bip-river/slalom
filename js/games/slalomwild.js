@@ -50,7 +50,8 @@ export const setWild = o => Object.assign(WILD, o);
 // little way ahead (the gates and trees come at you out of the white). from: none before this gate;
 // gap, chance: as for dens; len: how many gates it lasts; thick: how white at its thickest (0..1);
 // see: how far ahead you can still make things out, in hill units.
-export const FOG = { on: true, from: 90, gap: 60, chance: 0.5, len: 5, thick: 0.93, see: 24, force: false };
+// Off (Jack, 2026-12-15 8:46 PM MT: "let's remove the white out conditions"); on: true brings it back.
+export const FOG = { on: false, from: 90, gap: 60, chance: 0.5, len: 5, thick: 0.93, see: 24, force: false };
 export const setFog = o => Object.assign(FOG, o);
 // The northern lights: on some nights (sky: how many), green and violet curtains over the hill,
 // and a shooting star now and then. Only to look at.

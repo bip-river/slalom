@@ -169,8 +169,9 @@ test('open hill: a run saved mid-chase carries on exactly', () => keep(M.WILD, (
   }
 }));
 
-test('open hill: a whiteout comes down for a few gates', () => keep(M.FOG, () => {
-  M.setFog({ force: true, from: 0 });
+test('open hill: no whiteouts (Jack, Dec 15: removed); switched back on, one comes down for a few gates', () => keep(M.FOG, () => {
+  assert.equal(M.FOG.on, false);
+  M.setFog({ on: true, force: true, from: 0 });
   {
     const S = M.newRun('open', 0, 7);
     let thick = 0;
