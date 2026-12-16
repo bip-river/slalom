@@ -8,7 +8,7 @@ a paid plan, then cut to loop with the tools in `tools/music/`.
 - `jetset/` Alpine Jet Set (1960s ski-film jazz-pop; first takes, a new round is coming)
 
 Each set has the same files: `lodge`, the six runs `green blue black double back spring`,
-and the Open hill `open` and its remixes `dawn dusk night`. Medals have no music of their own
+and the Open hill `open`. (The dawn, dusk and night remixes were taken out, 2026-12-15.) Medals have no music of their own
 (Jack took the stings and the Summit finale out, 2026-12-15: the track just keeps going).
 
 A track file is its intro and one pass of its loop, plus a quarter second of the loop's

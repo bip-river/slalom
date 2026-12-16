@@ -15,12 +15,12 @@ test('music: the Open hill keeps its own track the whole run, whatever the day o
   assert.equal(trackFor({ mode: 'open', from: 160, made: 10, missed: 1 }), 'open');
 });
 
-test('music: a course plays its run, its light or the Open hill', () => {
+test('music: a course plays its run\'s track', () => {
   assert.equal(trackFor({ course: 1 }), 'green');
   assert.equal(trackFor({ course: 7 }), 'blue');
-  assert.equal(trackFor({ course: 12, light: 'dawn' }), 'dawn');
-  assert.equal(trackFor({ course: 18, light: 'dusk' }), 'dusk');
-  assert.equal(trackFor({ course: 24, light: 'night' }), 'night');
+  // a course with its own light plays its run's track (no remixes)
+  assert.equal(trackFor({ course: 12, light: 'dawn' }), trackFor({ course: 12 }));
+  assert.equal(trackFor({ course: 24, light: 'night' }), trackFor({ course: 24 }));
   for (let c = 1; c <= 32; c++) assert.ok(TRACKS.includes(trackFor({ course: c })), 'course ' + c);
 });
 
