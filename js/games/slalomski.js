@@ -8,7 +8,7 @@ import {
   SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
   WELLS, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
-  rOf, ridgeAt, timed
+  RISE_JUMP, rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
@@ -118,7 +118,7 @@ export function step(S, dt) {
         const q = clamp((e - f.t) / (f.ct || TUNE.down), 0, 1);
         S.y = f.y + (f.climb - f.y) * q * q * (3 - 2 * q);
       }
-      if (!S.down) { S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; S.pwant = null; S.lat = 0; S.calm = S.time + GRACE + SLUSH_CALM; ev.push({ up: true }); }
+      if (!S.down) { S.risen = true; S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; S.pwant = null; S.lat = 0; S.calm = S.time + GRACE + SLUSH_CALM; ev.push({ up: true }); }
     }
     return ev;
   }
@@ -377,10 +377,15 @@ export function step(S, dt) {
       ev.push({ jump: c, cornice: true });
     }
   }
+  // just up from a fall and not yet back to the hill's pace: a ramp throws her as if she were
+  // (RISE_JUMP; Jack, 2026-12-15 9:52 PM MT: up from a fall just above a ramp, she came at it from
+  // a standstill, landed short of its zone or on what it clears, "a little unfair")
+  if (S.risen && S.speed >= RISE_JUMP.back * g.speed) S.risen = false;
   if (!flying && S.ramps) {
     for (const r of S.ramps) {
       if (r.used || r.y <= y0 || r.y > S.y || Math.abs(S.x - r.x) > r.half) continue;
       r.used = true;
+      if (S.risen && RISE_JUMP.on) { S.speed = Math.max(S.speed, g.speed); S.risen = false; }
       S.air = (r.air || AIR) * clamp(S.speed / g.speed, 0.4, 1.3);
       S.flight = { air: S.air, zone: r.zone || null };
       S.jumps = (S.jumps || 0) + 1;

@@ -1909,27 +1909,27 @@
  "course 21 sloppy": {
   "layout": "17126626",
   "ended": true,
-  "frames": 2456,
-  "time": 40.933,
-  "total": 48.73,
-  "made": 17,
-  "missed": 3,
+  "frames": 2422,
+  "time": 40.367,
+  "total": 44.87,
+  "made": 18,
+  "missed": 2,
   "falls": 2,
   "touched": 6,
-  "bonus": 1.2,
-  "jumps": 14,
+  "bonus": 1.5,
+  "jumps": 15,
   "score": null,
   "medal": 0,
   "events": {
    "fall": 2,
    "finish": 1,
    "gate+last+made+streak": 20,
-   "hard+how+land+zone": 14,
-   "jump": 14,
+   "hard+how+land+zone": 15,
+   "jump": 15,
    "mode+pole+square": 6,
    "up": 2
   },
-  "path": "6567f5be"
+  "path": "b2b10508"
  },
  "course 21 still": {
   "layout": "17126626",

@@ -104,7 +104,7 @@ const wildTips = () => {
 // Three levels (Jack's pick 14a) and the field guide as a fourth tab. No puzzles.
 const levels = () => [
   { name: 'Beginner', tips: [
-    tip('Look two gates ahead.', { course: 4, from: 1, to: 5 }, DRIVE.centre(), 'Next gate only'),
+    tip('Look two gates ahead.', { course: 4, from: 1, to: 5, bare: true }, DRIVE.centre(), 'Next gate only'),
     tip('Slide gently. Big swings cost.', { course: 3, from: 1, to: 4 }, DRIVE.jerky(3), 'Big swings', { thumb: true }),
   ] },
   { name: 'Intermediate', tips: [

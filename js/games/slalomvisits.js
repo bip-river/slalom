@@ -125,16 +125,18 @@ const PLACE = {
   cat(S, P, at, s) {
     const C = VISITS.cat, n0 = (S.from || 0) + S.made + S.missed;
     if (lightOpen(n0 + 3).dark < C.dark || lightOpen(n0 + 12).dark < C.dark) return null;
-    // (its working stretch: four gates or more ahead, its lane down one side)
-    const a = gateAt(S, at + 3), z = gateAt(S, at + 8) || S.gates[S.gates.length - 1];
-    if (!a || !z || z.y - a.y < 240) return null;
+    // (its working stretch: four gates or more ahead, its lane down one side; kept short, as at
+    // the top the hill is seldom quiet for long: a longer stretch, at its size, almost never fit)
+    const a = gateAt(S, at + 3), z = gateAt(S, at + 6) || S.gates[S.gates.length - 1];
+    if (!a || !z || z.y - a.y < 160) return null;
     for (const side of hash(s) < 0.5 ? [-1, 1] : [1, -1]) {
       const x = side < 0 ? 9.5 + CAT_SIZE + 3 * hash(s * 3) : 90.5 - CAT_SIZE - 3 * hash(s * 3);
-      // (room for its blade, CAT_SIZE x 9.2 across, and a little more: kept clear of your line)
-      const c = CAT_SIZE / 1.35;
-      if (!open(S, a.y, z.y, x - 8 * c, x + 8 * c, true)) continue;
-      if (P.some(q => q[1] > a.y - 20 && q[1] < z.y + 20 && Math.abs(q[0] - x) < 19 * c)) continue;
-      if (S.gates.some(g => g.y > a.y - 20 && g.y < z.y + 20 && Math.abs(g.x - x) < (g.w || 0) / 2 + 17 * c)) continue;
+      // (room for its blade, CAT_SIZE x 9.2 across, and a little more: kept clear of your line by
+      // 8 past the blade's end, of every gate's flags by 6)
+      const c = CAT_SIZE / 1.35, half = 4.6 * CAT_SIZE;
+      if (!open(S, a.y, z.y, x - half - 2, x + half + 2, true)) continue;
+      if (P.some(q => q[1] > a.y - 20 && q[1] < z.y + 20 && Math.abs(q[0] - x) < half + 8)) continue;
+      if (S.gates.some(g => g.y > a.y - 20 && g.y < z.y + 20 && Math.abs(g.x - x) < (g.w || 0) / 2 + half + 6)) continue;
       clearZone(S, [x - 11 * c, x + 11 * c, a.y - 10, z.y + 160]);
       return { kind: 'cat', x: r1(x), y: r1(a.y + 160), top: r1(a.y), y0: a.y, y1: z.y + 160, end: r1(z.y + 150), side, seed: at };
     }

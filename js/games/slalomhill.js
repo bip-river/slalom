@@ -68,6 +68,12 @@ export const STEERED = { ...STEER };
 //   stumble  how deep into a tree or rock a skier can graze it and stay up, losing some speed
 //            (0: any touch is a fall)
 export const FALL = { slide: 1, stumble: 0.8 };
+// Up from a fall and met a ramp before she's back to `back` of the hill's pace: the ramp throws her
+// at the hill's pace, as if she'd come at it at speed (Jack, 2026-12-15 9:52 PM MT: from a standstill
+// she landed short of the zone or on what the jump clears). on: false is as through 0.12.0.
+export const RISE_JUMP = { on: true, back: 0.9 };
+export const RISE_JUMP_V1 = { ...RISE_JUMP, on: false };
+export const setRiseJump = o => Object.assign(RISE_JUMP, o);
 // How big a tree or rock is to hit: as big as it is drawn, so a big pine is bigger to hit than
 // a small one (Jack's pick, 2026-12-12). tower: how near a lift tower's middle counts as hitting it.
 export const HIT = { tower: 2 };
@@ -194,7 +200,9 @@ export const landHow = (z, S, inZone) => { const q = zoneUV(z, S.x, S.y); return
 // at the gates bite; a whole course of it at 0.35 leaves no clean line through the lake's wide
 // swings, measured: the hint line slides into the trees at 0.25 and up, so the lake keeps 0.15).
 export const ICE = { grip: 1, drift: 0.35, lake: 0.15, hold: 0.4, scrape: 0, skid: 0, slide: 9, loss: 0.12, turns: 1.4 };   // Jack's picks, 2026-12-13 + 2026-12-15
-export const driftOf = S => (S.sig === 'lake' || (S.lakes && S.lakes.some(l => S.y >= l.y0 && S.y <= l.y1)) ? ICE.lake ?? ICE.drift : ICE.drift);
+export const driftOf = S => (S.sig === 'lake' || (S.lakes && S.lakes.some(l => S.y >= l.y0 && S.y <= l.y1)) ? ICE.lake ?? ICE.drift : expertIce(S));
+// (past the Open hill's climb the patches get slicker, EXPERT.drift at its top)
+const expertIce = S => { const x = S.mode === 'open' && S.gates && S.gates[S.next] ? expertOf(S, S.gates[S.next].n) : 0; return x ? ICE.drift + (EXPERT.drift - ICE.drift) * x : ICE.drift; };
 export const setIce = o => Object.assign(ICE, o);
 // Patches of ice and moguls (Jack, 2026-12-14: "small mogul and ice patches don't really seem to
 // offer a challenge"; the hint line crossed most in under a second). size: times as big as
@@ -534,7 +542,7 @@ export function gustAt(S, y = S.y) {
   for (const b of S.gusts || []) {
     if (y < b.y0 || y >= b.y1) continue;
     const u = (y - b.y0) / (b.y1 - b.y0);
-    return b.dir * GUST.push * Math.sin(Math.PI * Math.pow(u, Math.log(0.5) / Math.log(b.pk || 0.5)));
+    return b.dir * GUST.push * (b.k || 1) * Math.sin(Math.PI * Math.pow(u, Math.log(0.5) / Math.log(b.pk || 0.5)));
   }
   return 0;
 }
@@ -673,8 +681,13 @@ export const timed = S => S.mode !== 'open';
 // score, nothing ends the run, the music plays. The hill settles at the pace of gate `cap` (between
 // Green and Blue) and stops getting faster; the new things still come in for variety. Picked on
 // the Open hill's start card or in the menu, and remembered.
-export const FREE = { cap: 55 };
+// Its pace (Jack, 2026-12-15 8:21 PM MT, picked "Cruise, but pick your pace": his 1,000 gates were
+// all Free ride, so all at gate 55's pace, and he never met an angled jump, which start at Black):
+// you pick the gate whose pace it holds at (paces); past Blue the run starts right there.
+export const FREE = { cap: 55, paces: [[55, 'Blue'], [90, 'Black'], [160, 'Double black'], [700, 'Expert'], [1500, 'Extreme']] };
 export const freeOn = () => store.get('opt:slalom:free', false) === true;
+export const freePace = () => { const v = store.get('opt:slalom:freePace', FREE.cap) | 0; return FREE.paces.some(([n]) => n === v) ? v : FREE.cap; };
+export const capOf = S => S.cap || FREE.cap;
 // OPEN_START (Jack, 2026-12-15, "your read" on the daily review): a Scored run on the Open hill
 // can start deeper, once your best has reached that far: at the pace of Blue (gate 30), Black
 // (gate 90) or Double black (gate 160). The gates above count toward the score, so a best stays a
@@ -704,6 +717,30 @@ const hardness = S => (S.t != null ? S.t : (S.course - 1) / 5);
 export const OPEN_CLIMB = { on: true, top: 1.5, to: 350, wide: 0.74, fast: 9, share: 0.85, rest: false, trees: 1.3 };
 export const OPEN_CLIMB_011 = { on: true, top: 1.35, to: 230, wide: 0.8, fast: 7, share: 0.75, rest: true, trees: 1 };
 export const OPEN_CLIMB_V1 = { ...OPEN_CLIMB, on: false };
+// Past the climb (Jack, 2026-12-15 8:08 PM MT: "I skied over 1000 gates on the open hill and I
+// still don't think it progresses to be challenging enough... it needs to get more challenging and
+// reach a point where only an expert player could continue... still possible... I don't want the
+// challenging aspect to be interpreted by the player as lazy and cheap"; then "what do you
+// suggest?": my read). Through 0.12.0 the climb held from gate 350 on, so the next thousand gates
+// were all the same hill. Now from `from` to `to` it goes on tightening, then holds there, where
+// only a few can follow. Its spine is time, as Tetris's is: faster (fast) while the gates come no
+// further apart, so there's less time from seeing a gate to turning for it. The gates narrow
+// (wide). The hill's own things get meaner on the same curve, always where you see them coming:
+// squalls come oftener (gusts: extra draws for one at the top) and blow harder (push: times as
+// hard); ice patches slicker (drift); chutes close tighter (exit); long jumps come oftener (kick)
+// and are turned further (least..most degrees, straight: one in so many straight), and set against
+// the way you come in (off..turn, as tangents from it), so you set up for one a gate early.
+// expertOf(S, n): 0 up to `from`, 1 from `to` on. on: false is as 0.12.0.
+// Measured (the hint line, 450 gates at the top for each try): the setter keeps only what the hint
+// line can ski clean, so a dial pushed too far simply vanishes from the hill. With the gates at
+// 0.78 wide and 20 faster, squalls, ice and banks were nearly all laid out again without them and
+// every jump came straight; narrowing hurt most. These keep them: squalls 2 in 450 gates at the top
+// (and oftener on the way), ice 13, turned jumps 18 of 72.
+export const EXPERT = { on: true, from: 350, to: 1500, fast: 12, wide: 0.9, gusts: 2, push: 1.15, drift: 0.42, exit: 7, kick: 1, least: 15, most: 30, straight: 3, off: 0.2, turn: 0.55 };
+export const EXPERT_V1 = { ...EXPERT, on: false };
+export const setExpert = o => Object.assign(EXPERT, o);
+export const expertOf = (S, n) => (S.mode === 'open' && EXPERT.on ? clamp(((S.free ? Math.min(n, capOf(S)) : n) - EXPERT.from) / Math.max(1, EXPERT.to - EXPERT.from), 0, 1) : 0);
+const mixX = (a, b, x) => a + (b - a) * x;
 // The Open hill's day (Jack, 2026-12-15: "I want everything in there"; then "it should rotate
 // through all light in logical order and duration"): it starts at first light and goes round,
 // so many gates for each part: the dawn glow fading, full day, dusk coming on, night by your lamp
@@ -736,21 +773,22 @@ export const setWells = o => Object.assign(WELLS, o);
 export const wellOf = t => t.kind === 'tree' && (WELLS.share >= 1 || hash01(t.x * 0.37 + t.y * 0.013 + 5.1) < WELLS.share);
 export const wellsOn = (S, n) => WELLS.on && S.mode === 'open' && n >= WELLS.from;
 // how far up the climb past Black (0 at gate 90, 1 at OPEN_CLIMB.to and on)
-export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp((Math.min(n, S.free ? FREE.cap : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
+export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp((Math.min(n, S.free ? capOf(S) : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
 
 // How hard the hill is, from 0 (course 1) to 1 (course 6) and on up to 1.35 (the Summit); the
 // open hill gets to 1 by gate 90, and then climbs on to Double black (OPEN_CLIMB).
 export function grade(S, n) {
-  if (S.free) n = Math.min(n, FREE.cap);   // free ride: the hill settles at an easy cruise
+  if (S.free) n = Math.min(n, capOf(S));   // free ride: the hill settles at the pace you picked
   const u = climbOf(S, n);
   const t = timed(S) ? hardness(S) : Math.min(1, n / 90) + u * (OPEN_CLIMB.top - 1);
   const extra = S.mode !== 'open' ? 0 : OPEN_CLIMB.on ? u * OPEN_CLIMB.fast : Math.min(14, Math.max(0, n - 90) * 0.1);
-  const wide = S.mode === 'open' && OPEN_CLIMB.on ? 1 - u * (1 - OPEN_CLIMB.wide) : 1;
+  const x = expertOf(S, n), more = x * EXPERT.fast;   // (past the climb: faster, but the gates no further apart)
+  const wide = (S.mode === 'open' && OPEN_CLIMB.on ? 1 - u * (1 - OPEN_CLIMB.wide) : 1) * (1 - x * (1 - EXPERT.wide));
   // the narrowing courses: gates go from a little wider than usual to much narrower
   const narrow = (S.sig === 'narrowing' || S.sig === 'narrows') && S.count ? 1.15 - 0.4 * Math.min(1, n / (S.count - 1)) : 1;
   // a frozen lake on the Open hill is flat: across it you go no faster than Blue (STRETCH.lake)
   const flat = S.lakes && S.lakes.some(l => n >= l.n0 && n <= l.n1) ? STRETCH.lake : Infinity;
-  return { t, speed: Math.min(flat, 40 + 28 * t + extra + (S.fast || 0)), width: (22 - 6 * Math.min(1, t) - 3 * Math.max(0, t - 1)) * (S.wide || 1) * wide * narrow,
+  return { t, x, speed: Math.min(flat, 40 + 28 * t + extra + more + (S.fast || 0)), width: (22 - 6 * Math.min(1, t) - 3 * Math.max(0, t - 1)) * (S.wide || 1) * wide * narrow,
     swing: (11 + 11 * Math.min(1, t) + 6 * Math.max(0, t - 1)) * (S.swingx || 1), dy: (56 + 8 * t + extra * 0.8) * (S.dyx || 1) };
 }
 
@@ -775,7 +813,8 @@ export const inPatch = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry)
 // back, its half width (to the trunks' middles) closing from d0 to d1 down its lower part.
 function chuteOf(S, G, g, gate) {
   const d0 = gate.w / 2 + 6, hard = g.t >= 1;
-  const d1 = CHUTE.exit ? d0 + (CHUTE.exit / 2 + 3.2 - d0) * (hard ? 1 : CHUTE.soft) : d0;
+  const exit = mixX(CHUTE.exit, EXPERT.exit, CHUTE.exit ? expertOf(S, G.n) : 0);
+  const d1 = exit ? d0 + (exit / 2 + 3.2 - d0) * (hard ? 1 : CHUTE.soft) : d0;
   let bow = hard && CHUTE.bow ? CHUTE.bow * (hash01(G.y * 0.71 + 3.3) < 0.5 ? -1 : 1) : 0;
   // never bent into the edge of the hill
   const mid = (G.x + gate.x) / 2;
@@ -796,19 +835,21 @@ export const chuteHalf = (c, y) => { const u = clamp((y - c.y0) / (c.y1 - c.y0),
 function rampTan(S, G, g, a, c, rx, gate) {
   if (!ANGLED.most || g.t < ANGLED.from) return 0;
   const h = hash01(a.y * 1.7 + a.x * 0.31), h2 = hash01(a.y * 0.53 + 9.1);
-  const sig = sigHere(S);
-  if (sig === 'kickers' ? G.kick % 3 === 1 : h < 1 / ANGLED.straight) return 0;
+  const sig = sigHere(S), xe = expertOf(S, G.n);
+  // (past the climb: turned further, and further from the way you come in: EXPERT)
+  const A = xe ? { least: mixX(ANGLED.least, EXPERT.least, xe), most: mixX(ANGLED.most, EXPERT.most, xe), straight: mixX(ANGLED.straight, EXPERT.straight, xe), off: mixX(ANGLED.off, EXPERT.off, xe), turn: mixX(ANGLED.turn, EXPERT.turn, xe) } : ANGLED;
+  if (sig === 'kickers' ? G.kick % 3 === 1 : h < 1 / A.straight) return 0;
   // the way the line comes into the gate above: a ramp turned within `turn` of it, but never
   // just that way (then there'd be nothing to line up), so the gate is where you set its angle
   const come = G.py != null && G.y > G.py ? (G.x - G.px) / (G.y - G.py) : 0;
   // the zone ends up G.x + tan * (c.y - G.y) across, and the gate below moves as far as it does
   const dG = c.y - G.y, shift = G.x - c.x;
   const room = sd => Math.min((sd > 0 ? WIDE - 8 - rx - G.x : G.x - 8 - rx) / dG, Math.max(0, (sd > 0 ? WIDE - gate.w / 2 - 6 - gate.x - shift : gate.x + shift - gate.w / 2 - 6)) / dG);
-  const lo = Math.tan(ANGLED.least * Math.PI / 180), hi = Math.tan(ANGLED.most * Math.PI / 180);
+  const lo = Math.tan(A.least * Math.PI / 180), hi = Math.tan(A.most * Math.PI / 180);
   const ok = [];
   for (let k = 0; k <= 8; k++) for (const sd of [-1, 1]) {
     const t = sd * (lo + (hi - lo) * k / 8), d = Math.abs(t - come);
-    if (Math.abs(t) <= room(sd) && d >= ANGLED.off && d <= ANGLED.turn) ok.push(t);
+    if (Math.abs(t) <= room(sd) && d >= A.off && d <= A.turn) ok.push(t);
   }
   if (!ok.length) return 0;
   // Big Air: one way, then the other, in turn
@@ -882,6 +923,8 @@ export function addGate(S) {
     // (from Double black on, a stretch with no things of its own carries the hill's: no rests)
     if (!feat.length && !OPEN_CLIMB.rest && climbOf(S, G.n) > 0.25) { feat = openFeatures(G.n); st.p = st.p || OPEN_CLIMB.share * 0.7; }
   }
+  // (past the climb, squalls and long jumps come oftener: more draws for each, where it's one of the things)
+  if (g.x && feat.length) feat = feat.concat(feat.includes('gust') ? Array(Math.round(g.x * EXPERT.gusts)).fill('gust') : [], feat.includes('landing') ? Array(Math.round(g.x * EXPERT.kick)).fill('landing') : []);
   // the setter's last resort where nothing else skis clean (LOOK.plain): plain, wide gates, few trees
   const plain = G.plain > 0;
   if (plain) { G.plain--; feat = []; g = { ...g, width: g.width * 1.2, swing: g.swing * 0.7 }; }
@@ -1190,7 +1233,8 @@ export function addGate(S) {
     const y0 = Math.max(G.y + 4, mid - half), y1 = mid + half;
     const across = Math.sign(gate.x - G.x) || G.side;
     const dir = -across;
-    S.gusts.push({ y0: r1(y0), y1: r1(y1), pk: r1((mid - y0) / (y1 - y0)), dir });
+    const k = g.x ? r1(1 + g.x * (EXPERT.push - 1)) : 0;   // (past the climb: harder)
+    S.gusts.push({ y0: r1(y0), y1: r1(y1), pk: r1((mid - y0) / (y1 - y0)), dir, ...(k ? { k } : {}) });
   } else if (what === 'wall') {
     // a steep pitch from the last gate down to this one
     S.walls.push({ y0: r1(G.y), y1: r1(gate.y) });
@@ -1351,6 +1395,8 @@ export function newRun(mode, course, seed, spec = null) {
     Object.assign(S, { patches: [], ramps: [], crests: [], chutes: [], cornices: [], ridges: [], creeks: [], walls: [], flats: [], slush: [], ponds: [], gusts: [], lakes: [], lifts: [], air: 0, jumps: 0, bonus: 0 });
     if (OPEN_DAY.on) { S.light = 'cycle'; Object.assign(S, lightOf2(S)); }
     // a deeper start (OPEN_START): the hill as it is that far down, its first gate where the top's is
+    // a Free ride (FREE): its pace held, and past Blue it starts right there
+    if (spec && spec.free) { S.free = true; S.cap = spec.cap || FREE.cap; if (S.cap > FREE.cap) spec = { ...spec, from: S.cap }; }
     const from = spec && spec.from > 0 ? spec.from | 0 : 0;
     if (from) { S.from = from; S.gen.n = from; S.gen.y = START - grade(S, from).dy; }
     if (LOOK.on) lookFeed(S); else while (S.gen.y < 320) addGate(S);

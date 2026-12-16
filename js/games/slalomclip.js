@@ -96,8 +96,11 @@ export const DRIVE = {
 // A shot: course n, from just above gate `from` to just below gate `to`, driven by `drive`.
 // Filmed once (the rules are deterministic): the thumb frame by frame, the frames where things
 // happen (a gate made or missed, a fall), and the result.
-export function film({ course, from = 1, to = 4, drive = DRIVE.good(), stopAfterFall = 0 }) {
+// bare: the lift taken off the hill (towers, cable and chairs), for a lesson that isn't about it
+// (Jack, 2026-12-15: "Look two gates ahead" was filmed under the lift, which filled the picture)
+export function film({ course, from = 1, to = 4, drive = DRIVE.good(), stopAfterFall = 0, bare = false }) {
   const S = newCourse(course);
+  if (bare) { S.lifts = []; S.obs = S.obs.filter(o => o.kind !== 'tower'); S.sig = 'bare'; }
   const y0 = Math.max(0, S.gates[Math.min(from, S.gates.length - 1)].y - 16);
   for (let k = 0; k < 60 * 90 && !S.ended && S.y < y0; k++) { steer(S, follow(S)); step(S, DT); }
   const start = structuredClone(S);

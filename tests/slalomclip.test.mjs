@@ -42,7 +42,7 @@ test('field guide: 22 things, each on a course that exists, then the Open hill\'
 
 // The pairs the tips show (kept in step with js/guides/slalom.js levels()).
 const PAIRS = [
-  [{ course: 4, from: 1, to: 5 }, DRIVE.centre()],
+  [{ course: 4, from: 1, to: 5, bare: true }, DRIVE.centre()],
   [{ course: 3, from: 1, to: 4 }, DRIVE.jerky(3)],
   [{ course: 5, from: 1, to: 4 }, DRIVE.late(30)],
   [{ course: 10, from: 1, to: 5 }, DRIVE.late(20)],

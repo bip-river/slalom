@@ -335,5 +335,30 @@ html.sl-night .rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
 .rt-banner .sl-from-label { margin: 10px 0 4px; font: 600 12px/1 Jost, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #16263a99; }
 html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
 .rt-banner .sl-free.sl-from { width: min(100%, 330px); margin-top: 0; }
-.rt-banner .sl-free.sl-from button { min-height: 36px; padding: 0 4px; font-size: 14px; }
+.rt-banner .sl-free.sl-from button { min-height: 36px; padding: 2px 4px; font-size: 14px; line-height: 1.05; white-space: normal; overflow-wrap: normal; }   /* (a long name, "Double black", goes on two lines inside its button, never past it) */
 .rt-banner .sl-start .sl-free + .sl-chips, .rt-banner .sl-start .sl-from + .sl-chips { margin-top: 10px; }
+
+/* (Jack, 2026-12-15: in the guide, the ✕ scrolled away under the level tabs, the title nearly
+   touched "‹ Menu" and the tabs were jammed.) The page's top bar stays above everything as you
+   scroll, the level tabs pinned just under it; a long title is set smaller and tighter, and the
+   tabs' names a little smaller, each given room. */
+.dialog.page .page-nav { z-index: 402; }
+.dialog.page .page-nav ~ .levels, .dialog.page .levels { top: 33px; }
+.page-title { font-size: 15px !important; letter-spacing: .1em; padding: 0 4px; }
+.level-tab { padding: 5px 3px; }
+.level-tab .level-name { font-size: 13px; letter-spacing: 0; }
+/* (Jack, 2026-12-15 8:44 PM MT, on a narrower phone: still cramped.) The page bar's three parts
+   each keep their own room: the title takes what's left between ‹ Menu and ✕, centred, and goes on
+   two lines before it ever runs under them. The level tabs and a start card's buttons size to their
+   names (a long one gets more room) and a two-word name may wrap; nothing runs past its box. */
+.page-nav { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2px; }
+.page-title { white-space: normal !important; text-align: center; font-size: clamp(13px, 3.9vw, 15px) !important; letter-spacing: .08em; line-height: 1.15; overflow: visible; text-overflow: clip; }
+.page-back { padding: 0 6px; font-size: 15px; }
+.level-tab { flex: 1 1 auto; padding: 5px 4px; }
+.level-tab .level-name { font-size: clamp(11.5px, 3.4vw, 13px); }
+.dialog .levels { gap: 2px; }
+.rt-banner .sl-free.sl-from { gap: 2px; }
+.rt-banner .sl-free.sl-from button { flex: 1 1 auto; padding: 2px 3px; font-size: clamp(11px, 3.6vw, 14px); }
+/* Tips scrolling under the tabs no longer peek out at their sides and corners. */
+.dialog.page .levels::before { content: ''; position: absolute; inset: -6px -40px -6px; z-index: -1; background: var(--snow, #f7f9fb); pointer-events: none; }
+@media (prefers-color-scheme: dark) { .dialog.page .levels::before { background: #141c26; } }
