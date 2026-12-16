@@ -22,6 +22,7 @@ import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
+import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
 import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
@@ -40,7 +41,7 @@ import { WILD, fogAt } from './slalomwild.js';
 import { wildLoad, wildSound } from './slalomwildsound.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
-  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countBeep, countPace, courseKey, courseName, dailyLine,
+  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countPace, courseKey, courseName, dailyLine,
   dailyStats, dateOf, feelsOf, flowOf, fmtRun, gapShows, gateIndexAt, ghostKeyOf, ghostPlace,
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
@@ -57,6 +58,11 @@ export * from './slalomvisits.js';
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
 // still starts the run, as before; the button only shows where to tap.
+// The edges biting on a hard turn (Jack's sound picks, 2026-12-16): a turn this many times sharper
+// than the run's usual (its average over `avg` s), past `floor`, held `hold` s, at `speed` or more;
+// then `rest` s before the next. Measured on ten courses' good runs: about one bite every 1.5 to 20 s.
+export const EDGE_BITE = { k: 2.5, floor: 30, hold: 0.1, rest: 1.2, avg: 4, speed: 20 };
+
 export function goButton(node) {
   const i = node && node.querySelector('i');
   if (!i || i.classList.contains('sl-go')) return i;
@@ -368,6 +374,7 @@ export default class Slalom {
   held() { this.wrap.classList.remove('sl-going'); this.drag = null; this.keys = 0; haptics.dragging(false); this.showBanner(); this.save(); this.draw(0); }
 
   go() {
+    sfxLoad();
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     haptics.tick();
@@ -382,8 +389,22 @@ export default class Slalom {
   // starts it at once, with the GO). Each number sits in a ring that empties as it runs out;
   // with music playing the numbers land on its beats. Anything that takes the slope away
   // meanwhile (the map, a menu, leaving the app) brings back the start card instead.
+  // The edges bite: |change of sideways speed| per second against a slow average of this run's,
+  // EDGE_BITE.k times over it for EDGE_BITE.hold s, then a rest of EDGE_BITE.rest s.
+  edgeBite(S, dt, flying) {
+    const B = EDGE_BITE, r = Math.abs(S.vx - (this.vx0 ?? S.vx)) / Math.max(dt, 1e-3);
+    this.vx0 = S.vx;
+    if (this.biteRun !== S) { this.biteRun = S; this.biteAvg = 20; this.biteHot = 0; this.biteRest = 0; }
+    this.biteRest -= dt;
+    if (S.speed < B.speed || flying || S.down > 0) { this.biteHot = 0; return; }
+    this.biteAvg += (r - this.biteAvg) * dt / B.avg;
+    this.biteHot = r > B.k * this.biteAvg && r > B.floor ? this.biteHot + dt : 0;
+    if (this.biteHot >= B.hold && this.biteRest <= 0) { this.biteHot = 0; this.biteRest = B.rest; sfx('edge', { pan: Math.sign(S.vx) * 0.3 }); }
+  }
+
   countIn() {
     const S = this.S;
+    sfxLoad();
     const c = this.countEl();
     this.banner.hide();
     this.hintState();
@@ -424,7 +445,7 @@ export default class Slalom {
     c.classList.remove('sl-tick', 'sl-go');
     void c.offsetWidth;
     c.classList.add(last ? 'sl-go' : 'sl-tick');
-    sound.noise(countBeep(last), 0.3);
+    sfx(last ? 'go' : 'beep');
     haptics.run(feelOf('slalom', last ? 'countgo' : 'count'));
   }
   // GO, as the run starts: red, then it fades while the skier is already moving.
@@ -475,6 +496,10 @@ export default class Slalom {
     const flying = S.air > 0;
     // How fast, four times a second: the music follows the speed (and a run counts as playing).
     if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); music.speed(S.down > 0 ? 0 : S.speed); }
+    // the skis on the snow (core/sfx.js), and the edges biting on a hard turn: a turn much
+    // sharper than this run's usual, held a moment, at speed (EDGE_BITE)
+    carveAt(S.speed, !flying && !(S.down > 0) && !S.ended);
+    this.edgeBite(S, dt, flying);
     // in the air the thumb's spot drifts with the skier, so the next move counts from there
     if (aloft && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
@@ -505,7 +530,7 @@ export default class Slalom {
         }
       }
       if (e.jump) { sound.play('skijump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
-      if (e.land && e.zone) sound.play('zone');
+      if (e.land) sfx('land', e.zone ? { gain: 0.75, rate: 1.08 } : { gain: 1, rate: 0.92 });
       if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
       if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10 }); }
       if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
@@ -685,6 +710,7 @@ export default class Slalom {
     const S = this.S;
     haptics.dragging(false);
     this.loop.hold('ended');
+    if (timed(S) && !S.practice) sfx('finish');
     this.banner.hide();
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;

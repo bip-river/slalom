@@ -108,7 +108,7 @@ export function openSettings(ctx, page = 'home') {
         ...group('Sound',
           // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
           toggle('Music', 'Plays all the time', () => switches.music, () => { switches.setMusic(!switches.music); sound.unlock(); redraw(); }, 'music'),
-          toggle('Sounds', 'Gates, falls, jumps and taps', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
+          toggle('Sounds', 'Skis, gates, falls and taps', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
           row('Music', () => SETS[music.set].name, () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.

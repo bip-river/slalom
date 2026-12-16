@@ -12,6 +12,7 @@ import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
 import { sound } from './core/sound.js';
 import { music } from './core/music.js';
+import './core/sfx.js';
 import { SETS } from './core/musicsets.js';
 import { openSettings, SET_ART } from './core/settings.js';
 import { switches } from './core/switches.js';

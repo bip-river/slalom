@@ -18,6 +18,8 @@
 //   - the count-in lands on the track's beats (`beat`, the shape sound.beat had).
 //   - the game's own notes (gates, falls: the sound-effects round replaces them next) move to
 //     the track's key, so they stay in tune.
+//   - rests: after a couple of passes of its loop the track fades out at a finish card, stays
+//     silent a minute or more, and comes back on a GO (REST).
 //   - three minutes with no touch and nothing moving, and it fades out, to spare the battery;
 //     a touch brings it back.
 // Files: audio/music/<set>/<track>.mp4 (AAC). The one needed is fetched first, the rest of the
@@ -38,6 +40,12 @@ export const FADE = { place: 1.4, duck: 0.35 };
 // from which it starts to open and at which it is fully open.
 export const MUFFLE = { low: 1300, from: 3, open: 15 };
 export const IDLE = 180;          // seconds with no touch (and no run going) before it fades out
+// Rests (Jack, 2026-12-15, my read: the most-loved game music stops now and then, so it never wears
+// you down). After `after` passes of the loop (at least `min` s heard), the track fades out at the
+// next finish card (`out` s), never mid-carve, and stays silent at least `for` s; it fades back in
+// (`in` s) on a GO, carrying on where it was. The Open hill, where a run lasts minutes, rests at the
+// end of a loop instead (fading over `open` s) and comes back at the start of a later one.
+export const REST = { after: 2, min: 150, for: 60, out: 3, open: 8, in: 4 };
 const KEEP = 3;                   // decoded tracks kept at once (each about 50 MB as samples)
 
 const BASE = (() => { try { return new URL('../../audio/music/', import.meta.url).href; } catch { return 'audio/music/'; } })();
@@ -60,6 +68,7 @@ let graph = null;                 // { ac, bus } for the live AudioContext
 let voice = null;                 // the track playing: { set, name, src, gain, lp, t0, off, loop }
 let want = { name: '', level: 'quiet' }, speed = 99, follow = null, ticker = null;
 let touched = now(), resting = false, stocked = new Set(), failed = '';
+let heard = 0, lastTick = now(), breath = null, lastLevel = '';   // the rests (REST)
 const bytes = new Map();          // url -> Promise<ArrayBuffer>
 const decoded = new Map();        // url -> AudioBuffer (for graph.ac), most recently used last
 const where = new Map();          // `${set}/${name}` -> position in its file when last left
@@ -103,7 +112,7 @@ function wire() {
 function posNow() { if (!voice || !graph) return 0; return posIn(voice.off + (graph.ac.currentTime - voice.t0), voice.loop); }
 
 function levelOf() {
-  if (resting || !switches.music) return 0;
+  if (resting || breath || !switches.music) return 0;
   return MIX[want.level] ?? MIX.full;
 }
 function setGain(param, v, tau) {
@@ -170,6 +179,7 @@ function tick() {
     const key = `${setOf()}/${name}`;
     if (starting !== key && failed !== key) start(name, FADE.place);
   }
+  rests();
   if (voice) {
     const g = levelOf();
     if (Math.abs(voice.gain.gain.value - g) > 0.01 || voice.aim !== g) { voice.aim = g; setGain(voice.gain.gain, g, FADE.duck); }
@@ -177,6 +187,31 @@ function tick() {
     if (Math.abs((voice.lpAim || 20000) - f) > 50) { voice.lpAim = f; setGain(voice.lp.frequency, f, 0.25); }
   }
 }
+// The rests (REST): counts the time heard, starts a rest at the right moment and ends it.
+function rests() {
+  const t = now(), dt = Math.min(1, t - lastTick);
+  lastTick = t;
+  const level = want.level, go = level === 'full' && lastLevel !== 'full' && lastLevel !== '';
+  lastLevel = level;
+  if (!voice) return;
+  const [A, B] = voice.loop, p = posNow(), open = voice.name === 'open';
+  if (!breath) {
+    if (levelOf() > 0) heard += dt;
+    if (heard < Math.max(REST.min, REST.after * (B - A))) return;
+    const atEnd = open && level === 'full' && p >= B - REST.open && p < B - REST.open + 1;
+    if (level === 'card' || atEnd) {
+      breath = { at: t };
+      voice.aim = 0; setGain(voice.gain.gain, 0, (atEnd ? REST.open : REST.out) / 3);
+    }
+    return;
+  }
+  if (t - breath.at < REST.for) return;
+  if (open && level === 'full' ? p >= A && p < A + 1 : go) {
+    breath = null; heard = 0;
+    const g = levelOf(); voice.aim = g; setGain(voice.gain.gain, g, REST.in / 3);
+  }
+}
+
 export const music = {
   // What plays, asked four times a second: () => { track, level, moving } (see the top).
   follow(fn) {
@@ -198,6 +233,7 @@ export const music = {
     const E = 30 / voice.bpm, p = posNow() - voice.beatAt;
     return { eighth: E, since: ((p % E) + E) % E, count: Math.floor(p / E) };
   },
+  get resting() { return !!breath; },
   get playing() { return voice ? { set: voice.set, track: voice.name } : null; },
   get set() { return setOf(); },
   get failed() { return failed; },

@@ -1,0 +1,12 @@
+# Sound effects
+
+Slalom's sound effects are real recordings from Freesound, all CC0 (see `sources.json` and
+credits.html). Jack picked each by ear from an audition page (2026-12-16).
+
+- `search.py` searches Freesound's website (CC0 only) and lists results.
+- `cut.py` and `mk.py` trim, fade, level and cut the audition clips (a loop for the carve,
+  peaks for the edge bite, fall and jump, the start-hut beeps split into short and long).
+- The picks were then encoded to `assets/sounds/sfx/<name>.mp3` (mono, 96 kbit/s) with ffmpeg.
+
+`js/core/sfx.js` plays them. The carve loops with `loopStart`/`loopEnd` 30 ms inside the file
+so the MP3's padding never clicks.
