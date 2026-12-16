@@ -283,14 +283,19 @@ function windStreaks(g, u, S, rush = 0) {
 }
 
 // A squall's band of wind: low blowing snow streaming across the hill, thickest where the gust
-// peaks. Grey-blue under each white streak, so it reads on white snow.
-function gustDrift(g, u, w, S, b, sy) {
-  const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round(14 + (y1 - y0) / u * 0.9), t = S.time || 0;
+// peaks. Grey-blue under each white streak, so it reads on white snow. By day it was faint
+// (Jack, Dec 15: squalls hard to see), so: more streaks, a firmer shadow under each (GUST_LOOK).
+// lit: drawn again over the night's dark (NIGHT_SEE), white snow only.
+export const GUST_LOOK = { streaks: 1.35, shadow: 0.5 };
+export const GUST_LOOK_V1 = { streaks: 1, shadow: 0.32 };
+export const setGustLook = o => Object.assign(GUST_LOOK, o);
+function gustDrift(g, u, w, S, b, sy, lit = false) {
+  const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round((14 + (y1 - y0) / u * 0.9) * GUST_LOOK.streaks), t = S.time || 0;
   // the squall's haze: blowing snow thickening the air, a soft veil heaviest where it peaks
   const pk = Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1);
   if (pk > 0.05) {
     const hz = g.createLinearGradient(0, y0, 0, y1);
-    hz.addColorStop(0, 'rgba(232,240,248,0)'); hz.addColorStop(0.5, `rgba(232,240,248,${(0.4 * Math.min(1, pk)).toFixed(3)})`); hz.addColorStop(1, 'rgba(232,240,248,0)');
+    hz.addColorStop(0, 'rgba(232,240,248,0)'); hz.addColorStop(0.5, `rgba(232,240,248,${((lit ? 0.22 : 0.4) * Math.min(1, pk)).toFixed(3)})`); hz.addColorStop(1, 'rgba(232,240,248,0)');
     g.fillStyle = hz; g.fillRect(0, y0, w, y1 - y0);
   }
   g.lineCap = 'round';
@@ -305,7 +310,7 @@ function gustDrift(g, u, w, S, b, sy) {
     // and fading toward its tail, with loose flakes tumbling ahead of it
     for (let j = 0; j < 2; j++) {
       const q0 = j / 2, q1 = (j + 1) / 2, f = 1 - q0 * 0.8;
-      for (const [col, dy, lw, al] of [['96,124,152', 0.45, 0.5, 0.32], ['255,255,255', 0, 0.42, 0.95]]) {
+      for (const [col, dy, lw, al] of lit ? [['255,255,255', 0, 0.42, 0.95]] : [['96,124,152', 0.45, 0.5, GUST_LOOK.shadow], ['255,255,255', 0, 0.42, 0.95]]) {
         g.strokeStyle = `rgba(${col},${(a * al * f).toFixed(3)})`; g.lineWidth = lw * u * (0.45 + 0.55 * f);
         g.beginPath(); g.moveTo(x - b.dir * len * q0, y + dy * u + wob(q0)); g.lineTo(x - b.dir * len * q1, y + dy * u + wob(q1)); g.stroke();
       }
@@ -615,6 +620,86 @@ function worksLights(S, top, bottom) {
   }
   return out.concat(VA.lightsOf(S, top, bottom));
 }
+// Night shows the hill's dangers (Jack, 2026-12-15 9:02 PM MT: "Some things are too difficult to
+// see at night and therefore feel unfair", picked "Hazards catch the light"): night changes how
+// the hill looks, never what you can know. Each danger catches the moonlight, so the dark thins
+// over it and its own day look shows through, a little dimmed: ice with a cold sheen, rocks with
+// a glint, deep snow, moguls, banks and sidehills, landings, edges, creeks and ridges, and a
+// squall's blowing snow, lit white. Her lamp reaches further (lamp: about two gates ahead).
+// on: false is as through 0.12.0 (only what a lamp or lantern lights).
+export const NIGHT_SEE = { on: true, ice: 0.62, rock: 0.8, soft: 0.5, edge: 0.6, land: 0.6, gust: 0.75, lamp: 1.45, glint: 1 };
+export const NIGHT_SEE_V1 = { ...NIGHT_SEE, on: false };
+export const setNightSee = o => Object.assign(NIGHT_SEE, o);
+// the holes in the dark over each danger (d: the shade, drawn with destination-out)
+function seeHazards(d, S, sx, sy, u, w, top, bottom) {
+  const N = NIGHT_SEE, near = (y0, y1) => y1 > top - 8 && y0 < bottom + 8;
+  const oval = (x, y, rx, ry, a, soft = 0.45) => {
+    if (a <= 0 || rx <= 0 || ry <= 0) return;
+    d.save(); d.translate(x, y); d.scale(1, ry / rx);
+    const gr = d.createRadialGradient(0, 0, rx * (1 - soft), 0, 0, rx);
+    gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = gr; d.beginPath(); d.arc(0, 0, rx, 0, 7); d.fill(); d.restore();
+  };
+  const line = (pts, wid, a) => {
+    if (a <= 0) return; d.lineCap = 'round'; d.lineJoin = 'round';
+    for (const [k, f] of [[2.2, 0.45], [1, 1]]) {
+      d.strokeStyle = `rgba(0,0,0,${a * f})`; d.lineWidth = wid * k;
+      d.beginPath(); pts.forEach(([x, y], i) => (i ? d.lineTo(x, y) : d.moveTo(x, y))); d.stroke();
+    }
+  };
+  for (const q of S.patches || []) {
+    if (!near(q.y - q.ry, q.y + q.ry)) continue;
+    // (a sidehill tips you sideways, so it shows as clearly as ice; the big drift under a cornice, softly)
+    const a = (q.kind === 'ice' || q.kind === 'camber' ? N.ice : ['deep', 'moguls', 'berm'].includes(q.kind) ? N.soft : 0) * (q.rx > 30 ? 0.55 : 1);
+    oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
+  }
+  for (const t of S.obs || []) if (t.kind === 'rock' || t.kind === 'log') { if (near(t.y - 4, t.y + 4)) oval(sx(t.x), sy(t.y), (t.r * 0.85 + 0.6) * u, (t.r * 0.7 + 0.5) * u, N.rock, 0.4); }
+  // an awake grizzly: her crouch is the warning, so it must show in the dark too
+  const B = S.bear; if (B && near(B.y - 8, B.y + 8)) oval(sx(B.x), sy(B.y), 7 * u, 7 * u, N.rock, 0.5);
+  for (const r of S.ramps || []) {
+    if (near(r.y - 6, r.y + 6)) oval(sx(r.x), sy(r.y), (r.half + 3) * u, 6 * u, N.land, 0.5);
+    const z = r.zone; if (z && near(z.y - z.ry, z.y + z.ry)) oval(sx(z.x), sy(z.y), (z.rx + 2) * u, (z.ry + 2) * u, N.land, 0.4);
+  }
+  for (const c of S.cornices || []) if (near(c.y - 4, c.y + 4)) line([[0, sy(c.y)], [w, sy(c.y)]], 3 * u, N.edge);
+  for (const c of S.crests || []) if (near(c.y - 6, c.y + 6)) oval(sx(c.x), sy(c.y), 16 * u, 4 * u, N.edge, 0.5);
+  for (const r of S.ridges || []) if (near(Math.min(r.y0, r.y1) - 4, Math.max(r.y0, r.y1) + 4)) line([[sx(r.x0), sy(r.y0)], [sx(r.x1), sy(r.y1)]], (r.half * 2 + 3) * u, N.edge * 0.8);
+  for (const c of S.creeks || []) if (near(c.y - 8, c.y + 8)) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(creekY(c, x))]); line(pts, 3.4 * u, N.edge); }
+  for (const b of S.gusts || []) if (near(b.y0, b.y1)) {
+    const pk = Math.min(1, Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1)), y0 = sy(b.y0), y1 = sy(b.y1);
+    if (pk <= 0.05) continue;
+    const gr = d.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(0,0,0,${0.35 * pk * N.gust})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    d.fillStyle = gr; d.fillRect(0, y0, w, y1 - y0);
+  }
+}
+// and on top of the dark: the cold sheen on ice, a glint on each rock, a squall's snow lit white
+function nightGlints(g, S, sx, sy, u, w, top, bottom, k) {
+  const N = NIGHT_SEE, near = (y0, y1) => y1 > top - 8 && y0 < bottom + 8, t = S.time || 0;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const q of S.patches || []) if (q.kind === 'ice' && near(q.y - q.ry, q.y + q.ry)) {
+    const x = sx(q.x), y = sy(q.y), rx = q.rx * u, ry = q.ry * u;
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    const gr = g.createRadialGradient(-rx * 0.25, -rx * 0.3, 0, 0, 0, rx);
+    gr.addColorStop(0, `rgba(120,160,215,${0.22 * k * N.glint})`); gr.addColorStop(1, 'rgba(120,160,215,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+    // a few glints that come and go across it
+    for (let i = 0; i < 5; i++) {
+      const h1 = hash(i * 3 + q.y), h2 = hash(i * 7 + q.x), ph = (t * 0.35 + h1) % 1, a = Math.sin(Math.PI * ph) * 0.55 * k * N.glint;
+      const gx = x + (h2 - 0.5) * rx * 1.3, gy = y + (h1 - 0.5) * ry * 1.3, r = (0.5 + 0.4 * h2) * u;
+      g.fillStyle = `rgba(215,232,255,${a.toFixed(3)})`; g.beginPath(); g.ellipse(gx, gy, r * 2.2, r * 0.45, -0.5, 0, 7); g.fill();
+    }
+  }
+  for (const o of S.obs || []) if (o.kind === 'rock' && near(o.y - 3, o.y + 3)) {
+    // (a thin catch of light along the rock's top edge, not a halo)
+    const x = sx(o.x), y = sy(o.y) - o.r * 0.3 * u, r = o.r * 0.55 * u;
+    g.strokeStyle = `rgba(225,235,255,${(0.55 * k * N.glint).toFixed(3)})`; g.lineWidth = 0.32 * u; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(x, y, r, r * 0.5, 0, Math.PI * 1.1, Math.PI * 1.75); g.stroke();
+  }
+  g.restore();
+  // the squall's blowing snow, drawn again over the dark, so it shows as lit snow
+  g.save(); g.globalAlpha = Math.min(1, k * N.gust);
+  for (const b of S.gusts || []) if (near(b.y0, b.y1)) gustDrift(g, u, w, S, b, sy, true);
+  g.restore();
+}
 // Dusk and night: the slope goes dark but for lanterns at the gates and the skier's lamp.
 let shade = null;
 function lights(g, view, S, o, sx, sy, u, top, bottom) {
@@ -653,7 +738,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const fade = S.light === 'cycle' ? Math.min(1, duskOf(S) * 2) : 1;   // (the Open hill's dusk comes on gently)
   const hole = (x, y, r, a) => { const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill(); };
   // a head torch: a beam thrown ahead the way the skier is heading, and a small pool round them
-  const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 52 : mix(46, 36)) * LIGHT.reach * u;   // lamp only: a little further
+  const ang = Math.atan2(S.vx || 0, Math.max(1, S.speed || 1)), R = (lampOnly ? 52 : mix(46, 36 * (NIGHT_SEE.on ? NIGHT_SEE.lamp : 1))) * LIGHT.reach * u;   // lamp only: a little further
   d.save(); d.translate(sx(o.x), sy(o.y)); d.rotate(-ang); d.scale(0.5, 1);
   hole(0, R * 0.55, R * 0.75, mix(0.85, 0.97));
   d.restore();
@@ -667,6 +752,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   }
   // the Open hill's own lights: floodlights and windows at the lift stations, the groomer's
   // lamps thrown down the hill ahead of it, a warming hut's windows
+  if (NIGHT_SEE.on && !lampOnly) seeHazards(d, S, sx, sy, u, w, top, bottom);
   const more = lampOnly ? [] : worksLights(S, top, bottom);
   for (const p of more) {
     if (p.beam) { d.save(); d.translate(sx(p.x), sy(p.y)); d.rotate(-p.beam.ang); d.scale(0.42, 1); hole(0, p.beam.len * 0.5 * u, p.beam.len * 0.62 * u, p.a); d.restore(); }
@@ -674,6 +760,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   }
   d.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0); g.restore();
+  if (NIGHT_SEE.on && !lampOnly) nightGlints(g, S, sx, sy, u, w, top, bottom, fade * Math.max(0.35, k));
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade;
   for (const p of more) if (p.glow) {
     const r = Math.max(2, p.r) * u, gr = g.createRadialGradient(sx(p.x), sy(p.y), 0, sx(p.x), sy(p.y), r), c = p.color || '255,220,160';

@@ -925,7 +925,8 @@ function paintCamber(g, p, u, n, cx, cy) {
   const rx = p.rx * u, ry = p.ry * u, sd = p.side;
   // the tilt: light on the high side, shade deepening toward the low side
   const gr = g.createLinearGradient(cx - sd * rx, cy, cx + sd * rx, cy);
-  gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(232,240,246,.4)'); gr.addColorStop(0.7, 'rgba(150,176,204,.42)'); gr.addColorStop(1, 'rgba(118,146,180,.58)');
+  // (firmer since Jack, Dec 15: things that push you sideways were hard to see)
+  gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(226,236,244,.5)'); gr.addColorStop(0.7, 'rgba(140,168,200,.56)'); gr.addColorStop(1, 'rgba(106,136,174,.72)');
   g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
   g.beginPath(); g.arc(0, 0, rx * 1.1, 0, 7);
   g.restore(); g.fillStyle = gr; g.fill();
@@ -935,7 +936,7 @@ function paintCamber(g, p, u, n, cx, cy) {
     const f = (k / 6) ** 0.7, x0 = cx + sd * rx * (-0.85 + 1.7 * f), len = ry * (1 - 0.5 * Math.abs(f - 0.5)), bend = sd * rx * (0.08 + 0.1 * f);
     const fade = (c, a) => { const q = g.createLinearGradient(0, cy - len, 0, cy + len); q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(0.5, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); return q; };
     const path = o => { g.beginPath(); g.moveTo(x0 - bend + o, cy - len); g.bezierCurveTo(x0 + bend * 1.4 + o, cy - len * 0.3, x0 + bend * 1.4 + o, cy + len * 0.3, x0 - bend + o, cy + len); };
-    g.strokeStyle = fade('96,124,160', (0.18 + 0.28 * f).toFixed(2)); g.lineWidth = (0.16 + 0.14 * f) * u; path(0); g.stroke();
+    g.strokeStyle = fade('96,124,160', (0.26 + 0.34 * f).toFixed(2)); g.lineWidth = (0.16 + 0.14 * f) * u; path(0); g.stroke();
     g.strokeStyle = fade('255,255,255', 0.8); g.lineWidth = 0.12 * u; path(-sd * 0.35 * u); g.stroke();
   }
   // snow that has slid down the tilt: streaks, each ending in a small clump, piling at the foot

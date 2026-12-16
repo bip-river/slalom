@@ -25,6 +25,7 @@ import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { drawScene } from './slalomart.js';
+export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook } from './slalomart.js';
 import * as CARD from './slalomcards.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
