@@ -468,3 +468,4 @@ html.sl-night .sl-goal-v { color: inherit; }
   .sl-scrub-track { background: #ffffff26; } .sl-scrub-fill { background: #ffffff59; }
   .sl-scrub-dot { box-shadow: 0 0 0 2px #0f1a2b; }
 }
+.sl-scrub-box[hidden], .sl-pick-strip[hidden], .sl-pick-go[hidden] { display: none; }

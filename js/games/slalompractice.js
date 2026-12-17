@@ -12,19 +12,23 @@
 //          (every spot with a small picture, tap one to go)
 //   bar    'slider' (today's strip with ticks per gate) | 'scrub' (a plain course bar: drag it
 //          and the picture follows; only your slips marked) | 'none'
+//   place  'shown' (the bar always there) | 'tucked' (behind "Pick another spot…")
+//   words  the finish card's button once 'each' is on: 'slipped' (where you missed / fell / slipped)
+//          | 'tricky' (the tricky parts) | 'again' (Try those parts again)
+//   order  'course' (top to bottom, as you skied it) | 'worst' (the stretch with the most slips first)
 import { el, clamp, reducedMotion } from '../core/util.js';
 import { TUNE, WIDE, sigOf } from './slalomhill.js';
 import { SPOTS, SPOT_THING, gateIndexAt, ghostPlace, ghostTimeAt, spotsOf, thingY } from './slalomscore.js';
 import { drawScene, SKIER_AT } from './slalomart.js';
 
-export const PICK_V1 = { spots: 'named', pic: 'none', layout: 'chips', bar: 'slider' };
-export const PICK_READ = { spots: 'each', pic: 'replay', layout: 'cards', bar: 'scrub' };
+export const PICK_V1 = { spots: 'named', pic: 'none', layout: 'chips', bar: 'slider', place: 'shown', order: 'course', words: 'slipped' };
+export const PICK_READ = { spots: 'each', pic: 'replay', layout: 'cards', bar: 'scrub', place: 'shown', order: 'course', words: 'slipped' };
 export const PICK = { ...PICK_V1 };
 export const setPick = o => Object.assign(PICK, o);
 export const pickIsV1 = () => Object.keys(PICK_V1).every(k => PICK[k] === PICK_V1[k]);
-// 'each': slips this many gates apart or closer are one stretch; at most this many stretches
-// (closer ones join until they fit)
-export const MERGE = { gates: 2, most: 5 };
+// 'each': slips this many gates apart or closer are one stretch (a stretch at most `span` gates
+// long, since practice runs on to the finish anyway); at most `most` stretches (the closest join)
+export const MERGE = { gates: 2, span: 3, most: 5 };
 // the picture: how long it holds at the end of a replay, and how much of the run before the slip it shows
 export const PIC = { hold: 0.8, lead: 1.2, after: 1.3, ratio: 0.56 };
 
@@ -47,15 +51,18 @@ export function slipSpots(S, falls = []) {
   S.gates.forEach((g, i) => { if (g.state === 2) ev.push({ i: i + 1, y: g.y, miss: true }); });
   for (const f of falls) ev.push({ i: gateIndexAt(S, f.y), y: f.y, fall: true });
   ev.sort((a, b) => a.y - b.y);
-  let gap = MERGE.gates, out = [];
-  for (let guard = 0; guard < 40; guard++) {
-    out = [];
-    for (const e of ev) {
-      const l = out[out.length - 1];
-      if (l && e.i - l.i1 <= gap) { l.ev.push(e); l.i1 = Math.max(l.i1, e.i); } else out.push({ i0: e.i, i1: e.i, ev: [e] });
-    }
-    if (out.length <= MERGE.most || gap > n) break;
-    gap += 2;
+  const out = [];
+  for (const e of ev) {
+    const l = out[out.length - 1];
+    if (l && e.i - l.i1 <= MERGE.gates && e.i - l.i0 <= MERGE.span) { l.ev.push(e); l.i1 = Math.max(l.i1, e.i); } else out.push({ i0: e.i, i1: e.i, ev: [e] });
+  }
+  // too many: join the two stretches closest together, until they fit
+  while (out.length > MERGE.most) {
+    let j = 0;
+    for (let i = 1; i < out.length - 1; i++) if (out[i + 1].i0 - out[i].i1 < out[j + 1].i0 - out[j].i1) j = i;
+    const a = out[j], b = out[j + 1];
+    a.ev.push(...b.ev); a.i1 = Math.max(a.i1, b.i1);
+    out.splice(j + 1, 1);
   }
   return out.map(q => {
     const m = q.ev.filter(e => e.miss).length, f = q.ev.length - m, y = q.ev[0].y;
@@ -80,12 +87,16 @@ export function pickSpots(S, falls = []) {
     const g = S.gates[n - SPOTS.last];
     out.push({ label: 'The last stretch', k: clamp(n - SPOTS.last + 1 - SPOTS.before, 1, n), why: 'last', y: g.y, y1: S.gates[n - 1].y, where: 'Near the finish' });
   }
-  return out.sort((a, b) => a.y - b.y);
+  out.sort((a, b) => a.y - b.y);
+  if (PICK.order === 'worst') out.sort((a, b) => ((b.m || 0) + (b.f || 0)) - ((a.m || 0) + (a.f || 0)));
+  return out;
 }
 // the words on the finish card's practice button
 export function pickWords(S, falls = []) {
   const m = S.gates.some(g => g.state === 2), f = falls.length > 0;
   if (PICK.spots === 'named' || (!m && !f)) return null;
+  if (PICK.words === 'tricky') return 'Practice the tricky parts';
+  if (PICK.words === 'again') return 'Try those parts again';
   return m && f ? 'Practice where you slipped' : m ? 'Practice where you missed' : 'Practice where you fell';
 }
 
@@ -276,6 +287,13 @@ export function pickSheet(S, tape, falls, start) {
   // the bar: today's strip, or the plain course bar the picture follows
   if (PICK.bar !== 'none') {
     bar = PICK.bar === 'scrub' ? scrubBar(S, falls, y => onBar(y)) : stripBar(S, falls, y => onBar(y));
+    if (PICK.place === 'tucked') {
+      // tucked away: one quiet line opens it
+      const more = el('button', { type: 'button', class: 'sl-prac-line sl-pick-more', 'aria-expanded': 'false' }, 'Pick another spot', el('span', { class: 'sl-chev', 'aria-hidden': 'true', text: '›' }));
+      bar.node.hidden = true;
+      more.addEventListener('click', () => { bar.node.hidden = false; more.remove(); });
+      root.append(more);
+    }
     root.append(bar.node);
   }
   function onBar(y) {
@@ -285,7 +303,7 @@ export function pickSheet(S, tape, falls, start) {
   }
   // the button: always under a big picture; with no picture, only the bar needs one
   if (big || (PICK.layout === 'cards')) root.append(go);
-  else if (bar) { go.textContent = 'Go'; go.classList.add('sl-pick-go-quiet'); root.append(go); }
+  else if (bar) { go.textContent = 'Go'; go.classList.add('sl-pick-go-quiet'); root.append(go); if (bar.node.hidden) { go.hidden = true; root.querySelector('.sl-pick-more')?.addEventListener('click', () => { go.hidden = false; }); } }
   if (spots.length && (big || PICK.layout === 'cards')) requestAnimationFrame(() => pickSpot(0));
   else if (bar && spots[0]) bar.set(spots[0].y, true);
   return root;
