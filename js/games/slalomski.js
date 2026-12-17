@@ -590,11 +590,20 @@ export function skied(S, count = HINT.reach) {
 // smoothing that still takes every gate cleanly wins; with none clean, it is the hint line itself.
 // Skating flicks on a flat stay quick, as a real thumb's are. Returns the thumb, frame by frame
 // (1/60 s) from S as it stands, for n frames (until y1); S itself is left as it was.
+// How far the hint line flicks the thumb each way on a flat. 0.15.0 flicked 0.55 of the flick a
+// skate needs, plus 0.2, each way: a swing only just past it, so any drift of the line itself the
+// other way spoiled the push, and about half its flicks never skated. On a leaning flat (round 2)
+// that cost the hint line 1.5 s on Skate Meadow (Jack, 2026-12-17: "teach the hint line to skate
+// a leaning flat"). Now it swings well past it, as a real skater's push does.
+export const HINT_SKATE = { share: 0.7, add: 0.3 };
+export const HINT_SKATE_V1 = { share: 0.55, add: 0.2 };
+export const setHintSkate = o => Object.assign(HINT_SKATE, o);
+const skateFlick = () => FLATS.flick * HINT_SKATE.share + HINT_SKATE.add;
 export const HUMAN = { sigmas: [0.3, 0.25, 0.2, 0.16, 0.12, 0.08, 0.05, 0.03, 0.02], tail: 1.2, max: 20 };
 export function humanRun(S0, y1) {
   const DT = 1 / 60, A = structuredClone(S0), xs = [], push = [], flick = [], aims = [];
   let n = 0;
-  const flickOf = X => (onFlat(X) && onFlat(X, X.y + X.speed * 0.16) && X.down === 0 ? (Math.floor(X.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2) : 0);
+  const flickOf = X => (onFlat(X) && onFlat(X, X.y + X.speed * 0.16) && X.down === 0 ? (Math.floor(X.time / 0.32) % 2 ? 1 : -1) * skateFlick() : 0);
   for (let i = 0; i < HUMAN.max * 60 && !A.ended; i++) {
     const w = follow(A), f = flickOf(A), x0 = A.x;
     steer(A, w); step(A, DT);
@@ -704,7 +713,7 @@ export function follow(S) {
     S.fs = F; aim = F.x;
   } else if (S.fs) S.fs = null;
   // on a flat, skate: flick the thumb one way and then the other, about three times a second
-  if (onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2);
+  if (onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * skateFlick();
   if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
   // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
   // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)

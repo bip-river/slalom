@@ -2660,9 +2660,9 @@
  "course 29 hint": {
   "layout": "47710bbb",
   "ended": true,
-  "frames": 1834,
-  "time": 30.567,
-  "total": 30.57,
+  "frames": 1524,
+  "time": 25.4,
+  "total": 25.4,
   "made": 19,
   "missed": 0,
   "falls": 0,
@@ -2674,16 +2674,16 @@
   "events": {
    "finish": 1,
    "gate+last+made+streak": 19,
-   "skate": 29
+   "skate": 31
   },
-  "path": "9e9a27d0"
+  "path": "9b3ef2b0"
  },
  "course 29 human": {
   "layout": "47710bbb",
   "ended": true,
-  "frames": 1834,
-  "time": 30.567,
-  "total": 30.57,
+  "frames": 1524,
+  "time": 25.4,
+  "total": 25.4,
   "made": 19,
   "missed": 0,
   "falls": 0,
@@ -2695,31 +2695,31 @@
   "events": {
    "finish": 1,
    "gate+last+made+streak": 19,
-   "skate": 29
+   "skate": 31
   },
-  "path": "9e9a27d0"
+  "path": "9b3ef2b0"
  },
  "course 29 sloppy": {
   "layout": "47710bbb",
   "ended": true,
-  "frames": 2202,
-  "time": 36.7,
-  "total": 39.7,
-  "made": 18,
-  "missed": 1,
+  "frames": 1700,
+  "time": 28.333,
+  "total": 28.33,
+  "made": 19,
+  "missed": 0,
   "falls": 0,
-  "touched": 4,
+  "touched": 3,
   "bonus": 0,
   "jumps": 0,
   "score": null,
-  "medal": 0,
+  "medal": 2,
   "events": {
    "finish": 1,
    "gate+last+made+streak": 19,
-   "mode+pole+square": 4,
-   "skate": 28
+   "mode+pole+square": 3,
+   "skate": 30
   },
-  "path": "038d5c19"
+  "path": "d19f6233"
  },
  "course 29 still": {
   "layout": "47710bbb",
@@ -2742,10 +2742,10 @@
   "path": "bd555546"
  },
  "course 29 medals": [
-  38.57,
-  34.07,
-  31.57,
-  27.93
+  33.4,
+  28.9,
+  26.4,
+  24.33
  ],
  "course 30 hint": {
   "layout": "669db564",
@@ -3493,25 +3493,25 @@
   "frames": 9000,
   "time": 150,
   "total": null,
-  "made": 144,
+  "made": 145,
   "missed": 0,
   "falls": 0,
   "touched": 0,
   "bonus": 0.9,
-  "jumps": 6,
-  "score": 234,
+  "jumps": 7,
+  "score": 235,
   "medal": null,
   "events": {
    "bridge+narrow": 2,
-   "cornice+jump": 1,
+   "cornice+jump": 2,
    "crest+jump": 5,
-   "gate+last+made+streak": 144,
+   "gate+last+made+streak": 145,
    "hard+how+land+zone": 3,
-   "hard+land+zone": 8,
+   "hard+land+zone": 9,
    "jump": 5,
    "visit+x": 1
   },
-  "path": "b6a0d950"
+  "path": "bde06554"
  },
  "open 11 from 90 sloppy": {
   "layout": "746eeaeb",
@@ -3943,7 +3943,7 @@
    "skate": 2,
    "up": 1
   },
-  "path": "011e6fab"
+  "path": "dc131e8c"
  },
  "open 90001 from 90 sloppy": {
   "layout": "ad037a74",

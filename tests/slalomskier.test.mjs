@@ -90,7 +90,7 @@ test('the drawing dials are as tuned', async () => {
   assert.deepEqual(FLAG, { wind: 1 });
   assert.deepEqual(WOODS, { spread: 1.5 });
   assert.deepEqual(LIFT, { riders: 0.65, gap: 70, speed: 4, pad: '#d9822b', scale: 2.8 });
-  assert.deepEqual(GROUND, { light: 0.5, sparkle: 0.3, depth: 0.6 });
+  assert.deepEqual(GROUND, { light: 0.5, sparkle: 0.3, depth: 0.6, relief: 1 });   // (relief: round 3 of nature's shapes)
   assert.deepEqual(LIGHT, { reach: 1, lantern: 1.2, dark: 1 });
   assert.equal(LIFE.sprayAmt, 1);
 });

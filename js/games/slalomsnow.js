@@ -6,7 +6,13 @@
 // lines when you carve, a broad brushed band when you skid), older track fainter.
 // light: 0 to 1, how much the light shows the lie of the hill (broad soft rolls). sparkle: 0 to 1,
 // glints where the sun catches crystals. depth: 0 to 1, how much a track reads as cut into the snow.
-export const GROUND = { light: 0.5, sparkle: 0.3, depth: 0.6 };
+export const GROUND = { light: 0.5, sparkle: 0.3, depth: 0.6, relief: 1 };
+// relief (round 3, Jack 2026-12-17: "another pass over everything else to improve light and
+// shadow"): instead of the broad rolls as straight bands across the screen, the hill has a real
+// lie: gentle swells and hollows every which way, each lit by the one low sun from the upper
+// left (bright on the faces turned to it, soft blue in the hollows turned away). Painted once
+// per stretch of hill at low resolution and scaled up softly, so it costs nothing per frame.
+// 0: the old bands (0.15.0).
 export const setGround = o => Object.assign(GROUND, o);
 
 // A number from 0 to 1 that is always the same for the same n.
@@ -24,7 +30,8 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = n
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
   g.fillStyle = snow; g.fillRect(0, 0, w, h);
 
-  if (G.light > 0) {
+  if (G.light > 0 && G.relief > 0) relief(g, w, top, bottom, sx, sy, u, G);
+  else if (G.light > 0) {
     // the lie of the hill: broad rolls across the slope, lit on their uphill faces
     for (let k = Math.floor(top / 70) - 1; k <= Math.floor(bottom / 70) + 1; k++) {
       const y = k * 70 + hash(k + 0.3) * 30, tilt = (hash(k + 0.7) - 0.5) * 18, depth = 0.5 + hash(k + 0.9) * 0.5;
@@ -74,6 +81,49 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = n
   }
   oldTracks(g, top, bottom, sx, sy, u, all ? 0 : none ? 2 : 1);
   if (G.sparkle > 0) sparkles(g, top, bottom, sx, sy, u, t, lit, G);
+}
+
+// ---------- the hill's relief ----------
+const v2 = (x, y, sd) => {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const c = (i, j) => hash(i * 12.9898 + j * 78.233 + sd * 37.719);
+  return lerp(lerp(c(xi, yi), c(xi + 1, yi), sx), lerp(c(xi, yi + 1), c(xi + 1, yi + 1), sx), sy) * 2 - 1;
+};
+// how high the snow lies at (x, y), in hill units: big swells, smaller rolls, a little ripple
+export const reliefZ = (x, y) => 3.2 * v2(x / 46 + 0.3 * v2(y / 90, x / 90, 4), y / 58, 1) + 1.4 * v2(x / 19, y / 23, 2) + 0.35 * v2(x / 7, y / 8, 3);
+const CHUNK = 60, RES = 1.25, RCACHE = new Map();
+function reliefChunk(k, G) {
+  const key = `${k}|${G.light}|${G.relief}`;
+  let c = RCACHE.get(key);
+  if (c) return c;
+  const W = Math.ceil(120 / RES) + 1, H = Math.ceil(CHUNK / RES) + 1;
+  const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : null;
+  if (!cv) return null;
+  const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data;
+  const L = [-0.55, -0.83, 0.55], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, e = 0.5, A = G.light * G.relief;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = -10 + (i + 0.5) * RES, y = k * CHUNK + (j + 0.5) * RES;
+    const dx = (reliefZ(x + e, y) - reliefZ(x - e, y)) / (2 * e), dy = (reliefZ(x, y + e) - reliefZ(x, y - e)) / (2 * e), nl = Math.hypot(dx, dy, 1);
+    const lit = (-dx * lx - dy * ly + lz) / nl - lz, o = (j * W + i) * 4;
+    if (lit >= 0) { d[o] = 255; d[o + 1] = 253; d[o + 2] = 246; d[o + 3] = Math.min(255, lit * 900 * A); }
+    else { d[o] = 112; d[o + 1] = 140; d[o + 2] = 176; d[o + 3] = Math.min(255, -lit * 520 * A); }
+  }
+  cg.putImageData(img, 0, 0);
+  c = { cv, W, H };
+  if (RCACHE.size > 12) RCACHE.delete(RCACHE.keys().next().value);
+  RCACHE.set(key, c);
+  return c;
+}
+function relief(g, w, top, bottom, sx, sy, u, G) {
+  g.save(); g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+  for (let k = Math.floor((top - 4) / CHUNK); k * CHUNK <= bottom + 4; k++) {
+    const c = reliefChunk(k, G);
+    if (!c) break;
+    // (exactly its own stretch, no overlap: two soft layers over each other would show a seam)
+    const rows = CHUNK / RES;
+    g.drawImage(c.cv, 0, 0, c.W, rows, sx(-10), sy(k * CHUNK), c.W * RES * u, CHUNK * u);
+  }
+  g.restore();
 }
 
 // corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a

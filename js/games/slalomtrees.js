@@ -19,6 +19,12 @@
 // on the boughs (1 a dusting to 5 buried; 3 natural). variety: how different trees of one kind
 // are (1 to 5; 3 clear but calm).
 export const TREES = { load: 3, variety: 3 };
+// (round 3, Jack 2026-12-17: "I also want a lot more variety in trees, rocks, logs, and other
+// objects"): VARIETY.on brings new kinds (whitebark pine, bare winter larch, aspen clumps, blue
+// spruce, twin trunks), each tree its own tint of green and its own snow, a wider spread of
+// heights, and more variants of each. Every tree is still hit exactly as before. Off: 0.15.0.
+export const VARIETY = { on: true, tint: 1, spread: 1.6, snow: 0.3, variants: 8 };
+export const setVariety = o => { Object.assign(VARIETY, o); SPR.clear(); GEN.n++; };
 export const setTrees = o => { Object.assign(TREES, o); SPR.clear(); GEN.n++; };
 const GEN = { n: 0 };
 
@@ -46,6 +52,14 @@ export function placeOf(S) {
 }
 // Share of each kind by place. Dense woods (a chute's walls) keep to the dark, plain kinds, so a
 // lane reads at a glance; pale ghosts and grey snags stand only in the open.
+const MIX_NEW = {
+  lodge: { fir: 0.26, lodgepole: 0.22, spruce: 0.17, bluespruce: 0.08, sapling: 0.09, aspen: 0.1, twin: 0.08 },
+  mid: { spruce: 0.28, fir: 0.25, lodgepole: 0.12, bluespruce: 0.06, sapling: 0.08, aspen: 0.07, twin: 0.08, larch: 0.06 },
+  high: { spruce: 0.3, fir: 0.2, subalpine: 0.12, pine: 0.12, larch: 0.08, twin: 0.06, lodgepole: 0.03, sapling: 0.03, snag: 0.06 },
+  summit: { spruce: 0.24, subalpine: 0.24, pine: 0.16, ghost: 0.14, fir: 0.08, snag: 0.1, twin: 0.04 },
+  back: { spruce: 0.26, fir: 0.22, lodgepole: 0.1, pine: 0.08, larch: 0.08, snag: 0.1, sapling: 0.06, twin: 0.06, aspen: 0.04 },
+  spring: { lodgepole: 0.24, fir: 0.2, spruce: 0.18, aspen: 0.14, larch: 0.1, sapling: 0.08, twin: 0.06 },
+};
 const MIX = {
   lodge: { fir: 0.36, lodgepole: 0.3, spruce: 0.24, sapling: 0.1 },
   mid: { spruce: 0.4, fir: 0.34, lodgepole: 0.16, sapling: 0.1 },
@@ -54,11 +68,11 @@ const MIX = {
   back: { spruce: 0.36, fir: 0.3, lodgepole: 0.12, snag: 0.12, sapling: 0.1 },
   spring: { lodgepole: 0.34, fir: 0.26, spruce: 0.26, sapling: 0.14 },
 };
-const PLAIN = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling'];
-export const KINDS = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling', 'snag', 'ghost'];
+const PLAIN = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling', 'bluespruce', 'twin'];
+export const KINDS = ['spruce', 'fir', 'lodgepole', 'subalpine', 'sapling', 'snag', 'ghost', 'pine', 'larch', 'aspen', 'bluespruce', 'twin'];
 // The kind of the tree numbered n (from where it stands) in place p. dense: in a thick wood.
 export function kindOf(n, p, dense = false) {
-  let w = MIX[p] || MIX.mid;
+  let w = (VARIETY.on ? MIX_NEW : MIX)[p] || MIX.mid;
   if (dense) w = Object.fromEntries(Object.entries(w).filter(([k]) => PLAIN.includes(k) && k !== 'sapling'));
   const sum = Object.values(w).reduce((a, b) => a + b, 0);
   let r = hash(n * 0.731 + 5.3) * sum;
@@ -71,7 +85,7 @@ export function loadOf(p) {
   return base * (0.4 + TREES.load * 0.2);
 }
 // How tall each kind stands (units, before the scene's scale), for the shadow and the shade.
-export const TALL = { spruce: 12.6, fir: 11.2, lodgepole: 14.2, subalpine: 8.4, sapling: 8.2, snag: 11.5, ghost: 10.5, birch: 9.6 };
+export const TALL = { spruce: 12.6, fir: 11.2, lodgepole: 14.2, subalpine: 8.4, sapling: 8.2, snag: 11.5, ghost: 10.5, birch: 9.6, pine: 9.4, larch: 12.4, aspen: 10.2, bluespruce: 12.2, twin: 11.6 };
 
 // ---------- painting ----------
 
@@ -82,6 +96,15 @@ const GREEN = {
   subalpine: { dark: [24, 60, 60], mid: [36, 82, 76], lit: [72, 118, 100], shade: [20, 46, 60] },
 };
 GREEN.sapling = GREEN.fir; GREEN.ghost = GREEN.spruce;
+GREEN.bluespruce = { dark: [30, 62, 72], mid: [52, 94, 104], lit: [104, 146, 150], shade: [26, 50, 66] };
+GREEN.pine = { dark: [34, 66, 44], mid: [56, 94, 58], lit: [108, 140, 84], shade: [30, 52, 50] };
+// each tree's own green: a little toward yellow or toward blue, lighter or darker (VARIETY.tint)
+function tinted(C, rnd) {
+  if (!VARIETY.on || !VARIETY.tint) return C;
+  const warm = (rnd() - 0.5) * 2 * VARIETY.tint, light = (rnd() - 0.5) * 2 * VARIETY.tint;
+  const f = c => [c[0] + warm * 10 + light * 10, c[1] + light * 12 + warm * 3, c[2] - warm * 10 + light * 6].map(v => Math.max(0, Math.min(255, Math.round(v))));
+  return { dark: f(C.dark), mid: f(C.mid), lit: f(C.lit), shade: f(C.shade) };
+}
 const SNOW = [251, 250, 245], SNOW_SH = [204, 218, 234], SNOW_DEEP = [176, 194, 216];
 const BARK = [92, 64, 40], BARK_LIT = [138, 104, 70];
 const LIFT = 'rgba(30,50,80,.22)';
@@ -90,7 +113,7 @@ const LIFT = 'rgba(30,50,80,.22)';
 // lifts) to a ragged, needled tip, lit on the left and shaded on the right; then snow lying along
 // the top of each bough. rnd: its own random stream. o: its shape.
 function conifer(g, kind, rnd, load, o) {
-  const C = GREEN[kind] || GREEN.spruce, V = 0.5 + TREES.variety * 0.17;
+  const C = tinted(GREEN[kind] || GREEN.spruce, rnd), V = 0.5 + TREES.variety * 0.17;
   const H = o.H * (1 + (rnd() - 0.5) * 0.14 * V), W0 = o.W * (1 + (rnd() - 0.5) * 0.2 * V);
   const N = o.N + Math.floor(rnd() * 2 * V), clear = o.clear || 0;     // clear: bare trunk at the foot (share of H)
   const lean = (rnd() - 0.5) * 0.06 * V + (o.lean || 0);
@@ -219,14 +242,14 @@ function ghost(g, rnd, load) {
 
 // A birch, or a clump of two or three: white papery trunks with dark marks that fork, and fork
 // again, into fine purple-brown twigs; a little snow in the forks.
-function birch(g, rnd, load) {
+function birch(g, rnd, load, aspen = false) {
   const n = rnd() < 0.55 ? 1 : rnd() < 0.75 ? 2 : 3, H = 9.4 * (0.9 + rnd() * 0.2);
   const stems = Array.from({ length: n }, (_, i) => ({ x: n === 1 ? 0 : (i - (n - 1) / 2) * 0.55, a: n === 1 ? (rnd() - 0.5) * 0.1 : (i - (n - 1) / 2) * 0.16 + (rnd() - 0.5) * 0.06, h: H * (i === 0 ? 1 : 0.8 + rnd() * 0.15) }));
   g.lineCap = 'round'; g.lineJoin = 'round';
   // the crown: branches, drawn from each trunk's fork upward
   const twig = (x, y, a, len, w, d) => {
     const x1 = x + Math.sin(a) * len, y1 = y - Math.cos(a) * len;
-    g.strokeStyle = d > 2 ? 'rgba(112,84,96,.9)' : '#6e5662'; g.lineWidth = w;
+    g.strokeStyle = aspen ? (d > 2 ? 'rgba(120,112,96,.85)' : '#6a6656') : d > 2 ? 'rgba(112,84,96,.9)' : '#6e5662'; g.lineWidth = w;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke();
     if (d >= 5 || len < 0.45) return;
     const k = 2 + (rnd() < 0.35 ? 1 : 0);
@@ -239,7 +262,7 @@ function birch(g, rnd, load) {
   for (const s of stems) {
     const top = -s.h * 0.62, tx = s.x + Math.sin(s.a) * -top;
     const trunk = () => { g.beginPath(); g.moveTo(s.x - 0.42, 0.4); g.lineTo(tx - 0.2, top); g.lineTo(tx + 0.2, top); g.lineTo(s.x + 0.42, 0.4); g.closePath(); };
-    g.fillStyle = '#f4f1ea'; trunk(); g.fill();
+    g.fillStyle = aspen ? '#e4e8d8' : '#f4f1ea'; trunk(); g.fill();
     g.save(); trunk(); g.clip();
     g.fillStyle = 'rgba(120,132,156,.42)'; g.fillRect(s.x + 0.06 + Math.sin(s.a) * 3, top, 0.4, -top + 0.5);
     // dark lenticels and the black "eyes" under old branches
@@ -252,12 +275,72 @@ function birch(g, rnd, load) {
   return { H, W0: 3 };
 }
 
+// A whitebark pine of the high ridges: a short crooked trunk that forks, and its needles in
+// rounded tufts at the ends of the limbs rather than in tiers, the crown broad and uneven.
+function pine(g, rnd, load) {
+  const C = tinted(GREEN.pine, rnd), H = 8.6 + rnd() * 1.6, forks = 2 + Math.floor(rnd() * 2);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const tufts = [];
+  const limb = (x, y, a, len, w, d) => {
+    const x1 = x + Math.sin(a) * len, y1 = y - Math.cos(a) * len;
+    g.strokeStyle = hex(d < 2 ? BARK : [112, 92, 72]); g.lineWidth = w;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.sin(a) * len * 0.5 + (rnd() - 0.5) * 0.4, y - Math.cos(a) * len * 0.5, x1, y1); g.stroke();
+    if (d >= 3) { tufts.push([x1, y1, 0.9 + rnd() * 0.7]); return; }
+    const k = 2;
+    // (limbs reach up, not out: an upright, uneven crown, never a flat umbrella)
+    for (let i = 0; i < k; i++) limb(x1, y1, a * 0.7 + (i ? 1 : -1) * (0.18 + rnd() * 0.3), len * (0.6 + rnd() * 0.2), w * 0.62, d + 1);
+    tufts.push([x1 + (rnd() - 0.5) * 0.6, y1, 0.75 + rnd() * 0.5]);
+    if (d >= 1) tufts.push([x + (x1 - x) * 0.5 + (rnd() - 0.5) * 0.8, y + (y1 - y) * 0.5, 0.6 + rnd() * 0.4]);
+  };
+  for (let i = 0; i < forks; i++) limb((i - (forks - 1) / 2) * 0.25, 0.3, (i - (forks - 1) / 2) * 0.22 + (rnd() - 0.5) * 0.2, H * 0.34, 0.55, 0);
+  // tufts: dark under, mid, lit on the upper left, snow lying on top
+  tufts.sort((a, b) => b[1] - a[1]);
+  for (const [x, y, r] of tufts) {
+    g.fillStyle = hex(C.shade); g.beginPath(); g.ellipse(x + 0.12, y + 0.12, r * 1.15, r * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = hex(C.mid); g.beginPath(); g.ellipse(x, y, r * 1.05, r * 0.72, 0, 0, 7); g.fill();
+    g.fillStyle = hex(C.lit, 0.85); g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.2, r * 0.55, r * 0.38, -0.3, 0, 7); g.fill();
+    if (load > 0.2) { g.fillStyle = hex(SNOW); g.beginPath(); g.ellipse(x - r * 0.1, y - r * 0.5, r * 0.8, r * 0.3 * Math.min(1.4, load), -0.1, 0, 7); g.fill(); }
+  }
+  return { H, W0: 4 };
+}
+// A larch in winter: it drops its needles, so a straight trunk and fine golden-brown twigs in a
+// narrow cone, a little snow caught where they meet the trunk.
+function larch(g, rnd, load) {
+  const H = 11.6 + rnd() * 1.6, lean = (rnd() - 0.5) * 0.05;
+  g.lineCap = 'round';
+  const xAt = y => lean * -y;
+  for (let i = 0; i < 16; i++) {
+    const f = 0.1 + (i / 16) * 0.85, y = -f * H, reach = (1 - f) * 3.2 + 0.4, s = i % 2 ? 1 : -1, x = xAt(y);
+    const ex = x + s * reach, ey = y + reach * (0.15 + rnd() * 0.25);
+    g.strokeStyle = s < 0 ? 'rgba(176,132,70,.95)' : 'rgba(128,92,52,.95)'; g.lineWidth = 0.16;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * reach * 0.5, y - 0.2, ex, ey); g.stroke();
+    g.lineWidth = 0.07;
+    for (let k = 1; k <= 3; k++) { const q = k / 4, tx = x + s * reach * q, ty = y + (ey - y) * q * q - 0.1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + s * 0.4, ty - 0.45); g.moveTo(tx, ty); g.lineTo(tx + s * 0.35, ty + 0.35); g.stroke(); }
+    if (load > 0.3 && rnd() < 0.6) { g.fillStyle = hex(SNOW); g.beginPath(); g.ellipse(x + s * 0.3, y - 0.08, 0.45, 0.14, 0, 0, 7); g.fill(); }
+  }
+  g.fillStyle = hex([104, 74, 50]); g.beginPath(); g.moveTo(-0.32, 0.4); g.lineTo(xAt(-H) - 0.05, -H); g.lineTo(xAt(-H) + 0.05, -H); g.lineTo(0.32, 0.4); g.closePath(); g.fill();
+  g.fillStyle = hex([150, 112, 74], 0.7); g.beginPath(); g.moveTo(-0.32, 0.4); g.lineTo(xAt(-H) - 0.05, -H); g.lineTo(xAt(-H), -H); g.lineTo(-0.08, 0.4); g.closePath(); g.fill();
+  return { H, W0: 3.6 };
+}
+// Two trees grown from one root, the second smaller and a little behind.
+function twin(g, rnd, load) {
+  const k1 = rnd() < 0.5 ? 'spruce' : 'fir', k2 = rnd() < 0.6 ? k1 : k1 === 'spruce' ? 'fir' : 'spruce', s = rnd() < 0.5 ? -1 : 1;
+  g.save(); g.translate(s * 0.9, -0.2); g.scale(0.78, 0.78); conifer(g, k2, rnd, load, SHAPES[k2]); g.restore();
+  g.save(); g.translate(-s * 0.35, 0); g.scale(0.94, 0.94); const r = conifer(g, k1, rnd, load, SHAPES[k1]); g.restore();
+  return r;
+}
+
 // Paint tree kind (variant v, snow load) into g at 1 unit = 1, its foot at (0, 0).
 function paintTree(g, kind, v, load) {
   const rnd = rng(v * 97.13 + KINDS.indexOf(kind) * 13.7 + 1);
   if (kind === 'snag') return snag(g, rnd, load);
   if (kind === 'ghost') return ghost(g, rnd, load);
   if (kind === 'birch') return birch(g, rnd, load);
+  if (kind === 'aspen') return birch(g, rnd, load, true);
+  if (kind === 'pine') return pine(g, rnd, load);
+  if (kind === 'larch') return larch(g, rnd, load);
+  if (kind === 'twin') return twin(g, rnd, load);
+  if (kind === 'bluespruce') return conifer(g, 'bluespruce', rnd, load, { ...SHAPES.spruce, H: 12.2, W: 4.4, droop: 0.32 });
   return conifer(g, kind, rnd, kind === 'lodgepole' ? load * 0.8 : load, SHAPES[kind] || SHAPES.spruce);
 }
 
@@ -273,6 +356,9 @@ function spriteOf(kind, v, load, U, dpr) {
 // (units from the foot). Trimmed to what was painted, lifted like cut paper, with a softened
 // silhouette for its shadow. Shared with slalomthings.js (rocks, logs, the ski area's kit).
 export function sprite(name, U, dpr, paint, box = BOX, lift = 0.6) {
+  // (with more kinds and variants, kept at most 2x: on a 3x phone the difference can't be seen,
+  // and it keeps the pictures' memory where it was)
+  if (VARIETY.on) dpr = Math.min(dpr, 2);
   const key = `${name}|${U.toFixed(2)}|${dpr}`;
   let s = SPR.get(key);
   if (s) return s;
@@ -309,7 +395,7 @@ export function sprite(name, U, dpr, paint, box = BOX, lift = 0.6) {
 
 // ---------- drawing ----------
 
-const variantOf = n => Math.floor(hash(n * 1.913 + 2.1) * VARIANTS);
+const variantOf = n => Math.floor(hash(n * 1.913 + 2.1) * (VARIETY.on ? VARIETY.variants : VARIANTS));
 // What tree t is in run S: its kind, variant and size. Kept (off the run, which gets copied)
 // after the first look.
 const KNOWN = new WeakMap();
@@ -319,8 +405,10 @@ export function treeOf(S, t) {
   const n = t.x * 3 + t.y, p = placeOf(S);
   const dense = (S.chutes && S.chutes.some(c => t.y > c.y0 - 4 && t.y < c.y1 + 4)) || false;
   const kind = t.kind === 'birch' ? 'birch' : kindOf(n, p, dense);
-  const s = 1 + (hash(n + 0.37) - 0.5) * 0.3 * (0.5 + TREES.variety * 0.17);
-  const T = { p: S, gen: GEN.n, kind, v: variantOf(n), s, load: loadOf(p) };
+  const s = 1 + (hash(n + 0.37) - 0.5) * 0.3 * (0.5 + TREES.variety * 0.17) * (VARIETY.on ? VARIETY.spread : 1);
+  // (snow in two steps only: every kind, variant and load is a picture kept in memory)
+  const ld = loadOf(p) * (VARIETY.on ? 1 + (hash(n + 0.91) < 0.5 ? -0.5 : 1) * VARIETY.snow : 1);
+  const T = { p: S, gen: GEN.n, kind, v: variantOf(n), s, load: ld };
   KNOWN.set(t, T);
   return T;
 }

@@ -398,8 +398,17 @@ function curve(g, p) {
 // away in shadow. marks: the grooming running round the curve, and two old ride lines high up.
 // Worked out pixel by pixel once per size, then kept.
 const walls = new WeakMap();
+// (round 3, Jack 2026-12-17: "tweak the appearance of banks ... Use light and shadows"): with
+// BANK_LOOK.on the wall is lit as a real shape from the one low sun of the whole hill: a height
+// field (the rules' own rise round the turn, curling over at the lip and falling away behind it),
+// each pixel shaded by its slope to the sun, and the shadow it casts traced across the snow. Its
+// rim wanders, both ends sink into the slope, the band to ride is two soft old ride lines, and
+// the chopped inside fades in without a seam. Off: as 0.15.0.
+export const BANK_LOOK = { on: true, tall: 2.4, sun: 0.62, shadow: 0.42 };
+export const setBankLook = o => Object.assign(BANK_LOOK, o);
 function bermWall(g, u, p) {
   if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
+  if (BANK_LOOK.on) return bermLit(g, u, p);
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
@@ -449,6 +458,80 @@ function bermWall(g, u, p) {
       if (out < 1.5 && !(chop && out < -2)) a *= Math.max(0, Math.min(1, (out + 2) / 3.5));
       const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 7; r += gn; gg += gn; b += gn * 0.6;
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
+    }
+    cg.putImageData(img, 0, 0);
+    walls.set(p, c = { W, H, cv, look });
+  }
+  g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
+}
+
+function bermLit(g, u, p) {
+  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 6;
+  const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
+  const chop = BANKS_MORE.chop < 1, look = `lit,${BANKS.band},${BANKS.lip},${BANKS.bend},${chop},${BANK_LOOK.tall},${BANK_LOOK.sun},${BANK_LOOK.shadow}`;
+  let c = walls.get(p);
+  if (!c || c.W !== W || c.H !== H || c.look !== look) {
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
+    const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, seed = p.y * 0.37 + p.x * 0.11, Ht = BANK_LOOK.tall;
+    // the rim wanders a little (value noise round the outline), so it is no drawn ellipse
+    const wob = (x, y) => 0.035 * Math.sin(y * 0.45 + seed) + 0.02 * Math.sin(y * 1.1 + seed * 1.7);
+    // how high the snow stands at (x, y), in hill units
+    const Z = (x, y) => {
+      const out = x * side, v = y / p.ry, along = 1 - v * v;
+      if (along <= 0 || out < -2.5) return 0;
+      const e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y), tq = Math.min(1, along / 0.7), taper = tq * tq * (3 - 2 * tq);
+      if (e <= 1) { const E = p.rx * Math.sqrt(along), z0 = -2 + BANKS.bend * E, h = Math.max(0, Math.min(1, (out - z0) / (E - z0 || 1))); return Ht * taper * (h ** 1.25) * (1 - Math.max(0, (e - 0.9) / 0.1) * 0.12); }
+      const f = Math.max(0, 1 - (e - 1) / 0.2);                  // behind the lip it rolls over and falls away
+      return out > 0 ? Ht * taper * 0.88 * f * f * (3 - 2 * f) : 0;
+    };
+    const L = [-0.55, -0.83, BANK_LOOK.sun], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, tanE = lz / Math.hypot(lx, ly);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i * s - p.rx - pad, y = j * s - p.ry - pad, out = x * side, z = Z(x, y);
+      let r = 0, gg = 0, b = 0, a = 0;
+      // the shadow it throws: walk toward the sun; if the wall stands above the sun's line, shade
+      let shade = 0;
+      for (let t = 0.4; t < Ht / tanE + 0.5; t += 0.4) { const h2 = Z(x - lx / Math.hypot(lx, ly) * t, y - ly / Math.hypot(lx, ly) * t); if (h2 > z + t * tanE) { shade = Math.min(1, (h2 - z - t * tanE) / 0.5); break; } }
+      if (z > 0.005) {
+        const e2 = 0.06, dx = (Z(x + e2, y) - Z(x - e2, y)) / (2 * e2), dy = (Z(x, y + e2) - Z(x, y - e2)) / (2 * e2), nl = Math.hypot(dx, dy, 1);
+        const lit = (-dx * lx - dy * ly + lz) / nl - lz;       // + turned to the sun, - away
+        if (lit >= 0) { r = 244 + 11 * Math.min(1, lit * 2.2); gg = 247 + 8 * Math.min(1, lit * 2.2); b = 250 + 3 * Math.min(1, lit * 2.2); }
+        else { const q = Math.min(1, -lit * 1.6); r = 240 - 150 * q; gg = 244 - 124 * q; b = 249 - 88 * q; }
+        const h = bankAt(q0, x, y), lo = BANKS.band, hi = BANKS.lip || 1;
+        // grooming round the curve, faint; the band to ride packed a touch smoother and cooler,
+        // between two soft old ride lines
+        if (h > 0.12 && (h * 6) % 1 < 0.06) { r -= 8; gg -= 6; b -= 3; }
+        if (h >= lo && h < hi) { r -= 10; gg -= 5; b -= 1; }
+        const rl = Math.min(Math.abs(h - lo), Math.abs(h - hi));
+        // (see-through where the wall is still low and gentle, so its foot has no edge)
+        a = Math.min(1, Math.max(Math.abs(lit) * 5, (z / Ht) * 1.6) * Math.min(1, z / (Ht * 0.04)));
+        if (rl < 0.02) { const q = 1 - rl / 0.02; r -= 30 * q; gg -= 22 * q; b -= 12 * q; a = Math.max(a, 0.7 * q * Math.min(1, z / (Ht * 0.1))); }
+      }
+      if (shade > 0) {
+        // the cast shadow: blue, deepest close under the wall
+        const q = BANK_LOOK.shadow * shade;
+        if (a < 1) { const na = a + (1 - a) * q; r = (r * a + 104 * (na - a)) / na; gg = (gg * a + 132 * (na - a)) / na; b = (b * a + 170 * (na - a)) / na; a = na; }
+        else { r -= (r - 104) * q * 0.8; gg -= (gg - 132) * q * 0.8; b -= (b - 170) * q * 0.8; }
+      }
+      if (chop && out < 1.5 && a < 1) {
+        const v = y / p.ry, along = 1 - v * v, e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y);
+        if (along > 0 && e < 1) {
+          // the chopped inside: skid arcs and loose clumps, fading in from the middle of the
+          // turn and from the wall's foot, so there is no seam
+          const cell = 1.3, ci = Math.floor(x / cell), cj = Math.floor(y / cell), n = hash(ci * 0.37 + cj * 1.71);
+          const arc = (e + (hash(Math.floor(y / 0.7) * 3.3) - 0.5) * 0.06) * 7, streak = Math.max(0, 1 - Math.abs((arc % 1) - 0.5) * 3);
+          let cr = 220 - 40 * streak, cgg = 227 - 33 * streak, cb = 236 - 20 * streak;
+          if (n > 0.82) {
+            const fx = x / cell - ci - 0.5, fy = y / cell - cj - 0.5, dd = Math.hypot(fx, fy);
+            if (dd < 0.34) { const lt = -(fx + fy) * 1.6; cr = 238 + 16 * lt; cgg = 242 + 12 * lt; cb = 247 + 7 * lt; }
+            else if (dd < 0.48 && fx + fy > 0) { cr = 160; cgg = 174; cb = 198; }
+          }
+          const ca = (1 - a) * 0.85 * Math.min(1, (1.5 - out) / 4) * Math.min(1, (1 - e) * 5) * Math.min(1, along * 3) * Math.min(1, (p.rx + out) / (p.rx * 0.5));
+          if (ca > 0) { const na = a + (1 - a) * ca; r = (r * a + cr * (na - a)) / na; gg = (gg * a + cgg * (na - a)) / na; b = (b * a + cb * (na - a)) / na; a = na; }
+        }
+      }
+      const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 6; r += gn; gg += gn; b += gn * 0.6;
+      const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
     }
     cg.putImageData(img, 0, 0);
     walls.set(p, c = { W, H, cv, look });
