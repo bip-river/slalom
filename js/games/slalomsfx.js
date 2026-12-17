@@ -97,6 +97,8 @@ function fallSound(S, e, o) {
   const what = h.what || (e.slush ? 'slush' : e.sink ? 'pond' : e.creek ? 'creek' : e.ridge ? 'ridge' : e.pole ? 'pole' : (e.fall && e.fall.kind) || F.what || 'snow');
   const f = clamp(h.force ?? fast(F.v ?? h.speed) * 1.05, 0, 1), size = h.size ?? 0.5;
   const how = F.how || (f > 0.85 ? 'tumble' : f < 0.25 ? 'sit' : 'side');
+  // what came loose (the collisions work: S.fall.gear [{ what: 'ski' | 'pole' }]); without it, by force
+  const gear = Array.isArray(F.gear) ? F.gear : null;
   const pan = o.pan || 0, mode = VARY.mode;
   if (mode === 'shape') { play('fall', shaped(f, { pan })); return; }
   if (mode === 'tiers') { if (what === 'pond') hitT(SPLASH, f, { pan }); else if (how === 'tumble') play('tumble', shaped(f, { pan })); else hitT(BODY, f, { pan }); return; }
@@ -106,12 +108,16 @@ function fallSound(S, e, o) {
   if (what === 'pond') return;                     // into the water: the splash is all of it
   if (how === 'tumble' || how === 'yard' || what === 'ridge') play('tumble', shaped(f, { pan, delay: late }));
   else if (how === 'sit') play('body1', shaped(0.3 + 0.4 * f, { pan, delay: late }));
+  else if (how === 'bounce') { play('body1', shaped(0.5 + 0.3 * f, { pan, delay: late })); play('skid', shaped(f, { pan, delay: late + 0.05 })); }
   else hitT(BODY, how === 'face' ? Math.max(f, 0.6) : f, { pan, delay: late });
   if (how === 'spin') play('skid', shaped(f, { pan }));
-  if (f > 0.45 || how === 'yard') play(f > 0.75 || how === 'yard' ? 'clatter2' : 'clatter1', shaped(f, { pan: -pan * 0.6, delay: late + 0.1 + 0.1 * Math.random() }));
-  if (how === 'yard') play('clatter1', shaped(f, { pan: pan * 0.8, delay: late + 0.35 }));
+  if (gear) gear.forEach((g, i) => play(g.what === 'pole' ? 'poletick' : i ? 'clatter1' : 'clatter2', shaped(f, { pan: (i % 2 ? 1 : -1) * 0.5, delay: late + 0.1 + 0.12 * i + 0.05 * Math.random() })));
+  else {
+    if (f > 0.45 || how === 'yard') play(f > 0.75 || how === 'yard' ? 'clatter2' : 'clatter1', shaped(f, { pan: -pan * 0.6, delay: late + 0.1 + 0.1 * Math.random() }));
+    if (how === 'yard') play('clatter1', shaped(f, { pan: pan * 0.8, delay: late + 0.35 }));
+  }
   // the slide: exactly as long as she slides, fading as she slows
-  if (F.t > 0.25 && how !== 'sit') play('slide', shaped(f, { pan, delay: late + 0.08, dur: F.t, loop: F.t > 2.3 }));
+  if (F.t > 0.25 && how !== 'sit' && how !== 'bounce') play('slide', shaped(f, { pan, delay: late + 0.08, dur: F.t, loop: F.t > 2.3 }));
 }
 
 // Called for each of the run's events (slalom.js tick). ctx: { side(x) -> -1|1 }
@@ -153,10 +159,10 @@ export function actionSound(e, S, ctx) {
     felt('spill');
     fallSound(S, e, { pan: side(S.x) * 0.3 });
   }
-  if (e.stumble) {
+  if (e.stumble && !e.animal) {
     felt('brush');
     // a graze: lighter than a fall, the thing's own sound
-    const o = e.stumble, h = e.hit || {}, f = clamp(h.force ?? 0.5 * sp, 0, 1), pan = side(o.x) * 0.45;
+    const o = e.stumble, h = e.hit || {}, f = clamp((h.force ?? 0.5 * sp) * (h.glance ? 0.6 : 1), 0, 1), pan = side(o.x) * 0.45;
     if (mode === 'shape') play('thwack', shaped(f, { pan }));
     else if (mode === 'tiers') objectSound(o.kind === 'rock' ? 'rock' : o.kind === 'log' ? 'log' : 'tree', f * 0.7, { pan }, 0.3);
     else { objectSound(h.what || o.kind || 'tree', Math.min(f, 0.6), { pan }, h.size ?? 0.4); play('skid', shaped(f, { pan, delay: 0.03 })); }
@@ -167,12 +173,15 @@ export function actionSound(e, S, ctx) {
     objectSound('sapling', f, { pan: side(e.bend.x ?? S.x) * 0.45 }, h.size ?? 0.4);
   }
   if (e.animal && !e.fall) {
-    // a glancing blow, a stagger: a thud, the animal's grunt, hooves if it goes down or bolts
-    const h = e.hit || {}, f = clamp(h.force ?? sp, 0, 1), pan = side(h.x ?? S.x) * 0.45;
-    objectSound(e.animal, f, { pan });
-    if (mode === 'layers' && (e.react === 'down' || e.react === 'bolt' || h.knocked)) play('hooves', shaped(f, { pan, delay: 0.25 }));
+    // a glancing blow, a stagger: a thud (heavier on the shoulder or head, lighter on the rump),
+    // the animal's grunt, hooves as it goes down or makes off. When she fell too, her fall
+    // already played the thud and grunt: only the hooves here.
+    const h = e.hit || {}, where = { head: 0.15, shoulder: 0.08, flank: 0, rump: -0.12 }[e.where] || 0;
+    const f = clamp((h.force ?? sp) + where, 0, 1), pan = side(h.x ?? S.x) * 0.45;
+    if (h.outcome !== 'fall') objectSound(e.animal, h.glance ? f * 0.6 : f, { pan });
+    if (mode === 'layers' && e.animal !== 'bear' && (e.react === 'down' || e.react === 'stagger' || e.react === 'bolt' || h.knocked)) play('hooves', shaped(e.react === 'down' || h.knocked ? f : f * 0.6, { pan, delay: 0.25 }));
   }
-  if (e.wobble && !e.stumble) {
+  if (e.wobble && !e.stumble && !e.bend && !e.animal) {
     felt('brush');
     // a wobble: snow sprayed off the edges, wet on slush, harder the faster
     const pan = side(S.x) * 0.3, f = clamp(sp * (e.skid ? 1 : 0.8), 0, 1);
