@@ -12,7 +12,7 @@ import {
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
-import { visitStep } from './slalomvisits.js';
+import { foxClear, visitStep } from './slalomvisits.js';
 
 // A course's time with its penalties, to a hundredth.
 // A long jump landed in its zone takes BONUS off.
@@ -80,6 +80,11 @@ function goDown(S, what, from, rise) {
 // Moves the run on by dt seconds. Returns what happened:
 // { gate, made }, { fall }, { jump }, { land }, { finish }, { out }.
 export function step(S, dt) {
+  const ev = stepOn(S, dt);
+  if (S.mode === 'open') foxClear(S, dt);   // (the fox keeps clear of where she is now)
+  return ev;
+}
+function stepOn(S, dt) {
   const ev = [];
   if (S.ended) return ev;
   S.started = true;

@@ -278,6 +278,68 @@ export function visitStep(S, dt, ev, sim) {
   return hit;
 }
 
+// The fox never touches the skier, or runs over or under her (Jack, 2026-12-17: it's company, not
+// an obstacle). Both are long things seen from above: the fox from the tip of its brush to its
+// nose along the way it runs (slalomfauna.js draws it FAUNA.m x 1.7 to a metre), the skier along
+// her skis. room: how much snow is always left between them, in hill units; ahead: how far ahead
+// (seconds of her sideways speed) it reads where she's going. on: false is as through 0.18.0.
+export const FOX_ROOM = { on: true, room: 2.5, ahead: 0.35 };
+export const setFoxRoom = o => Object.assign(FOX_ROOM, o);
+const FOX_LEN = { back: 0.94, front: 0.64, half: 0.16 };   // (in FAUNA.m x 1.7: brush tip, nose, flank)
+const SKIS = { back: 4.6, front: 5.5, half: 2.2 };       // (hill units: ski tails, tips, shoulders and poles)
+// the fox's and the skier's long axes, as segments, and each one's half width
+export function foxLine(it) {
+  const k = FAUNA.m * 1.7, vx = it.vx || 0, vy = Math.max(1, it.vy || 0), d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d;
+  return [[it.x - ux * FOX_LEN.back * k, it.y - uy * FOX_LEN.back * k], [it.x + ux * FOX_LEN.front * k, it.y + uy * FOX_LEN.front * k], FOX_LEN.half * k];
+}
+export function skierLine(S) {
+  const vx = S.down > 0 ? 0 : S.vx, vy = Math.max(20, S.speed), d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d;
+  return [[S.x - ux * SKIS.back, S.y - uy * SKIS.back], [S.x + ux * SKIS.front, S.y + uy * SKIS.front], SKIS.half];
+}
+// the gap between two segments' nearest points (0 if they cross)
+function segGap(a, b, c, d) {
+  const pt = (p, q, r) => { const dx = r[0] - q[0], dy = r[1] - q[1], L = dx * dx + dy * dy || 1, t = clamp(((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / L, 0, 1); return Math.hypot(p[0] - q[0] - dx * t, p[1] - q[1] - dy * t); };
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return 0;
+  return Math.min(pt(a, c, d), pt(b, c, d), pt(c, a, b), pt(d, a, b));
+}
+// how much snow lies between the fox and the skier (below 0: they overlap)
+export function foxGap(S, it) {
+  const [a, b, w1] = foxLine(it), [c, d, w2] = skierLine(S);
+  return segGap(a, b, c, d) - w1 - w2;
+}
+// Too close: the fox shies away, out to its own side or back up the hill, whichever is the
+// smaller step (never across her), and keeps going that way.
+function keepClear(S, it, dt) {
+  // (its run carries each step, which turns it a little, so it looks again)
+  for (let i = 0; i < 4 && foxGap(S, it) < FOX_ROOM.room; i++) shy(S, it, dt);
+}
+function shy(S, it, dt) {
+  const need = FOX_ROOM.room;
+  const x0 = it.x, y0 = it.y, side = Math.sign(it.x - S.x) || it.side || 1;
+  let best = null;
+  for (let s = 0.25; s <= 40 && !best; s += 0.25) {
+    for (const [dx, dy] of [[side * s, 0], [0, -s], [side * s * 0.7, -s * 0.7]]) {
+      it.x = x0 + dx; it.y = y0 + dy;
+      if (foxGap(S, it) >= need) { best = [dx, dy]; break; }
+    }
+  }
+  if (!best) best = [side * 40, 0];
+  it.x = x0 + best[0]; it.y = y0 + best[1];
+  // (its run carries the step: it doesn't drift straight back in)
+  const vx0 = it.vx, vy0 = it.vy;
+  if (dt > 0) { it.vx += clamp(best[0] / dt * 0.5, -30, 30); it.vy = Math.min(it.vy, S.speed + clamp(best[1] / dt * 0.5, -20, 0)); }
+  // (and, turned by that, still clear: else it keeps the way it was running)
+  if (foxGap(S, it) < need) { it.vx = vx0; it.vy = vy0; }
+}
+
+// After the skier has moved (step() calls this last, every frame, down or up): the fox shies
+// from where she is now, not only where she was.
+export function foxClear(S, dt) {
+  if (!FOX_ROOM.on || !S.visits || S.planner) return;
+  for (const it of S.visits.items) if (it.kind === 'fox' && !it.gone) keepClear(S, it, dt);
+}
+
 const STEP = {
   birds(S, it, dt, ev) {
     if (it.state === 'hid' && S.down === 0 && Math.abs(S.y - it.y) < VISITS.birds.near * 0.8 && Math.abs(S.x - it.x) < VISITS.birds.near) {
@@ -287,22 +349,32 @@ const STEP = {
     return null;
   },
   fox(S, it, dt, ev, at) {
-    let want = it.phase === 'run' ? { x: clamp(S.x + it.side * 14, 5, 95), y: S.y + 1 + 2.5 * Math.sin(S.time * 1.3 + it.seed) } : { x: it.side * 140 + 50, y: it.y + 30 };
-    // (pressed to the edge on its side, it drops back and runs in your tracks a little way behind)
-    if (it.phase === 'run' && Math.abs(want.x - S.x) < 11) want = { x: S.x + it.side * 4, y: S.y - 10 };
+    // (it reads where you're going, not only where you are: FOX_ROOM.ahead seconds of your sideways speed)
+    const lead = S.x + (FOX_ROOM.on ? S.vx * FOX_ROOM.ahead : 0);
+    let want = it.phase === 'run' ? { x: clamp(lead + it.side * 14, 5, 95), y: S.y + 1 + 2.5 * Math.sin(S.time * 1.3 + it.seed) } : { x: it.side * 140 + 50, y: it.y + 30 };
+    // (pressed to the edge on its side, it drops back and runs in your tracks a little way behind,
+    // far enough back that its nose stays clear of your ski tails)
+    if (it.phase === 'run' && Math.abs(want.x - lead) < 11) want = FOX_ROOM.on ? { x: S.x + it.side * 5, y: S.y - 17 } : { x: S.x + it.side * 4, y: S.y - 10 };
     // (and it runs round the trees and rocks, not through them, out in the open where you can see it)
     if (it.phase === 'run') for (const o of S.obs) {
       if (o.kind === 'block' || Math.abs(o.y - it.y - 2) > 6) continue;
       const d = it.x - o.x, room = (o.r || 2) + 3;
       if (Math.abs(d) < room) want.x += (d >= 0 ? 1 : -1) * (room - Math.abs(d)) * 2;
     }
-    if (it.phase === 'run' && (at > it.until || S.down > 0 || S.bear)) { it.phase = 'off'; it.at = S.time; }
+    if (it.phase === 'run' && (at > it.until || S.down > 0 || S.bear)) {
+      it.phase = 'off'; it.at = S.time;
+      // (it peels off on the side it's on, never across her)
+      if (FOX_ROOM.on) it.side = Math.sign(it.x - S.x) || it.side;
+    }
     const sp = it.phase === 'run' ? Math.max(20, S.speed) : Math.max(10, S.speed * 0.5);
     const dx = want.x - it.x, dy = want.y - it.y, d = Math.hypot(dx, dy) || 1;
     const k = it.phase === 'run' ? Math.min(1, dt * 3) : Math.min(1, dt * 2);
     it.vx += ((dx / d) * Math.min(sp * 1.4, d * 4 + sp * 0.3) - it.vx) * k;
     it.vy += ((it.phase === 'run' ? S.speed + dy * 2 : (dy / d) * sp) - it.vy) * k;
-    it.x += it.vx * dt; it.y += it.vy * dt; it.gait += dt * (3 + Math.hypot(it.vx, it.vy) * 0.08);
+    it.x += it.vx * dt; it.y += it.vy * dt;
+    // (never on or through her: Jack, 2026-12-17, "should not have any collision or unrealistic overlap")
+    if (FOX_ROOM.on) keepClear(S, it, dt);
+    it.gait += dt * (3 + Math.hypot(it.vx, it.vy) * 0.08);
     it.y0 = it.y1 = it.y;
     if (it.phase === 'off' && (it.x < -15 || it.x > 115 || S.y - it.y > 120)) it.gone = true;
     return null;

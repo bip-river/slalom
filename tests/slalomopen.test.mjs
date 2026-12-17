@@ -284,3 +284,31 @@ test('a ramp met just up from a fall throws her at the hill\'s pace (Jack, Dec 1
   assert.ok(b.speed < 0.5 * b.pace, `off: slow (${b.speed.toFixed(1)})`);
   assert.ok(a.air > b.air * 1.5, 'on: a full flight');
 });
+
+// The fox is company, never in her way (Jack, 2026-12-17: "should not have any collision or
+// unrealistic overlap with the skier"). Through 0.18.0 it overlapped her in about one frame in
+// eleven while it ran with her, more when she swerved its way.
+test('open hill: the fox never touches or overlaps the skier, however she steers', () => keep(M.WILD, () => keep(M.VISITS, () => {
+  M.setWild({ on: false });
+  M.setVisits({ force: 'fox' });
+  const drive = {
+    hint: S => M.follow(S),
+    wander: (S, t, r) => M.follow(S) + 22 * Math.sin(t * 1.7 + r) + 10 * Math.sin(t * 4.1 + r * 2),
+    toward: S => { const f = (S.visits?.items || []).find(i => i.kind === 'fox'); return f ? f.x : M.follow(S); },
+    zig: (S, t) => (Math.floor(t / 0.8) % 2 ? 15 : 85),
+  };
+  let frames = 0;
+  for (const [name, d] of Object.entries(drive)) for (const seed of [1, 4]) {
+    const S = M.newRun('open', 0, seed, { from: 60 }); S.free = true;
+    for (let i = 0; i < 60 * 40 && !S.ended; i++) {
+      M.steer(S, d(S, S.time, seed));
+      M.step(S, 1 / 60);
+      for (const f of (S.visits?.items || []).filter(it => it.kind === 'fox')) {
+        frames++;
+        const gap = M.foxGap(S, f);
+        assert.ok(gap >= M.FOX_ROOM.room - 1e-6, `${name} seed ${seed} at ${S.time.toFixed(2)}: gap ${gap.toFixed(2)}`);
+      }
+    }
+  }
+  assert.ok(frames > 1500, 'the fox came: ' + frames);
+})));
