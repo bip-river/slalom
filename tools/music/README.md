@@ -25,3 +25,11 @@ Backcountry, Spring and Night re-cut after Jack's first listen).
 
 Lessons: beat-synchronous chroma/MFCC similarity missed arrangement jumps that Jack heard
 at once; a Suno take keeps the key of any audio it covers; never splice reference audio.
+
+## Tempos across a set (Jack, 2026-12-17)
+
+The game glides from one track's tempo to the next (pitch kept) when they are within 10%, and
+echoes out otherwise (js/core/music.js `changeOf`). Tempos planned in 2:1 or 3:2 (within 2%)
+glide too, beat to beat. Alpine Jet Set round 2: Green 116, Blue 124, Black 136, Double black
+144, Open hill 120, Backcountry 72 (half of 144), Spring 108 (3:2 against 72). Stretch each take
+onto its exact tempo when cutting the loop so those joins land on the beat.
