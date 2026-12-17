@@ -186,7 +186,7 @@ export function openSettings(ctx, page = 'home') {
         ...group('Credits',
           fact('Music', 'Snow Pop, Alpine Jet Set'),
           fact('Type', 'Jost, Libre Caslon Text')),
-        note('Music: made for Slalom with Suno, then cut to loop.'),
+        note('Music: made for Slalom with Suno, then cut to loop. Tempo changes between tracks use Signalsmith Stretch by Geraint Luff (MIT License).'),
         note('Type: Jost by Owen Earl and Libre Caslon Text by Impallari Type, both under the SIL Open Font License.'),
       ]];
     },

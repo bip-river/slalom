@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. Change AUDIO only when the recordings change.
 
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.music-1';
 const WAIT_MS = 2500;
@@ -53,6 +53,8 @@ const FILES = [
   'assets/sounds/wild/roar.mp3',
   'assets/sounds/wild/stash.mp3',
   'assets/sounds/wild/wind.mp3',
+  'assets/worklets/LICENSE-signalsmith-stretch.txt',
+  'assets/worklets/signalsmith-worklet.js',
   'css/app.css',
   'css/guides.css',
   'css/slalom.css',
@@ -75,6 +77,7 @@ const FILES = [
   'js/core/sfx.js',
   'js/core/sound.js',
   'js/core/store.js',
+  'js/core/stretch/signalsmith.mjs',
   'js/core/switches.js',
   'js/core/util.js',
   'js/core/voices.js',
