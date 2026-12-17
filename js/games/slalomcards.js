@@ -1,6 +1,7 @@
 // Slalom's start and finish cards, the pieces that go inside them (element 22): the little moving
 // picture of a course's new thing, the row of goal chips, the big time with its medal badge, and
 // the gate-by-gate splits. Each returns a DOM node; the rules decide what goes in them.
+import { say } from './slalomtidy.js';
 import { follow, steer, step, thingY, humanRun, MEDALS, WIDE, CEREMONY_AT, atOf } from './slalom.js';
 import { drawScene } from './slalomart.js';
 import { reducedMotion } from '../core/util.js';
@@ -441,7 +442,7 @@ export function bigTime(time, prev, medal, fresh, fmt) {
   const box = el('div', 'sl-big');
   if (medal) box.append(medalHero(medal, fresh));
   box.append(el('div', 'sl-time', fmt(time)));
-  if (prev == null) box.append(el('div', 'sl-vs', 'Your first time here'));
+  if (prev == null) box.append(el('div', 'sl-vs', say('firstHere')));
   else {
     const d = Math.round((time - prev) * 100) / 100;
     box.append(el('div', 'sl-vs ' + (d < 0 ? 'up' : d > 0 ? 'down' : ''), d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best'));

@@ -4,6 +4,7 @@
 // and About are pages of their own, reached by a row and left by the link at the top.
 // Music is the choice of music set (core/music.js: Snow Pop, Alpine Jet Set), Jack, 2026-12-15.
 
+import { say } from '../games/slalomtidy.js';
 import { el } from './util.js';
 import * as S from './sound.js';
 import { haptics } from './haptics.js';
@@ -131,7 +132,7 @@ export function openSettings(ctx, page = 'home') {
             b.addEventListener('click', () => { store.set(KEY, v); redraw(); });
             return b;
           }));
-          return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: 'Slower, from your next run. Diamond needs 100%.' })), seg);
+          return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: say('speedNote') })), seg);
         })()),
         ...group('More',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),

@@ -59,8 +59,8 @@ test('lessons round 2: gold and Diamond need every gate; misses still win bronze
   assert.equal(M.medal(S, M.medalTime(S, 1)), 1, 'and still wins bronze');
   S.ended = true; S.time = g - 3 - 0.5; S.bonus = 0;
   const L = M.ladderOf(S, { medal: 2 });
-  assert.equal(L.rungs[1].need, 'Fast enough: now every gate');
-  assert.match(M.nextGoal(S, { medal: 2 }), /^Next: gold\. You were fast enough/);
+  assert.equal(L.rungs[1].need, 'Fast enough! Now make every gate');
+  assert.match(M.nextGoal(S, { medal: 2 }), /^You were fast enough for gold!/);
 });
 
 test('lessons round 2: the pace ghost menu picks Next medal, Your best or Off', () => {

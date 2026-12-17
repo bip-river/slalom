@@ -19,7 +19,7 @@ import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');
@@ -489,6 +489,7 @@ function setTools(defs) {
     }
     node.hidden = !!d.hidden;
     if (d.disabled) node.disabled = true;
+    node.dataset.tool = d.id;
     toolMap.set(d.id, node);
     toolsEl.append(node);
   }
