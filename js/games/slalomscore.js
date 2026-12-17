@@ -2,6 +2,7 @@
 // stats, which runs are open, the map's signs, ghosts and practice. Rules only, apart from
 // reading saved stats. (Split from slalom.js, 2026-12-15.)
 import { say } from './slalomtidy.js';
+import { IMPACT, feelOfHit } from './slalomimpact.js';
 import { fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import {
@@ -328,8 +329,19 @@ export const VIBE = { wait: 0.15 };
 export const setVibe = o => Object.assign(VIBE, o);
 // What one step's events are felt as: a list of feels (core/feel.js names), strongest first.
 // One a step at most is played (a tick cannot be told from two at once).
+// With IMPACT (slalomimpact.js) feel 'scaled', a hit is felt as how hard it was: a pattern
+// { feel, pattern } in place of the feel's name (haptics.run plays either).
 export function feelsOf(events) {
   const out = [];
+  if (IMPACT.on && IMPACT.feel === 'scaled') {
+    const hits = events.filter(e => e.hit);
+    if (hits.length) {
+      const rankOf = h => ['fall', 'stumble', 'wobble', 'bend', 'glance'].indexOf(h.outcome);
+      const h = hits.map(e => e.hit).sort((a, b) => rankOf(a) - rankOf(b))[0];
+      const pattern = feelOfHit(h);
+      if (pattern) return [{ feel: h.outcome === 'fall' ? 'heavy' : h.outcome === 'stumble' ? 'rigid' : h.outcome === 'wobble' ? 'medium' : 'light', pattern }];
+    }
+  }
   for (const e of events) {
     if (e.gate && e.made) out.push(e.last ? 'success' : e.streak && e.streak % 5 === 0 ? 'medium' : 'light');
     if (e.fall) out.push('heavy');
@@ -340,7 +352,7 @@ export function feelsOf(events) {
     if (e.finish) out.push('success');
   }
   const rank = ['heavy', 'success', 'rigid', 'medium', 'warning', 'light', 'soft', 'select'];
-  return out.sort((a, b) => rank.indexOf(a) - rank.indexOf(b));
+  return out.sort((a, b) => rank.indexOf(a.feel || a) - rank.indexOf(b.feel || b));
 }
 // The four goals of a course as chips: { text, done }.
 export function goalChips(S, s = {}) {

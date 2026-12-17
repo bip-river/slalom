@@ -399,13 +399,20 @@ const variantOf = n => Math.floor(hash(n * 1.913 + 2.1) * (VARIETY.on ? VARIETY.
 // What tree t is in run S: its kind, variant and size. Kept (off the run, which gets copied)
 // after the first look.
 const KNOWN = new WeakMap();
-export function treeOf(S, t) {
-  const was = KNOWN.get(t);
-  if (was && was.p === S && was.gen === GEN.n) return was;
+// Which kind tree t is and how big it's drawn (s, around 1): the rules read this too, to know a
+// sapling or a small young tree that bends under her from a grown one that stops her (slalomimpact.js).
+// Its height in hill units: TALL[kind] x s x 1.3 (1.75 for a big one).
+export function standOf(S, t) {
   const n = t.x * 3 + t.y, p = placeOf(S);
   const dense = (S.chutes && S.chutes.some(c => t.y > c.y0 - 4 && t.y < c.y1 + 4)) || false;
   const kind = t.kind === 'birch' ? 'birch' : kindOf(n, p, dense);
   const s = 1 + (hash(n + 0.37) - 0.5) * 0.3 * (0.5 + TREES.variety * 0.17) * (VARIETY.on ? VARIETY.spread : 1);
+  return { n, p, kind, s, tall: (TALL[kind] || 11) * s * (t.big ? 1.75 : 1.3) };
+}
+export function treeOf(S, t) {
+  const was = KNOWN.get(t);
+  if (was && was.p === S && was.gen === GEN.n) return was;
+  const { n, p, kind, s } = standOf(S, t);
   // (snow in two steps only: every kind, variant and load is a picture kept in memory)
   const ld = loadOf(p) * (VARIETY.on ? 1 + (hash(n + 0.91) < 0.5 ? -0.5 : 1) * VARIETY.snow : 1);
   const T = { p: S, gen: GEN.n, kind, v: variantOf(n), s, load: ld };

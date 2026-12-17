@@ -206,8 +206,21 @@ export function lifeStep(S, near, on = null) {
   r.t = S.time;
   for (const b of bits) { if (b.vd != null) { b.drop += b.vd * dt; b.vd += 22 * dt; } b.x += b.vx * dt; b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= 30 * dt; b.life -= dt; }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0) bits.splice(i, 1);
+  // a small tree she's bent over: the snow on its boughs bursts off it
+  if (LIFE.puff && S.bent && S.bent.length) {
+    for (const t of S.bent) {
+      if (t.bend.puffed) continue;
+      t.bend.puffed = true;
+      const n = Math.round((6 + 16 * t.bend.size) * LIFE.puff);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
+        bits.push({ x: t.x + Math.cos(a) * 1.2, y: t.y - 1 + Math.sin(a) * 1.5, vx: Math.cos(a) * sp + S.vx * 0.2, vy: Math.sin(a) * sp * 0.6 + S.speed * 0.35, z: 1 + Math.random() * 2, vz: 3 + Math.random() * 6, life: 0.6 + Math.random() * 0.6, r: 0.25 + Math.random() * 0.45 });
+      }
+    }
+    S.bent = S.bent.filter(t => S.time - t.bend.at < 1);
+  }
   if (LIFE.puff && S.fall && !S.fall.puffed && S.time - S.fall.at < 0.2) {
-    const f = S.fall, n = Math.round((10 + 22 * Math.min(1, f.v / 30)) * LIFE.puff);
+    const f = S.fall, n = Math.round((10 + 22 * Math.min(1, f.v / 30)) * LIFE.puff * (f.how === 'tumble' ? 2 : f.how === 'face' || f.how === 'spin' ? 1.4 : f.how === 'bounce' || f.how === 'sit' ? 0.7 : 1));
     f.puffed = true;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7 * Math.min(1, f.v / 25);

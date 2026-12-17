@@ -175,7 +175,7 @@ export function drawWell(g, u, x, y, r) {
 export function standing(S, it, u, sx, sy, top, bottom, calm, dark) {
   const out = [];
   const near = y => y > top - 12 && y < bottom + 12;
-  if (it.kind === 'moose') for (const [i, m] of herdOf(S, it).entries()) { if (near(m.y)) out.push({ y: m.y, draw: g => { g.translate(sx(m.x), sy(m.y)); deer(g, u, it, i, S.time, calm); } }); }
+  if (it.kind === 'moose') for (const [i, m] of herdOf(S, it).entries()) { if (near(m.y)) out.push({ y: m.y, draw: g => { g.translate(sx(m.x), sy(m.y)); deer(g, u, it, i, S.time, calm, m.react); } }); }
   if (it.kind === 'cat' && near(it.y)) out.push({ y: it.y, draw: g => { g.translate(sx(it.x), sy(it.y)); cat(g, u, it, S.time, calm); } });
   if (it.kind === 'fox' && near(it.y)) out.push({ y: it.y, draw: g => { g.translate(sx(it.x), sy(it.y)); fox(g, u, it, S.time, calm); } });
   if (it.kind === 'hut' && near(it.hy)) out.push({ y: it.hy, draw: g => { g.translate(sx(it.hx), sy(it.hy)); hut(g, u, it, S.time, calm, dark); } });
@@ -190,13 +190,36 @@ export function standing(S, it, u, sx, sy, top, bottom, calm, dark) {
 // a moose (a bull with broad palmed antlers, or a cow, and her calf) or an elk (a bull and his
 // cows), walking across, standing up as the trees do: slalomfauna.js draws them, legs and all.
 // (DEER.moose/elk set the herd's spacing; FAUNA.m is hill units to a metre: slalomvisits.js.)
-function deer(g, u, it, i, time, calm) {
+// R: how it's taking being hit, if she hit it (slalomvisits.js reactStep): a flinch (head up, a
+// sharp shy away), a stagger (knocked crooked, legs braced), down (over onto its side, legs
+// paddling, then up in a heave), or startled (trotting on); after, it runs.
+function deer(g, u, it, i, time, calm, R = null) {
   const elk = it.elk, kind = elk ? 'elk' : 'moose', dir = it.dir;
   const bull = elk ? i === 0 : hash(it.seed) < 0.6 && i === 0, calf = !elk && i > 0;
   // (its feet keep pace with the snow going by under it: the walk dial, in metres)
-  const walked = time * VISITS.moose.walk / FAUNA.m;
+  let walked = time * VISITS.moose.walk / FAUNA.m;
   g.save(); g.scale(dir, 1);
-  FA.drawDeerAbove(g, u * FAUNA.m, { kind, bull, calf, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37, calm, time, i });
+  const o = { kind, bull, calf, calm, time, i };
+  if (R && !calm) {
+    const e = time - R.at, away = (R.fall || 1) * dir;   // (across its body, the way it's knocked: in its own frame)
+    // a run, after: legs going twice as fast
+    if (R.phase === 'go' || R.kind === 'startle') walked *= R.kind === 'flinch' ? 1.6 : 2.4;
+    if (R.kind === 'flinch' && e < 0.5) g.rotate(-away * 0.35 * Math.sin(Math.min(1, e / 0.12) * Math.PI / 2) * (1 - e / 0.5));
+    if (R.kind === 'stagger' && R.phase === 'shove') { const q = R.p || 0; g.rotate(-away * 0.5 * Math.sin(q * Math.PI) + Math.sin(e * 22) * 0.06); g.scale(1, 1 + 0.12 * Math.sin(q * Math.PI)); }
+    if (R.kind === 'down') {
+      // over: the shove tips it (standing, leaning further), then it's down, then it heaves up
+      const roll = R.phase === 'shove' ? Math.max(0, (R.p - 0.4) / 0.6) : R.phase === 'down' ? 1 : R.phase === 'up' ? 1 - (R.p || 0) : 0;
+      if (roll > 0) {
+        const ls = -away > 0 ? 1 : -1;
+        if (roll < 1) { g.save(); g.globalAlpha *= 1 - roll; g.rotate(ls * 0.4 * roll); FA.drawDeerAbove(g, u * FAUNA.m, { ...o, ph: 0.2 }); g.restore(); }
+        g.save(); g.globalAlpha *= roll;
+        FA.drawDeerDown(g, u * FAUNA.m, { ...o, side: ls, kick: R.phase === 'up' ? 1 : R.phase === 'down' ? Math.max(0, (R.p - 0.6) / 0.4) : 0 });
+        g.restore(); g.restore();
+        return;
+      }
+    }
+  }
+  FA.drawDeerAbove(g, u * FAUNA.m, { ...o, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37 });
   g.restore();
 }
 

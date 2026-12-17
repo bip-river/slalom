@@ -199,3 +199,37 @@ export function drawGrouseFlyingAbove(g, k, o) {
   g.beginPath(); g.arc(0.17 * k, 0, 0.06 * k, 0, TAU); g.fill();
   g.fillStyle = '#121212'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(0.19 * k, sd * 0.04 * k, 0.011 * k, 0, TAU); g.fill(); }
 }
+
+// A moose or elk knocked off its feet (slalomimpact.js), from above: down on its side, its legs
+// out straight to one side (ls: +1 or -1 across its body), the flank it's lying on hidden, the
+// upper one broad, the head and neck laid along the snow, a churned hollow of snow round it.
+// kick: its legs paddling as it gets ready to scramble up (0 still to 1).
+export function drawDeerDown(g, k, o) {
+  const P = ABOVE[o.kind], ls = o.side || 1, kick = o.kick || 0, t = o.time || 0;
+  if (o.calf) k *= 0.68;
+  // the hollow it's made in the snow, and snow thrown up round it
+  g.fillStyle = 'rgba(160,182,206,.35)'; g.beginPath(); g.ellipse(-0.1 * k, ls * 0.25 * k, 1.75 * k, 0.95 * k, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.beginPath(); g.arc(Math.cos(a) * 1.7 * k, (ls * 0.25 + Math.sin(a) * 0.95) * k, (0.09 + 0.05 * Math.sin(i * 2.3)) * k, 0, TAU); g.fill(); }
+  // legs: out straight from its underside, a little bent, paddling as it tries to rise
+  for (const [jx, q] of [[-0.82, 0], [-0.62, 0.5], [P.shX - 0.05, 0.25], [P.shX + 0.12, 0.75]]) {
+    const pad = Math.sin(t * 9 + q * TAU) * 0.16 * kick;
+    legAbove(g, k, [jx, ls * P.sh * 0.6], [jx + 0.18 + pad, ls * (P.sh + 0.85)], 0.15, 0.09, P.dark, P.hoof, false);
+  }
+  // the body, its upper flank toward you: broader than from above, lit along the back
+  const R = P.rump, W = P.sh * 1.45;
+  const bg = g.createLinearGradient(0, -ls * W * k, 0, ls * W * k);
+  bg.addColorStop(0, P.lit); bg.addColorStop(0.55, P.coat); bg.addColorStop(1, P.dark);
+  g.fillStyle = bg; g.beginPath();
+  g.moveTo(R * k, 0);
+  g.bezierCurveTo(R * k, -W * k, (P.shX + 0.3) * k, -W * k, (P.shX + 0.42) * k, 0);
+  g.bezierCurveTo((P.shX + 0.3) * k, W * k, R * k, W * k, R * k, 0);
+  g.fill();
+  if (o.kind === 'elk') { g.fillStyle = P.patch; g.beginPath(); g.ellipse((R + 0.12) * k, 0, 0.16 * k, 0.24 * k, 0, 0, TAU); g.fill(); }
+  // neck and head laid out on the snow, ahead and a little to its leg side
+  g.fillStyle = P.coat; g.beginPath(); g.ellipse((P.shX + 0.55) * k, ls * 0.12 * k, 0.32 * k, 0.17 * k, ls * 0.3, 0, TAU); g.fill();
+  g.save(); g.translate((P.shX + 0.85) * k, ls * 0.25 * k); g.rotate(ls * 0.4 + Math.sin(t * 3) * 0.08 * kick);
+  g.fillStyle = o.kind === 'elk' ? '#6b4a2e' : '#2e2118'; g.beginPath(); g.ellipse(0.32 * k, 0, 0.38 * k, P.headW * 0.9 * k, 0, 0, TAU); g.fill();
+  if (o.bull) { g.save(); g.scale(0.9, 0.7); antlersAbove(g, k, o.kind === 'elk'); g.restore(); }
+  g.restore();
+}
