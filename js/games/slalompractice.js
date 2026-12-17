@@ -23,7 +23,8 @@ import { drawScene, SKIER_AT } from './slalomart.js';
 
 export const PICK_V1 = { spots: 'named', pic: 'none', layout: 'chips', bar: 'slider', place: 'shown', order: 'course', words: 'slipped' };
 export const PICK_READ = { spots: 'each', pic: 'replay', layout: 'cards', bar: 'scrub', place: 'shown', order: 'course', words: 'slipped' };
-export const PICK = { ...PICK_V1 };
+// Jack's picks (page Send, 2026-12-17 1:48 PM MT): every one of my reads
+export const PICK = { ...PICK_READ };
 export const setPick = o => Object.assign(PICK, o);
 export const pickIsV1 = () => Object.keys(PICK_V1).every(k => PICK[k] === PICK_V1[k]);
 // 'each': slips this many gates apart or closer are one stretch (a stretch at most `span` gates
@@ -327,15 +328,20 @@ function scrubBar(S, falls, onPick) {
   for (const y of ys) track.append(el('i', { class: 'sl-scrub-dot', style: `left:${(F.f(y) * 100).toFixed(1)}%` }));
   track.append(knob);
   const hit = el('div', { class: 'sl-scrub', role: 'slider', tabindex: '0', 'aria-label': 'Where to start', 'aria-valuemin': '0', 'aria-valuemax': '100' }, track);
-  const key = el('div', { class: 'sl-strip-key' }, el('span', { text: 'Start' }), el('span', { class: 'sl-strip-say', text: 'Drag to any spot' }), el('span', { text: 'Finish' }));
-  let f = 0;
-  const set = (y, quiet) => { f = F.f(y); knob.style.left = (f * 100).toFixed(2) + '%'; fill.style.width = (f * 100).toFixed(2) + '%'; hit.setAttribute('aria-valuenow', String(Math.round(f * 100))); if (!quiet) onPick(y); };
-  const at = e => { const r = track.getBoundingClientRect(); return clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); };
+  const mid = el('span', { class: 'sl-strip-say', text: 'Drag to any spot' });
+  const key = el('div', { class: 'sl-strip-key' }, el('span', { text: 'Start' }), mid, el('span', { text: 'Finish' }));
   let drag = false;
+  // the gate number shows only while you drag, in the top bar's words (Jack's Q2 c)
+  const gateSay = y => `Gate ${clamp(gateIndexAt(S, y), 1, S.gates.length)} of ${S.gates.length}`;
+  let f = 0;
+  const set = (y, quiet) => {
+    if (!quiet && drag) { mid.textContent = gateSay(y); mid.classList.add('sl-strip-gate-on'); } f = F.f(y); knob.style.left = (f * 100).toFixed(2) + '%'; fill.style.width = (f * 100).toFixed(2) + '%'; hit.setAttribute('aria-valuenow', String(Math.round(f * 100))); if (!quiet) onPick(y); };
+  const at = e => { const r = track.getBoundingClientRect(); return clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1); };
   hit.addEventListener('pointerdown', e => { drag = true; hit.setPointerCapture?.(e.pointerId); set(F.y(at(e))); e.preventDefault(); });
   hit.addEventListener('pointermove', e => { if (drag) set(F.y(at(e))); });
-  hit.addEventListener('pointerup', () => { drag = false; });
-  hit.addEventListener('pointercancel', () => { drag = false; });
+  const done = () => { drag = false; mid.textContent = 'Drag to any spot'; mid.classList.remove('sl-strip-gate-on'); };
+  hit.addEventListener('pointerup', done);
+  hit.addEventListener('pointercancel', done);
   hit.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 0.04 : e.key === 'ArrowLeft' ? -0.04 : 0; if (d) { set(F.y(clamp(f + d, 0, 1))); e.preventDefault(); } });
   return { node: el('div', { class: 'sl-scrub-box' }, hit, key), set };
 }

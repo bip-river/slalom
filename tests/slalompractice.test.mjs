@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { PICK, PICK_V1, PICK_READ, setPick, pickIsV1, slipLabel, slipSpots, pickSpots, pickWords, MERGE } from '../js/games/slalompractice.js';
 import { newCourse } from '../js/games/slalom.js';
 
-test('dials: today’s way stays until Jack picks, and every dial has a read', () => {
+test('dials: every dial has today’s way and a read, and Jack picked every read', () => {
   assert.deepEqual(Object.keys(PICK_READ).sort(), Object.keys(PICK_V1).sort());
-  assert.ok(pickIsV1());
+  assert.deepEqual(PICK, PICK_READ);
+  assert.ok(!pickIsV1());
 });
 
 test('slips named the way you would say them', () => {
@@ -45,5 +46,6 @@ test('pick spots: named (today) or each; a clean run offers the last stretch; bu
   assert.equal(pickWords(S, [{ x: 1, y: 30 }]), 'Practice where you slipped');
   assert.ok(!pickSpots(S, []).some(s => s.why === 'last'));
   setPick(PICK_V1);
-  assert.deepEqual(PICK, PICK_V1);
+  assert.ok(pickIsV1());
+  setPick(PICK_READ);
 });
