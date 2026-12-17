@@ -58,6 +58,7 @@ export const WORDS = {
   paused: ['The skier is waiting.', 'Tap GO when you’re ready.'],
   practiceCard: ['Nothing counts here: no medal, no best time.', 'Practice run: your time won’t count, so try things.'],
   practiceSheet: ['Pick a part. You start just above it, already moving. No medal, nothing counts.', 'Pick a spot. You start just above it, already moving. Practice runs don’t count.'],
+  practicePick: ['Pick a part. You start just above it, already moving. No medal, nothing counts.', 'Pick a part to try again. You start just above it, already moving. Practice runs don’t count.'],
   practiceDone: ['Practice done', 'Practice done'],
   practiceMade: [(m, of) => `${m} of ${of} gates made.`, (m, of) => (m === of ? `You made all ${of} gates!` : `You made ${m} of ${of} gates.`)],
   firstHere: ['Your first time here', 'Your first time down this course'],
