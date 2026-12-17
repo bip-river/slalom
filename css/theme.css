@@ -424,3 +424,47 @@ html.td-sheet-solid .scrim.felt { background: #0f1a2b; }
   .sl-goal-v { color: #e9eef2; }
 }
 html.sl-night .sl-goal-v { color: inherit; }
+
+/* PICK (slalompractice.js): the practice picker with pictures of the moment (Dec 17) */
+.sl-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 4px; text-align: center; }
+.sl-pick-frame { position: relative; touch-action: pan-y; }
+.sl-pic { line-height: 0; }
+.sl-pic-c { display: block; border-radius: 12px; background: #eef3f7; box-shadow: inset 0 0 0 1px #16263a1f; }
+.sl-pick-blank { width: 240px; height: 8px; }
+.sl-pick-sayrow { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 320px); }
+.sl-pick-sayrow .sl-pick-say { flex: 1; }
+.sl-pick-arrow { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid #16263a40; border-radius: 50%; background: #fff; color: #16263a; cursor: pointer; }
+.sl-pick-arrow:active { background: #16263a14; transform: scale(.95); }
+.sl-pick-say { display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
+.sl-pick-say b { font: 600 18px/1.15 Jost, system-ui, sans-serif; color: var(--ink); }
+.sl-pick-say span { font-size: 13px; color: var(--ink-soft); }
+.sl-pick .sl-prac-spots { justify-content: center; margin: 0; }
+.sl-pick .sl-prac-spot.on { background: var(--race); color: #fff; }
+.sl-pick-go { flex: none; width: min(100%, 300px); height: 46px; }
+.sl-pick .sl-pick-go { background: #c8322a; border-color: #c8322a; color: #fff; font-weight: 700; }
+.sl-pick .sl-pick-go:active { background: #a8271f; }
+.sl-pick-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.sl-pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 10px 6px 6px; border: 0; border-radius: 12px; background: #16263a0d; box-shadow: inset 0 0 0 1px #16263a1a; color: var(--ink); text-align: left; cursor: pointer; }
+.sl-pick-row:active { background: #16263a1a; }
+.sl-pick-row .sl-pic-c { border-radius: 8px; }
+.sl-pick-rowtext { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.sl-pick-rowtext b { font: 600 16px/1.15 Jost, system-ui, sans-serif; }
+.sl-pick-rowtext span { font-size: 13px; color: var(--ink-soft); }
+.sl-pick-row .sl-chev { font-size: 22px; color: var(--race); }
+.sl-pick-none .sl-pick-row { padding-left: 14px; }
+.sl-scrub-box, .sl-pick-strip { width: min(100%, 300px); margin: 0; }
+.sl-scrub { position: relative; height: 40px; cursor: pointer; touch-action: none; outline-offset: 2px; }
+.sl-scrub-track { position: absolute; left: 12px; right: 12px; top: 17px; height: 6px; border-radius: 3px; background: #16263a26; }
+.sl-scrub-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #16263a59; }
+.sl-scrub-dot { position: absolute; top: -2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--race); box-shadow: 0 0 0 2px #fff; }
+.sl-scrub-knob { position: absolute; top: -10px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: #fff; border: 3px solid var(--race); box-shadow: 0 1px 4px #0000004d; box-sizing: border-box; }
+.sl-pick-go-quiet { height: 40px; }
+@media (prefers-color-scheme: dark) {
+  .sl-pic-c { background: #0f1a2b; box-shadow: inset 0 0 0 1px #ffffff1f; }
+  .sl-pick-say b, .sl-pick-row { color: #e9eef2; }
+  .sl-pick-arrow { background: #ffffff10; border-color: #ffffff40; color: #e9eef2; }
+  .sl-pick-row { background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff1a; }
+  .sl-pick-row:active { background: #ffffff1a; }
+  .sl-scrub-track { background: #ffffff26; } .sl-scrub-fill { background: #ffffff59; }
+  .sl-scrub-dot { box-shadow: 0 0 0 2px #0f1a2b; }
+}
