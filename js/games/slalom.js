@@ -668,7 +668,7 @@ export default class Slalom {
       if (head) head.remove();
       const say = pick.querySelector('.sl-strip-say');
       if (say) say.textContent = 'Or drag to any spot';
-      this.shell.dialog({ title: 'Practice', text: 'Pick a part. You start just above it, already moving. No medal, nothing counts.', node: pick, center: true, shut: true, actions: FINISH.bar ? [] : [{ label: 'Close' }] });
+      this.shell.dialog({ title: 'Practice', text: 'Pick a part. You start just above it, already moving. No medal, nothing counts.', node: pick, center: true, shut: true, actions: [] });
     });
     return b;
   }
