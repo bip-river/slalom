@@ -770,7 +770,10 @@ export default class Slalom {
     const rec = this.record(S);
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
-    const stillShut = shut && !opened && coursesOf(runOf(S.course)).every(n => statsOf('course', n).won > 0) ? `${lockWhy(nextRun).replace(/ to open$/, '')} opens the ${RUNS[nextRun]} run.` : '';
+    // the last course of a run while the next run is still shut: on to the first course of this
+    // run you haven't won a medal on yet, rather than only Retry, and say why (Jack, 2026-12-17)
+    const gap = shut && !opened && S.mode === 'course' && !nextCourse(S.course) ? coursesOf(runOf(S.course)).find(n => n !== S.course && !((statsOf('course', n).medal || 0) >= 1)) : null;
+    const stillShut = shut && !opened && (gap != null || coursesOf(runOf(S.course)).every(n => statsOf('course', n).won > 0)) ? `${lockWhy(nextRun).replace(/ to open$/, '')} opens the ${RUNS[nextRun]} run.` : '';
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
@@ -783,6 +786,7 @@ export default class Slalom {
         const after = S.mode === 'course' ? nextCourse(S.course) : null, more = after != null;
         // the end of the line (Jack, 2026-12-14: "perhaps the last one should go to open run")
         const toOpen = !more && S.mode === 'course' && lastOfLine(S.course);
+
         const have = rec.stats.medal || 0;
         // the card's own pieces: time and medal big, the ladder, the goals, Practice
         const bits = [];
@@ -809,8 +813,9 @@ export default class Slalom {
           shut: true, stick: true,
           ...(TIDY.tip !== 'cut' && this.homeTip() ? { fine: HOME_TIP } : {}),
           actions: [
-            { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
+            { label: 'Retry', primary: !more && !toOpen && gap == null, onTap: () => this.newRun() },
             ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
+            ...(gap != null ? [{ label: courseName(gap), primary: true, onTap: () => this.setRun('course', gap) }] : []),
             ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
           ],
         });

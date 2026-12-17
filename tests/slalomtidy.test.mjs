@@ -4,13 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TIDY, TIDY_V1, TIDY_READ, WORDS, say, setTidy } from '../js/games/slalomtidy.js';
 
-test('every dial has today’s value and a read, and today is the default', () => {
+test('every dial has today’s value and a read, and Jack picked every read', () => {
   assert.deepEqual(Object.keys(TIDY_READ).sort(), Object.keys(TIDY_V1).sort());
-  assert.deepEqual(TIDY, TIDY_V1);
+  assert.deepEqual(TIDY, TIDY_READ);
 });
 
-test('words: today’s by default, plain when picked, and every line has both', () => {
+test('words: plain by default, today’s when asked, and every line has both', () => {
   for (const [k, w] of Object.entries(WORDS)) assert.equal(w.length, 2, k);
+  assert.equal(say('paused'), 'Tap GO when you’re ready.');
+  setTidy({ say: 'today' });
   assert.equal(say('paused'), 'The skier is waiting.');
   assert.equal(say('away', '0.50'), '0.50 s faster');
   setTidy({ say: 'plain' });

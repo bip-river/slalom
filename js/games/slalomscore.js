@@ -99,7 +99,7 @@ export function nextGoal(S, s, ladder = false) {
   if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough, so do it again with every gate and no falls.';
   if (have < top) {
     const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
-    if (gap > 0 && gap <= 3) return say('nextClose', MEDALS[m].toLowerCase(), gap.toFixed(1));
+    if (gap > 0 && gap <= 3) return say('nextClose', MEDALS[m], gap.toFixed(1));
   }
   const c = challengeOf(S);
   if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.`;

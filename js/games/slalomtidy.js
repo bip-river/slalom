@@ -37,7 +37,8 @@ export const TIDY_READ = {
   primary: 'red', second: 'raised', info: 'flat', toolbar: 'tabs', seg: 'knob', sheet: 'solid',
   say: 'plain',
 };
-export const TIDY = { ...TIDY_V1 };
+// Jack's picks (options page, 2026-12-17 1:00 PM MT): every read, and plain words for every line.
+export const TIDY = { ...TIDY_READ };
 
 // The look's dials as classes on <html>, so css/theme.css can follow them.
 export function tidyClasses() {
@@ -70,7 +71,7 @@ export const WORDS = {
   nextGates: [(n, s) => `Next: every gate. You missed ${n} (+${s} s).`, (n, s) => `Next: make every gate. You missed ${n} (+${s} s).`],
   nextNoFalls: ['Next: a run with no falls.', 'Next: a run with no falls.'],
   nextGoldClean: ['Next: gold. You were fast enough, so do it again with every gate.', 'You were fast enough for gold! Do it again with every gate to win it.'],
-  nextClose: [(m, g) => `Next: ${m}, ${g} s faster.`, (m, g) => `So close: ${g} s from ${m}.`],
+  nextClose: [(m, g) => `Next: ${m.toLowerCase()}, ${g} s faster.`, (m, g) => `So close: ${g} s from ${m === 'Diamond' ? m : m.toLowerCase()}.`],
   runOver: ['Run over', 'Run done'],
   openFirst: ['Your first run here', 'Your first run here'],
   chances: [n => `${n} chances: a missed gate or a fall uses one.`, n => `You get ${n} chances. Each missed gate or fall uses one.`],

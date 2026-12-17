@@ -297,7 +297,7 @@ test('scoring: every course challenge can be done, the hint line wins gold, a ge
   }
   const S = ski(newCourse(1));
   assert.ok(Math.abs(medalTime(S, 1) - medalTime(S, 3) - 11.5) < 0.01, 'a gentle start on course 1');
-  assert.match(nextGoal(S, { medal: 3, noFalls: true }), /Next: diamond|Everything/);
+  assert.match(nextGoal(S, { medal: 3, noFalls: true }), /from Diamond|You’ve won everything/);
   S.missed = 2; assert.match(nextGoal(S, {}), /every gate/);
   const g0 = openGoals(0); assert.equal(g0.length, 3); assert.equal(new Set(g0.map(g => g.id)).size, 3);
   assert.notDeepEqual(openGoals(1).map(g => g.text), g0.map(g => g.text), 'the next set is new');
@@ -479,11 +479,11 @@ test('start and finish cards: the medal moment, the ladder, goal chips, where th
   assert.deepEqual(L.rungs.map(q => q.held), [false, false, true, true]);
   assert.deepEqual(L.rungs.map(q => q.next), [false, true, false, false]);
   assert.equal(L.you.at, 2, 'between gold and silver');
-  assert.match(L.rungs[1].need, /^\d+\.\d\d s faster$/);
+  assert.match(L.rungs[1].need, /^\d+\.\d\d s away$/);
   T.time = medalTime(T, 4) - 0.2; T.falls = 1;
   const D = M.ladderOf(T, { medal: 3 });
   assert.equal(D.you.at, 0, 'faster than Diamond');
-  assert.equal(D.rungs[0].need, 'Fast enough: now every gate, no falls');
+  assert.equal(D.rungs[0].need, 'Fast enough! Now every gate, no falls');
   assert.equal(D.you.note, '1 fall');
   const S = newCourse(ON.moguls);
   const c = goalChips(S, { allGates: true, medal: 2 });
