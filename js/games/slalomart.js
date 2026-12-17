@@ -715,10 +715,10 @@ function seeHazards(d, S, sx, sy, u, w, top, bottom) {
     const a = (q.kind === 'ice' || q.kind === 'camber' ? N.ice : ['deep', 'moguls', 'berm'].includes(q.kind) ? N.soft : 0) * (q.rx > 30 ? 0.55 : 1);
     if (NATURE.on && a > 0) {
       // (round 2: the light finds the patch's own outline, softly, not an oval round it)
-      for (let k = 0; k < 6; k++) {
-        const B = blobPts(q, 40, 1.22 - k * 0.07);
+      for (let k = 0; k < 16; k++) {
+        const B = blobPts(q, 40, 1.3 - k * 0.032);
         d.beginPath(); B.forEach(([x, y], i) => (i ? d.lineTo(sx(q.x + x), sy(q.y + y)) : d.moveTo(sx(q.x + x), sy(q.y + y)))); d.closePath();
-        d.fillStyle = `rgba(0,0,0,${(a / 6).toFixed(3)})`; d.fill();
+        d.fillStyle = `rgba(0,0,0,${(a / 16).toFixed(3)})`; d.fill();
       }
     } else oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
   }
