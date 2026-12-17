@@ -12,6 +12,8 @@
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
 
+import { NATURE, GEN, blobPts, blobReach, blobAt, bandTop, bandBot, runBot, corniceY, ridgeSides, ridgeTop, bumpNat, mogulFade } from './slalomnature.js';
+
 // ---------- small tools ----------
 
 const fract = v => v - Math.floor(v);
@@ -33,6 +35,7 @@ const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 // A cached painting: key -> canvas. Repainted when the screen's size or scale changes.
 const SPRITES = new WeakMap(), NAMED = new Map();
 function sprite(owner, sig, wpx, hpx, dpr, paint) {
+  sig = `${sig}|n${GEN.n}`;
   const store = typeof owner === 'object' ? SPRITES : NAMED;
   let s = store.get(owner);
   if (s && s.sig === sig) return s.c;
@@ -48,6 +51,35 @@ function sprite(owner, sig, wpx, hpx, dpr, paint) {
   store.set(owner, { sig, c });
   return c;
 }
+// A scratch canvas, or null where there is none (tests in Node)
+function scratch(w, h) {
+  w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
+  if (typeof document !== 'undefined') return Object.assign(document.createElement('canvas'), { width: w, height: h });
+  return null;
+}
+// (NATURE) a patch's own outline in px round (cx, cy), and a soft mask of it: the shape filled
+// again and again a little smaller, so its edge sinks into the snow (k: how far in it fades)
+const rimPx = (p, u, scale = 1, m = 72) => blobPts(p, m, scale).map(([x, y]) => [x * u, y * u]);
+function softIn(g, p, u, cx, cy, W, H, out = 1.1, k = 0.4) {
+  const c = scratch(W, H);
+  if (!c) return false;
+  const m = c.getContext('2d'), steps = 9;
+  for (let i = 0; i < steps; i++) { smoothPath(m, rimPx(p, u, out - k * i / (steps - 1)), cx, cy); m.fillStyle = `rgba(0,0,0,${(1 / steps * 1.6).toFixed(3)})`; m.fill(); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in';
+  g.drawImage(c, 0, 0, W, H, 0, 0, g.canvas ? g.canvas.width : W, g.canvas ? g.canvas.height : H); g.restore();
+  return true;
+}
+// a band's edges in a sprite's px: its top and bottom at screen x X (px), y measured from its top
+// shore's old line (y0, hill units) plus pad. first/last: the first and last bands of a run.
+function bandEdges(kind, first, last, u, pad, detail, n) {
+  const y0 = first.y0, wob = X => detail * u * fbm(X / (1.6 * u), n + 31);
+  return {
+    top: X => pad + (bandTop(first, kind, X / u) - y0) * u + wob(X),
+    bot: X => pad + (runBot(first, last, kind, X / u) - y0) * u - wob(X + 40 * u),
+  };
+}
+
 // Copy a painting in at (x, y), or, where there is nowhere to keep one, paint it straight on.
 function blit(g, c, x, y, w, h, paint) {
   if (c) { g.drawImage(c, x, y, w, h); return; }
@@ -63,14 +95,15 @@ function blit(g, c, x, y, w, h, paint) {
 const SHALLOW = [196, 234, 236], SHELF = [150, 214, 224], MIDW = [72, 178, 204], DEEP = [30, 120, 164], WET = [168, 186, 198];
 
 // where each shore is, in the sprite's own coordinates (u = one hill unit in px)
-function shores(n, u, h, pad) {
+function shores(n, u, h, pad, pond) {
+  if (NATURE.on && pond) return bandEdges('pond', pond, pond, u, pad, 0.35, n);
   const top = x => pad + u * (1.5 * fbm(x / (11 * u), n) + 0.4 * fbm(x / (2.6 * u), n + 3));
   const bot = x => pad + h + u * (1.5 * fbm(x / (11 * u), n + 11) + 0.4 * fbm(x / (2.6 * u), n + 14));
   return { top, bot };
 }
 
-function paintPond(g, u, w, h, pad, n) {
-  const { top, bot } = shores(n, u, h, pad);
+function paintPond(g, u, w, h, pad, n, pond) {
+  const { top, bot } = shores(n, u, h, pad, pond);
   const X0 = -2 * u, X1 = w + 2 * u, step = Math.max(2, u * 0.5);
   const band = (dTop, dBot, rough = 0, seed = 0) => {
     g.beginPath();
@@ -209,14 +242,14 @@ function paintPond(g, u, w, h, pad, n) {
 // y0, y1: the pond's shores on screen (px); w: the screen's width (px); pond: its own object.
 function pondSprite(u, w, h, pond, dpr) {
   const n = (pond.y0 || 0) * 0.37 + (pond.ph || 0) * 3.1, pad = 5 * u;
-  const paint = sg => paintPond(sg, u, w, h, pad, n);
+  const paint = sg => paintPond(sg, u, w, h, pad, n, pond);
   return { n, pad, paint, c: sprite(pond, `${w}|${u}|${dpr}|${Math.round(h)}`, w, h + 2 * pad, dpr, paint) };
 }
 export function drawPond(g, u, w, y0, y1, pond, t, dpr = 1) {
   const h = y1 - y0, { n, pad, paint, c } = pondSprite(u, w, h, pond, dpr);
   blit(g, c, 0, y0 - pad, w, h + 2 * pad, paint);
   // what moves: ripples drifting with the wind, cat's-paws, and glints that slide as you pass
-  const { top, bot } = shores(n, u, h, pad);
+  const { top, bot } = shores(n, u, h, pad, pond);
   g.save();
   g.beginPath(); g.moveTo(-2 * u, top(-2 * u) + y0 - pad);
   for (let x = 0; x <= w + 2 * u; x += u) g.lineTo(x, top(x) + y0 - pad);
@@ -258,6 +291,7 @@ export function drawPond(g, u, w, y0, y1, pond, t, dpr = 1) {
 // glare that slides across as you pass. Its outline stays close to the ellipse the skis feel.
 const ICE_HI = [222, 234, 242], ICE_MID = [176, 202, 220], ICE_DK = [120, 156, 184];
 function iceOutline(p, u, n) {
+  if (NATURE.on) return rimPx(p, u, 1, 64);
   const pts = [], m = 48, rx = p.rx * u, ry = p.ry * u;
   for (let i = 0; i < m; i++) {
     const a = i / m * 6.283, r = 1 + 0.05 * fbm(a * 1.6, n) + 0.02 * fbm(a * 6, n + 4);
@@ -350,7 +384,7 @@ function paintIce(g, p, u, n, cx, cy) {
 }
 // The ice patch's still painting, copied in; then the glare that slides as you pass.
 function iceSprite(u, p, dpr) {
-  const n = p.x * 7.1 + p.y * 0.73, pad = 3 * u, W = (p.rx * 2 * 1.12) * u + 2 * pad, H = (p.ry * 2 * 1.12) * u + 2 * pad;
+  const R = blobReach(p), n = p.x * 7.1 + p.y * 0.73, pad = 3 * u, W = (R.x * 2 * 1.12) * u + 2 * pad, H = (R.y * 2 * 1.12) * u + 2 * pad;
   const paint = sg => paintIce(sg, p, u, n, W / 2, H / 2);
   return { n, W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
@@ -373,9 +407,10 @@ export function drawIce(g, u, p, sx, sy, t, dpr = 1) {
 // that fades into the dry snow. It crosses the run (you must cross it), so its shape is in its
 // edges.
 const SLUSH = [228, 226, 216], SLUSH_DK = [150, 156, 158], SLUSH_WET = [182, 200, 212];
-function paintSlush(g, u, w, h, pad, n) {
-  const top = x => pad + u * (1.2 * fbm(x / (8 * u), n) + 0.4 * fbm(x / (2.2 * u), n + 3));
-  const bot = x => pad + h + u * (1.2 * fbm(x / (8 * u), n + 11) + 0.4 * fbm(x / (2.2 * u), n + 14));
+function paintSlush(g, u, w, h, pad, n, r) {
+  const E = NATURE.on && r ? bandEdges('slush', r.first || r, r.last || r, u, pad, 0.4, n) : null;
+  const top = E ? E.top : x => pad + u * (1.2 * fbm(x / (8 * u), n) + 0.4 * fbm(x / (2.2 * u), n + 3));
+  const bot = E ? E.bot : x => pad + h + u * (1.2 * fbm(x / (8 * u), n + 11) + 0.4 * fbm(x / (2.2 * u), n + 14));
   const X0 = -2 * u, X1 = w + 2 * u, step = Math.max(2, u * 0.5);
   const band = (dT, dB, rough = 0, seed = 0) => {
     g.beginPath();
@@ -434,7 +469,7 @@ function paintSlush(g, u, w, h, pad, n) {
 }
 function slushSprite(u, w, h, r, dpr) {
   const n = (r.y0 || 0) * 0.53 + 2.2, pad = 4 * u;
-  const paint = sg => paintSlush(sg, u, w, h, pad, n);
+  const paint = sg => paintSlush(sg, u, w, h, pad, n, r);
   return { pad, paint, c: sprite(`slush:${r.y0}:${r.y1}`, `${w}|${u}|${dpr}|${Math.round(h)}`, w, h + 2 * pad, dpr, paint) };
 }
 export function drawSlush(g, u, w, y0, y1, r, dpr = 1) {
@@ -649,9 +684,62 @@ function paintMoguls(g, p, u, M, wide, cx, cy) {
   g.fillStyle = fe; g.fillRect(-rx * 2, -rx * 2, rx * 4, rx * 4);
   g.restore();
 }
+// (NATURE, Jack 2026-12-17: "moguls look basically like they were stamped on the course... they
+// should look more integrated into the slope") The field as the snow itself: no mound is drawn
+// on top of the slope; the slope's own height there (the same one the skis ride, heightAt) is
+// lit by the low sun from the upper left, so each mound is only light on its sunny shoulder and
+// blue shade on its far side, over the same snow as round it. The rows bend, each mound is its
+// own size and sits a little off its place, wider across than long; the troughs are packed a
+// shade cooler and the downhill faces, where skiers check, a little glassy; and the mounds
+// shrink into the slope toward the field's edge, so there is no edge at all.
+function paintMogulsNat(g, p, u, M, wide, cx, cy, W, H) {
+  const res = 4, B = M.size;   // shading samples per hill unit (smooth: it's scaled up softly)
+  const gw = Math.ceil(W / u * res) + 2, gh = Math.ceil(H / u * res) + 2;
+  const c = scratch(gw, gh);
+  if (!c) return;
+  const x0 = p.x - cx / u, y0 = p.y - cy / u, hs = new Float32Array(gw * gh), fades = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const x = x0 + (i - 1) / res, y = y0 + (j - 1) / res, { q } = blobAt(p, x, y);
+    if (q > 1) continue;
+    const build = 1 - (M.build || 0) * (1 - Math.max(0, Math.min(1, (y - (p.y - p.ry)) / (2 * p.ry)))), f = mogulFade(p, x, y);
+    hs[j * gw + i] = bumpNat(x, y, B, wide) * build * f; fades[j * gw + i] = Math.min(1, (1 - q) / 0.12);
+  }
+  const m = c.getContext('2d'), img = m.createImageData(gw, gh), d = img.data;
+  const L = [-0.55, -0.66, 0.5], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, A = 3.2;
+  for (let j = 1; j < gh - 1; j++) for (let i = 1; i < gw - 1; i++) {
+    const k = j * gw + i, fd = fades[k];
+    if (!fd) continue;
+    const hx = (hs[k + 1] - hs[k - 1]) * res / 2 * A, hy = (hs[k + gw] - hs[k - gw]) * res / 2 * A;
+    const nl = Math.hypot(hx, hy, 1), lit = (-hx * lx - hy * ly + lz) / nl - lz, h = hs[k];
+    let r, gg, b, a;
+    if (lit > 0) { r = 255; gg = 255; b = 255; a = Math.min(0.9, lit * 3); }
+    else { r = 84; gg = 112; b = 152; a = Math.min(0.5, -lit * 1.6); }
+    // the troughs packed a little cooler, the checked downhill faces a little glassy
+    const trough = (1 - h) * 0.07, glass = hy < 0 ? Math.min(0.14, -hy * 0.18) : 0;
+    const extra = trough + glass;
+    if (extra > 0 && lit <= 0.02) { const t = extra / (a + extra); r = r * (1 - t) + 150 * t; gg = gg * (1 - t) + 178 * t; b = b * (1 - t) + 206 * t; a += extra; }
+    d[k * 4] = r; d[k * 4 + 1] = gg; d[k * 4 + 2] = b; d[k * 4 + 3] = Math.round(255 * Math.min(1, a) * fd);
+  }
+  m.putImageData(img, 0, 0);
+  g.save(); g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 1, 1, gw - 2, gh - 2, 0, 0, (gw - 2) / res * u, (gh - 2) / res * u);
+  g.restore();
+  // a little spray thrown below the steepest faces, and the field's glints
+  const n = p.x * 3.7 + p.y * 0.91, area = p.rx * p.ry;
+  for (let i = 0; i < area / 9; i++) {
+    const x = p.x + (hash(n + i * 1.3) - 0.5) * p.rx * 1.8, y = p.y + (hash(n + i * 2.9) - 0.5) * p.ry * 1.8;
+    if (blobAt(p, x, y).q > 0.85) continue;
+    const e = 0.4, hy = bumpNat(x, y + e, B, wide) - bumpNat(x, y - e, B, wide);
+    if (hy > -0.25) continue;
+    const X = cx + (x - p.x) * u, Y = cy + (y - p.y + 1.2) * u, rr = (0.14 + 0.16 * hash(n + i)) * u;
+    g.fillStyle = 'rgba(96,124,160,.28)'; g.beginPath(); g.ellipse(X + rr * 0.4, Y + rr * 0.5, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(252,253,254,.95)'; g.beginPath(); g.ellipse(X, Y, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
+  }
+}
 function mogulSprite(u, p, dpr, M, wide) {
-  const pad = 4 * u, W = p.rx * 2.14 * u + 2 * pad, H = p.ry * 2.14 * u + 2 * pad;
-  const paint = sg => paintMoguls(sg, p, u, M, wide, W / 2, H / 2);
+  const R = NATURE.on ? blobReach(p) : { x: p.rx, y: p.ry };
+  const pad = 4 * u, W = R.x * 2.14 * u + 2 * pad, H = R.y * 2.14 * u + 2 * pad;
+  const paint = sg => (NATURE.on ? paintMogulsNat(sg, p, u, M, wide, W / 2, H / 2, W, H) : paintMoguls(sg, p, u, M, wide, W / 2, H / 2));
   return { W, H, paint, c: sprite(p, `${u}|${dpr}|${M.size}|${M.build}`, W, H, dpr, paint) };
 }
 export function drawMoguls(g, u, p, sx, sy, dpr, M, wide) {
@@ -664,8 +752,8 @@ export function drawMoguls(g, u, p, sx, sy, dpr, M, wide) {
 // lower-right edge rolls into soft blue shade, rippled all one way by the wind (each ripple a
 // shaded trough with a lit crest), its edge feathering out over the packed snow in soft tufts.
 function paintDeep(g, p, u, n, cx, cy) {
-  const rx = p.rx * u, ry = p.ry * u, pts = [];
-  for (let i = 0; i < 56; i++) {
+  const rx = p.rx * u, ry = p.ry * u, pts = NATURE.on ? rimPx(p, u, 1, 64) : [];
+  for (let i = 0; i < (NATURE.on ? 0 : 56); i++) {
     // a drift's outline: lobed, never a circle
     const a = i / 56 * 6.283, r = 1 + 0.11 * fbm(a * 1.2, n + 2) + 0.04 * fbm(a * 4, n + 6);
     pts.push([Math.cos(a) * rx * r, Math.sin(a) * ry * r]);
@@ -708,7 +796,7 @@ function paintDeep(g, p, u, n, cx, cy) {
   }
 }
 function deepSprite(u, p, dpr) {
-  const n = p.x * 5.3 + p.y * 0.67, pad = 3 * u, W = p.rx * 2.3 * u + 2 * pad, H = p.ry * 2.3 * u + 2 * pad;
+  const R = blobReach(p), n = p.x * 5.3 + p.y * 0.67, pad = 3 * u, W = R.x * 2.3 * u + 2 * pad, H = R.y * 2.3 * u + 2 * pad;
   const paint = sg => paintDeep(sg, p, u, n, W / 2, H / 2);
   return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
@@ -724,10 +812,11 @@ export function drawDeep(g, u, p, sx, sy, dpr) {
 // there; the lane throws its shadow onto the low ground on its right; and the low ground far
 // below is paler with distance, with small trees seen from high above.
 function ridgeGeom(r, u, w, pad) {
-  const K = 16, L = [], R = [], sy = y => (y - r.y0) * u + pad;
+  const K = NATURE.on ? 48 : 16, L = [], R = [], sy = y => (y - r.y0) * u + pad;
   for (let i = 0; i <= K; i++) {
     const f = i / K, y = r.y0 + (r.y1 - r.y0) * f, x = r.x0 + (r.x1 - r.x0) * f + (r.bow || 0) * Math.sin(Math.PI * f) ** 2, h = r.half * (1 - (r.taper || 0) * f);
-    L.push([(x - h) * u, sy(y)]); R.push([(x + h) * u, sy(y)]);
+    const sd = ridgeSides(r, y, h);   // (NATURE: each edge wanders, as the rules have it)
+    L.push([(x - sd.l) * u, sy(y)]); R.push([(x + sd.r) * u, sy(y)]);
   }
   return { K, L, R, top: sy(r.y0), bot: sy(r.y1) };
 }
@@ -735,7 +824,9 @@ function paintRidge(g, r, u, w, pad) {
   const n = r.y0 * 1.3 + 7, { K, L, R, top, bot } = ridgeGeom(r, u, w, pad), hgt = 3.4 * u;
   const lane = () => { g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const p of L) g.lineTo(p[0], p[1]); for (let i = K; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath(); };
   // the low ground: paler and bluer with depth, darker close under the walls
-  g.save(); g.beginPath(); g.rect(-2 * u, top, w + 4 * u, bot - top); g.clip();
+  // (NATURE: the drop's top edge comes down in bays across the hill, as the rules have it)
+  const topAt = X => (NATURE.on ? (ridgeTop(r, X / u) - r.y0) * u : 0) + top;
+  g.save(); g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u)); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) g.lineTo(X, topAt(X)); g.lineTo(w + 2 * u, bot); g.lineTo(-2 * u, bot); g.closePath(); g.clip();
   g.fillStyle = '#d3dee8'; g.fillRect(-2 * u, top, w + 4 * u, bot - top);
   for (const [pts, sd] of [[L, -1], [R, 1]]) {
     // haze toward the edges of the screen (further below), shade near the wall
@@ -795,12 +886,19 @@ function paintRidge(g, r, u, w, pad) {
   }
   g.restore();
   // the top: the slope above ends in a snow lip, its shade falling on the drop below
-  const sh = g.createLinearGradient(0, top, 0, top + 3 * u);
-  sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
-  g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
-  g.beginPath(); g.moveTo(-2 * u, top - 0.6 * u);
-  for (let x = -2 * u; x <= w + 2 * u; x += u) g.lineTo(x, top + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
-  g.lineTo(w + 2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
+  if (NATURE.on) {
+    // its shade: a band under the lip, following its bays
+    g.beginPath(); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) X === -2 * u ? g.moveTo(X, topAt(X)) : g.lineTo(X, topAt(X));
+    for (let X = w + 2 * u; X >= -2 * u; X -= 0.5 * u) g.lineTo(X, topAt(X) + (2.2 + 1.2 * (0.5 + 0.5 * fbm(X / (3 * u), n + 4))) * u);
+    g.closePath(); g.fillStyle = 'rgba(84,110,146,.26)'; g.fill();
+  } else {
+    const sh = g.createLinearGradient(0, top, 0, top + 3 * u);
+    sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
+    g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
+  }
+  g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u) - 0.6 * u);
+  for (let x = -2 * u; x <= w + 2 * u; x += 0.5 * u) g.lineTo(x, topAt(x) + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
+  g.lineTo(w + 2 * u, topAt(w + 2 * u) - 0.6 * u); g.lineTo(w + 2 * u, top - 0.6 * u); g.lineTo(-2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
   // the bottom: the low ground rises back to the slope, softly
   g.save(); g.globalCompositeOperation = 'destination-out';
   const fo = g.createLinearGradient(0, bot - 3 * u, 0, bot + 0.5 * u);
@@ -838,7 +936,7 @@ function paintRidge(g, r, u, w, pad) {
   }
 }
 function ridgeSprite(u, r, w, dpr) {
-  const pad = 1 * u, H = (r.y1 - r.y0) * u + 2 * pad;
+  const pad = 1.5 * u, H = (r.y1 - r.y0) * u + 2 * pad;
   const paint = sg => paintRidge(sg, r, u, w, pad);
   return { pad, H, paint, c: sprite(r, `${w}|${u}|${dpr}`, w, H, dpr, paint) };
 }
@@ -852,13 +950,16 @@ export function drawRidge(g, u, r, sx, sy, w, dpr) {
 // throws a hard shadow down the face; the face turns away from the sun into blue shade, fluted
 // by runnels down the fall line, with rock showing near the top here and there; little fans of
 // sluff have run out at its foot, and the runout below is bright again.
-function paintWall(g, u, w, h, pad, n) {
+function paintWall(g, u, w, h, pad, n, run) {
   const y0 = pad, y1 = pad + h, X0 = -2 * u, X1 = w + 2 * u;
-  const lip = x => y0 + u * (0.5 * fbm(x / (5 * u), n) + 0.25 * fbm(x / (1.4 * u), n + 3));
+  const E = NATURE.on && run ? bandEdges('wall', run.first || run, run.last || run, u, pad, 0.3, n) : null;
+  const lip = E ? x => E.top(x) + u * 0.25 * fbm(x / (1.4 * u), n + 3) : x => y0 + u * (0.5 * fbm(x / (5 * u), n) + 0.25 * fbm(x / (1.4 * u), n + 3));
   // the face in shade, deepest just under the lip, easing over the runout
   const body = g.createLinearGradient(0, y0, 0, y1 + 2 * u);
   body.addColorStop(0, 'rgba(78,104,140,.5)'); body.addColorStop(0.12, 'rgba(96,122,158,.38)'); body.addColorStop(0.6, 'rgba(126,150,180,.24)'); body.addColorStop(1, 'rgba(160,180,204,0)');
-  g.fillStyle = body; g.fillRect(X0, y0, X1 - X0, h + 2 * u);
+  g.fillStyle = body;
+  if (E) { g.beginPath(); g.moveTo(X0, lip(X0)); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x)); g.lineTo(X1, y1 + 2 * u); g.lineTo(X0, y1 + 2 * u); g.closePath(); g.fill(); }
+  else g.fillRect(X0, y0, X1 - X0, h + 2 * u);
   // runnels: soft grooves down the fall line, each a shaded line beside a lit one
   g.lineCap = 'round';
   const m = Math.round(w / (3.2 * u));
@@ -902,17 +1003,17 @@ function paintWall(g, u, w, h, pad, n) {
   g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) { const y = lip(x) - 0.15 * u; x === X0 ? g.moveTo(x, y) : g.lineTo(x, y); }
   g.strokeStyle = 'rgba(200,214,228,.8)'; g.lineWidth = 0.12 * u; g.stroke();
   // the runout, lit again
-  const run = g.createLinearGradient(0, y1 - 3 * u, 0, y1 + 2 * u);
-  run.addColorStop(0, 'rgba(255,255,252,0)'); run.addColorStop(0.6, 'rgba(255,255,252,.45)'); run.addColorStop(1, 'rgba(255,255,252,0)');
-  g.fillStyle = run; g.fillRect(X0, y1 - 3 * u, X1 - X0, 5 * u);
+  const ro = g.createLinearGradient(0, y1 - 3 * u, 0, y1 + 2 * u);
+  ro.addColorStop(0, 'rgba(255,255,252,0)'); ro.addColorStop(0.6, 'rgba(255,255,252,.45)'); ro.addColorStop(1, 'rgba(255,255,252,0)');
+  g.fillStyle = ro; g.fillRect(X0, y1 - 3 * u, X1 - X0, 5 * u);
 }
-function wallSprite(u, w, h, y0, dpr) {
+function wallSprite(u, w, h, y0, dpr, run) {
   const pad = 3 * u, n = y0 * 0.71 + 5;
-  const paint = sg => paintWall(sg, u, w, h, pad, n);
+  const paint = sg => paintWall(sg, u, w, h, pad, n, run);
   return { pad, paint, c: sprite(`wall:${y0}:${Math.round(h)}`, `${w}|${u}|${dpr}`, w, h + 2 * pad, dpr, paint) };
 }
-export function drawWall(g, u, w, y0px, y1px, y0, dpr) {
-  const h = y1px - y0px, { pad, paint, c } = wallSprite(u, w, h, y0, dpr);
+export function drawWall(g, u, w, y0px, y1px, y0, dpr, run = null) {
+  const h = y1px - y0px, { pad, paint, c } = wallSprite(u, w, h, y0, dpr, run);
   blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
 }
 
@@ -921,15 +1022,15 @@ export function drawWall(g, u, w, y0px, y1px, y0, dpr) {
 // into blue shade toward the low side, contours run down the hill bunching toward the low side
 // where it is steepest, loose snow has slid down the tilt and piled at its foot, and the whole
 // tilt sinks softly into the slope round it.
-function paintCamber(g, p, u, n, cx, cy) {
+function paintCamber(g, p, u, n, cx, cy, W, H) {
   const rx = p.rx * u, ry = p.ry * u, sd = p.side;
   // the tilt: light on the high side, shade deepening toward the low side
   const gr = g.createLinearGradient(cx - sd * rx, cy, cx + sd * rx, cy);
   // (firmer since Jack, Dec 15: things that push you sideways were hard to see)
   gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(226,236,244,.5)'); gr.addColorStop(0.7, 'rgba(140,168,200,.56)'); gr.addColorStop(1, 'rgba(106,136,174,.72)');
-  g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
-  g.beginPath(); g.arc(0, 0, rx * 1.1, 0, 7);
-  g.restore(); g.fillStyle = gr; g.fill();
+  if (NATURE.on) smoothPath(g, rimPx(p, u, 1.1), cx, cy);
+  else { g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx * 1.1, 0, 7); g.restore(); }
+  g.fillStyle = gr; g.fill();
   // contours down the hill, bunching toward the low side
   g.lineCap = 'round';
   for (let k = 0; k < 7; k++) {
@@ -948,7 +1049,8 @@ function paintCamber(g, p, u, n, cx, cy) {
     g.fillStyle = 'rgba(100,128,164,.3)'; g.beginPath(); g.ellipse(ex + rr * 0.4, ey + rr * 0.5, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
     g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(ex, ey, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
   }
-  // the edge sinks into the slope
+  // the edge sinks into the slope (its own outline, NATURE)
+  if (NATURE.on && softIn(g, p, u, cx, cy, W, H, 1.1, 0.55)) return;
   g.save(); g.globalCompositeOperation = 'destination-in'; g.translate(cx, cy); g.scale(1, ry / rx);
   const fe = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.1);
   fe.addColorStop(0, '#000'); fe.addColorStop(0.6, '#000'); fe.addColorStop(1, 'rgba(0,0,0,0)');
@@ -956,8 +1058,8 @@ function paintCamber(g, p, u, n, cx, cy) {
   g.restore();
 }
 function camberSprite(u, p, dpr) {
-  const n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, W = p.rx * 2.3 * u + 2 * pad, H = p.ry * 2.3 * u + 2 * pad;
-  const paint = sg => paintCamber(sg, p, u, n, W / 2, H / 2);
+  const R = blobReach(p), n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, W = R.x * 2.3 * u + 2 * pad, H = R.y * 2.3 * u + 2 * pad;
+  const paint = sg => paintCamber(sg, p, u, n, W / 2, H / 2, W, H);
   return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
 export function drawCamber(g, u, p, sx, sy, dpr) {
@@ -973,7 +1075,7 @@ export function drawCamber(g, u, p, sx, sy, dpr) {
 // lines on the snow just above the edge. The edge's line matches the one the poles stand on.
 function paintCornice(g, c, u, w, hgt, pad) {
   const n = c.y * 1.7 + 3, y = pad, sxu = x => x * u;
-  const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;              // x in hill units
+  const edge = NATURE.on ? x => y + (corniceY(c, x) - c.y) * u + 0.3 * u * fbm(x / 1.3, n + 2) : x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;   // x in hill units
   const lipAt = X => edge(X / u) + (0.8 + 0.7 * (0.5 + 0.5 * fbm(X / (2.2 * u), n))) * u;   // the scalloped underside, X in px
   const X0 = -2 * u, X1 = w + 2 * u;
   // the drop in shade, deepest under the lip
@@ -1025,7 +1127,7 @@ function paintCornice(g, c, u, w, hgt, pad) {
   g.restore();
 }
 function corniceSprite(u, c, w, hgt, dpr) {
-  const pad = 4.2 * u, H = pad + hgt * 3.3;
+  const pad = 4.2 * u, H = pad + hgt * 3.3 + (NATURE.on ? NATURE.lip * u : 0);
   const paint = sg => paintCornice(sg, c, u, w, hgt, pad);
   return { pad, H, paint, c: sprite(c, `${w}|${u}|${dpr}|${Math.round(hgt)}`, w, H, dpr, paint) };
 }
@@ -1040,11 +1142,19 @@ export function drawCornice(g, u, c, sx, sy, w, hgt, dpr) {
 // with a cool bend where the slope eases into it, soft warmer and cooler patches, a few gentle
 // level lines, sparkles of surface hoar, and the skate marks of earlier skiers who had to push
 // across it (the one cue that says "flat: skate"). A bright rollover where the slope picks up.
-function paintFlat(g, u, w, h, pad, n) {
+function paintFlat(g, u, w, h, pad, n, run) {
   const y0 = pad, y1 = pad + h, X0 = -2 * u, X1 = w + 2 * u;
-  const warm = g.createLinearGradient(0, y0 - 2 * u, 0, y1 + 2 * u);
-  warm.addColorStop(0, 'rgba(255,236,196,0)'); warm.addColorStop(0.14, 'rgba(255,236,196,.46)'); warm.addColorStop(0.86, 'rgba(255,236,196,.46)'); warm.addColorStop(1, 'rgba(255,236,196,0)');
-  g.fillStyle = warm; g.fillRect(X0, y0 - 2 * u, X1 - X0, h + 4 * u);
+  const E = NATURE.on && run ? bandEdges('flat', run.first || run, run.last || run, u, pad, 0.4, n) : null;
+  if (E) {
+    // the warm band, its edges wandering as the rules have them, each fading softly into the slope
+    const band = (dT, dB) => { g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, E.top(x) + dT) : g.lineTo(x, E.top(x) + dT); for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, E.bot(x) + dB); g.closePath(); };
+    for (let k = 5; k >= 0; k--) { band((1.2 - k * 0.6) * u, (k * 0.6 - 1.2) * u); g.fillStyle = `rgba(255,236,196,${k ? 0.06 : 0.16})`; g.fill(); }
+    g.save(); band(-2 * u, 2 * u); g.clip();
+  } else {
+    const warm = g.createLinearGradient(0, y0 - 2 * u, 0, y1 + 2 * u);
+    warm.addColorStop(0, 'rgba(255,236,196,0)'); warm.addColorStop(0.14, 'rgba(255,236,196,.46)'); warm.addColorStop(0.86, 'rgba(255,236,196,.46)'); warm.addColorStop(1, 'rgba(255,236,196,0)');
+    g.fillStyle = warm; g.fillRect(X0, y0 - 2 * u, X1 - X0, h + 4 * u);
+  }
   // warmer and cooler patches
   for (let i = 0; i < w * h / (90 * u * u); i++) {
     const x = hash(n + i * 1.3) * w, y = y0 + (0.15 + 0.7 * hash(n + i * 2.7)) * h, r = (4 + 6 * hash(n + i * 3.1)) * u, hot = hash(n + i * 4.9) < 0.55;
@@ -1053,9 +1163,13 @@ function paintFlat(g, u, w, h, pad, n) {
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, 7); g.fill();
   }
   // the bend into the flat: a cool band, fading down
-  const bend = g.createLinearGradient(0, y0 - 2 * u, 0, y0 + 4 * u);
-  bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.28)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
-  g.fillStyle = bend; g.fillRect(X0, y0 - 2 * u, X1 - X0, 6 * u);
+  if (E) {
+    for (let k = 0; k < 4; k++) { g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, E.top(x) - u + k * 0.5 * u) : g.lineTo(x, E.top(x) - u + k * 0.5 * u); for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, E.top(x) + (3.5 - k * 0.6) * u); g.closePath(); g.fillStyle = 'rgba(150,172,198,.07)'; g.fill(); }
+  } else {
+    const bend = g.createLinearGradient(0, y0 - 2 * u, 0, y0 + 4 * u);
+    bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.28)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
+    g.fillStyle = bend; g.fillRect(X0, y0 - 2 * u, X1 - X0, 6 * u);
+  }
   // a few gentle level lines, broken
   g.lineCap = 'round';
   for (let y = y0 + 6 * u, i = 0; y < y1 - 3 * u; y += 8 * u, i++) {
@@ -1083,18 +1197,24 @@ function paintFlat(g, u, w, h, pad, n) {
     const x = hash(n + i * 6.1) * w, y = y0 + hash(n + i * 7.3) * h, r = (0.15 + 0.2 * hash(n + i)) * u;
     g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(x - r * 2, y); g.lineTo(x, y - r * 0.4); g.lineTo(x + r * 2, y); g.lineTo(x, y + r * 0.4); g.closePath(); g.fill();
   }
+  if (E) {
+    g.restore();
+    // where the slope picks up again below: a bright rollover along its edge
+    for (let k = 0; k < 3; k++) { g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, E.bot(x) - (1.2 - k * 0.4) * u) : g.lineTo(x, E.bot(x) - (1.2 - k * 0.4) * u); for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, E.bot(x) + (1.5 - k * 0.5) * u); g.closePath(); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); }
+    return;
+  }
   // where the slope picks up again below: a bright rollover
   const roll = g.createLinearGradient(0, y1 - 1.5 * u, 0, y1 + 2 * u);
   roll.addColorStop(0, 'rgba(255,255,255,0)'); roll.addColorStop(0.45, 'rgba(255,255,255,.75)'); roll.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = roll; g.fillRect(X0, y1 - 1.5 * u, X1 - X0, 3.5 * u);
 }
-function flatSprite(u, w, h, y0, dpr) {
+function flatSprite(u, w, h, y0, dpr, run) {
   const pad = 3 * u, n = y0 * 0.83 + 9;
-  const paint = sg => paintFlat(sg, u, w, h, pad, n);
+  const paint = sg => paintFlat(sg, u, w, h, pad, n, run);
   return { pad, paint, c: sprite(`flat:${y0}:${Math.round(h)}`, `${w}|${u}|${dpr}`, w, h + 2 * pad, dpr, paint) };
 }
-export function drawFlat(g, u, w, y0px, y1px, y0, dpr) {
-  const h = y1px - y0px, { pad, paint, c } = flatSprite(u, w, h, y0, dpr);
+export function drawFlat(g, u, w, y0px, y1px, y0, dpr, run = null) {
+  const h = y1px - y0px, { pad, paint, c } = flatSprite(u, w, h, y0, dpr, run);
   blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
 }
 
@@ -1115,8 +1235,8 @@ export const prep = {
   moguls: (u, p, dpr, M, wide) => mogulSprite(u, p, dpr, M, wide),
   deep: (u, p, dpr) => deepSprite(u, p, dpr),
   ridge: (u, r, w, dpr) => ridgeSprite(u, r, w, dpr),
-  wall: (u, w, h, y0, dpr) => wallSprite(u, w, h, y0, dpr),
+  wall: (u, w, h, y0, dpr, run) => wallSprite(u, w, h, y0, dpr, run),
   camber: (u, p, dpr) => camberSprite(u, p, dpr),
   cornice: (u, c, w, hgt, dpr) => corniceSprite(u, c, w, hgt, dpr),
-  flat: (u, w, h, y0, dpr) => flatSprite(u, w, h, y0, dpr),
+  flat: (u, w, h, y0, dpr, run) => flatSprite(u, w, h, y0, dpr, run),
 };

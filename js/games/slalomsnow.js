@@ -16,7 +16,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 // Everything flat on the snow under the things that stand on it. top and bottom: the hill
 // distances at the top and bottom of the screen; t: the run's clock.
 // lit: by dark, how lit a spot of the hill is (0 to 1), so glints show only where light falls.
-export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
+// groom: how groomed the snow is down the hill, y -> 0 (natural) .. 0.5 (a groomed piste down the
+// middle, GROOM.piste) .. 1 (wall to wall), or null for groomed everywhere (slalomnature.js)
+export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = null, piste = [18, 82], marks = 0.5) {
   const { w, h } = view, G = GROUND;
   const snow = g.createLinearGradient(0, 0, w, h);
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
@@ -34,8 +36,49 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
     }
   }
 
-  // corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a
-  // little offset and its own tint, with a soft seam where two passes meet
+  // Where the groomer has been: the whole width, a piste down the middle, or nowhere (and on the
+  // Open hill, changing as you go). Its edges wander a little, as a driver's do.
+  const gv = groom ? [groom(top), groom((top + bottom) / 2), groom(bottom)] : [1, 1, 1];
+  const all = gv.every(v => v >= 0.999), none = gv.every(v => v <= 0.001);
+  const edgeAt = (y, side) => {
+    const v = groom ? groom(y) : 1, half = v >= 0.5 ? 32 + (v - 0.5) * 2 * 22 : v * 2 * 32, mid = (piste[0] + piste[1]) / 2;
+    const wob = 0.8 * Math.sin(y * 0.05 + side * 2.1) + 0.4 * Math.sin(y * 0.17 + side);
+    return side < 0 ? mid - half * ((piste[1] - piste[0]) / 64) + wob : mid + half * ((piste[1] - piste[0]) / 64) + wob;
+  };
+  const pisteShape = () => {
+    g.beginPath();
+    for (let y = top - 4; y <= bottom + 4; y += 3) { const x = edgeAt(y, -1); y === top - 4 ? g.moveTo(sx(x), sy(y)) : g.lineTo(sx(x), sy(y)); }
+    for (let y = bottom + 4; y >= top - 4; y -= 3) g.lineTo(sx(edgeAt(y, 1)), sy(y));
+    g.closePath();
+  };
+  if (!none) {
+    g.save();
+    if (!all) { pisteShape(); g.clip(); }
+    groomed(g, w, h, top, bottom, sx, sy, u);
+    g.restore();
+  }
+  if (!all) {
+    // the snow no machine has touched: wind-carved, drifted, tracked every which way
+    g.save();
+    if (!none) { g.beginPath(); g.rect(-w, -h, w * 3, h * 3); pisteShape(); g.clip('evenodd'); }
+    natural(g, w, top, bottom, sx, sy, u, marks);
+    g.restore();
+    if (!none) {
+      // the groomer's edge: a low berm of pushed snow, lit on its sunny side
+      for (const side of [-1, 1]) for (const [dx, col, lw] of [[0.35, 'rgba(120,146,176,.22)', 0.5], [-0.15, 'rgba(255,255,255,.75)', 0.32]]) {
+        g.strokeStyle = col; g.lineWidth = lw * u; g.beginPath();
+        for (let y = top - 4; y <= bottom + 4; y += 3) { const x = edgeAt(y, side) + side * 0.4 + dx; y === top - 4 ? g.moveTo(sx(x), sy(y)) : g.lineTo(sx(x), sy(y)); }
+        g.stroke();
+      }
+    }
+  }
+  oldTracks(g, top, bottom, sx, sy, u, all ? 0 : none ? 2 : 1);
+  if (G.sparkle > 0) sparkles(g, top, bottom, sx, sy, u, t, lit, G);
+}
+
+// corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a
+// little offset and its own tint, with a soft seam where two passes meet; and a few clumps
+function groomed(g, w, h, top, bottom, sx, sy, u) {
   const lane = 24;
   for (let L = 0; L * lane < 100; L++) {
     const x0 = L * lane + (hash(L) - 0.5) * 2, off = hash(L + 0.4) * 1.3;
@@ -55,12 +98,47 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
     g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();   // (few: about ten a screen)
   }
+}
 
-  // the tracks of skiers gone before: a few lazy S-curves down the hill, each one fading in
-  // and out, faint enough never to be mistaken for the way to go
-  g.strokeStyle = 'rgba(150,172,193,.13)'; g.lineWidth = 0.28 * u; g.lineCap = 'round';
+// Snow no groomer has touched (Jack, 2026-12-17: "not every course should have a groomed
+// appearance"): the wind has carved it into low drifts, each lit on its windward slope with a
+// soft blue lee, and into small sharp sastrugi, little ridges all running the same way across
+// the hill, each a bright edge with its shadow tucked behind it. All tied to the hill, so it
+// streams past as you ski, and cheap: two strokes for every ridge on the screen.
+const WIND = -0.28;   // the way the ridges run (radians off across the hill)
+function natural(g, w, top, bottom, sx, sy, u, marks = 0.5) {
+  // drifts: big soft swells
+  for (let k = Math.floor(top / 26) - 1; k <= Math.floor(bottom / 26) + 1; k++) for (let c = 0; c < 4; c++) {
+    const n = k * 7.3 + c * 1.9;
+    if (hash(n) > 0.55) continue;
+    const x = (c + hash(n + 0.2)) * 25, y = k * 26 + hash(n + 0.5) * 26, rx = (7 + 9 * hash(n + 0.7)) * u, ry = rx * (0.28 + 0.15 * hash(n + 0.9));
+    g.save(); g.translate(sx(x), sy(y)); g.rotate(WIND + (hash(n + 0.3) - 0.5) * 0.4); g.scale(1, ry / rx);
+    const gr = g.createLinearGradient(0, -rx, 0, rx);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(255,255,255,.5)'); gr.addColorStop(0.62, 'rgba(126,152,184,.14)'); gr.addColorStop(1, 'rgba(126,152,184,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+  }
+  // sastrugi: small sharp ridges in loose clusters
+  if (typeof Path2D !== 'function') return;
+  const lit = new Path2D(), shade = new Path2D(), cell = 5;
+  for (let k = Math.floor(top / cell) - 1; k <= Math.floor(bottom / cell) + 1; k++) for (let c = 0; c < 100 / cell; c++) {
+    const n = k * 31.7 + c * 3.1, cl = hash(Math.floor(k / 4) * 5.3 + Math.floor(c / 4) * 2.9);
+    if (hash(n) > (0.25 + 0.55 * cl) * marks) continue;
+    const x = (c + hash(n + 0.3)) * cell, y = (k + hash(n + 0.6)) * cell, l = (0.9 + 1.9 * hash(n + 0.8)) * u, a = WIND + (hash(n + 0.1) - 0.5) * 0.9, bow = (0.25 + 0.35 * hash(n + 0.4)) * u;
+    const X = sx(x), Y = sy(y), dx = Math.cos(a) * l, dy = Math.sin(a) * l;
+    lit.moveTo(X - dx, Y - dy); lit.quadraticCurveTo(X, Y - bow, X + dx, Y + dy);
+    shade.moveTo(X - dx * 0.9, Y - dy * 0.9 + 0.3 * u); shade.quadraticCurveTo(X, Y - bow + 0.45 * u, X + dx * 0.9, Y + dy * 0.9 + 0.3 * u);
+  }
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(122,148,180,.15)'; g.lineWidth = 0.38 * u; g.stroke(shade);
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.16 * u; g.stroke(lit);
+}
+
+// the tracks of skiers gone before: a few lazy S-curves down the hill, each one fading in
+// and out, faint enough never to be mistaken for the way to go (more off the groomer: wild)
+function oldTracks(g, top, bottom, sx, sy, u, wild) {
+  g.strokeStyle = `rgba(150,172,193,${wild ? 0.18 : 0.13})`; g.lineWidth = 0.28 * u; g.lineCap = 'round';
   for (let k = Math.floor(top / 120) - 1; k <= Math.floor(bottom / 120) + 1; k++) {
-    for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < 2 + (wild ? 2 : 0); j++) {
       const n = k * 2 + j, x0 = 10 + hash(n) * 80, amp = 6 + hash(n + 0.2) * 10, per = 30 + hash(n + 0.4) * 25, ph = hash(n + 0.6) * 6.3, y0 = k * 120 + hash(n + 0.8) * 60, len = 70 + hash(n + 0.1) * 60;
       if (y0 > bottom + 4 || y0 + len < top - 4) continue;
       for (const o of [-0.7, 0.7]) {
@@ -73,9 +151,11 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null) {
       }
     }
   }
+}
 
-  if (G.sparkle > 0) {
-    // glints: tiny four-point stars that catch the light for a moment and go
+// glints: tiny four-point stars that catch the light for a moment and go
+function sparkles(g, top, bottom, sx, sy, u, t, lit, G) {
+  {
     const cell = 7;
     for (let k = Math.floor(top / cell) - 1; k <= Math.floor(bottom / cell) + 1; k++) {
       for (let c = 0; c < 100 / cell; c++) {

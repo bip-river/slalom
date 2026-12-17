@@ -21,7 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, groomAt, likeOf, NATURE, GROOM } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -75,7 +75,7 @@ const mixHex = (a, b, k) => {
 // Deep snow and ice are painted (slalomterrain.js). In deep snow the skis sink out of sight, and
 // tracks change with what you're on: one trench through deep snow, faint scrapes on ice (Jack's
 // picks, 2026-12-12). Spray off deep snow is LIFE.plume.
-const inP = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1;
+const inP = (p, x, y) => inPatch(p, x, y);   // (its own outline: NATURE)
 
 // In slush the skis are down in it: slush over the tips and tails. As a yank nears a grab, slush
 // heaps up in front of the skis (warn), and turning throws clumps off the outside ski.
@@ -293,7 +293,22 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
   const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round((14 + (y1 - y0) / u * 0.9) * GUST_LOOK.streaks), t = S.time || 0;
   // the squall's haze: blowing snow thickening the air, a soft veil heaviest where it peaks
   const pk = Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1);
-  if (pk > 0.05) {
+  if (pk > 0.05 && NATURE.on) {
+    // (NATURE) not a band but billows of blown snow, each its own size, thickest where the gust
+    // peaks, rolling across with the wind and thinning out at the band's ragged edges
+    const m = Math.round(7 + (y1 - y0) / u / 5), al = (lit ? 0.2 : 0.34) * Math.min(1, pk);
+    for (let i = 0; i < m; i++) {
+      const hy = b.y0 + (b.y1 - b.y0) * (0.08 + 0.84 * hash(i * 3.7 + b.y0 * 0.13)), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
+      if (k < 0.1) continue;
+      const sp = 0.05 + 0.05 * hash(i + 4.4), ph = (hash(i * 1.9 + b.y0) + t * sp) % 1;
+      const x = b.dir > 0 ? -0.25 * w + ph * 1.5 * w : 1.25 * w - ph * 1.5 * w, y = sy(hy), rx = (9 + 14 * hash(i * 2.3 + 1)) * u, ry = rx * (0.3 + 0.2 * hash(i * 5.1));
+      const a = al * k * Math.sin(Math.PI * ph) * (0.6 + 0.6 * hash(i * 7.7));
+      const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+      gr.addColorStop(0, `rgba(232,240,248,${a.toFixed(3)})`); gr.addColorStop(0.6, `rgba(232,240,248,${(a * 0.45).toFixed(3)})`); gr.addColorStop(1, 'rgba(232,240,248,0)');
+      g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore();
+    }
+  } else if (pk > 0.05) {
     const hz = g.createLinearGradient(0, y0, 0, y1);
     hz.addColorStop(0, 'rgba(232,240,248,0)'); hz.addColorStop(0.5, `rgba(232,240,248,${((lit ? 0.22 : 0.4) * Math.min(1, pk)).toFixed(3)})`); hz.addColorStop(1, 'rgba(232,240,248,0)');
     g.fillStyle = hz; g.fillRect(0, y0, w, y1 - y0);
@@ -840,11 +855,14 @@ export function drawScene(g, view, S, o) {
     if (S.sig !== 'lamp') for (const q of S.gates) if (Math.abs(q.y - y) < 12) best = Math.max(best, 1 - Math.min(Math.hypot(q.x - q.w / 2 - x, q.y - 3 - y), Math.hypot(q.x + q.w / 2 - x, q.y - 3 - y)) / 11);
     return 1 - dark + dark * best;
   };
-  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit);
+  // groomed, natural, or a groomed piste down the middle (GROOM, slalomnature.js)
+  const like = S.mode === 'daily' && S.day ? likeOf(S.day) : 1;
+  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5);
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
-    if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
+    const ry = p.kind === 'berm' || p.kind === 'zone' ? p.ry : blobReach(p).y;
+    if (p.y + ry < top || p.y - ry > bottom) continue;
     g.save();
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
@@ -862,14 +880,15 @@ export function drawScene(g, view, S, o) {
   }
   // walls: a run of them back to back is one long pitch
   const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
-  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
-  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawWall(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr);
+  // (each run knows its first and last band, whose outer edges wander: NATURE)
+  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else runs.push({ ...q, first: q, last: q }); }
+  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawWall(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr, r);
   // flats: likewise, back to back they are one long one
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
-  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
-  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr);
+  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else fr.push({ ...q, first: q, last: q }); }
+  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr, r);
   const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
-  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
+  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else sr.push({ ...q, first: q, last: q }); }
   warmWater(S, view, sr);
   for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawSlush(g, u, view.w, sy(r.y0), sy(r.y1), r, dpr);
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);

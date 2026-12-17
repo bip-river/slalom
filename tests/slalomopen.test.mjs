@@ -34,12 +34,20 @@ test('open hill: climbs past Double black to gate 350, then holds (Jack, Dec 15:
   assert.equal(M.gradeOf(F, 400).speed, M.gradeOf(F, M.FREE.cap).speed, 'Free ride settles at an easy pace');
 });
 
-test('open hill: Free ride holds the pace you pick, and past Blue starts there (Jack, Dec 15: "cruise, but pick your pace")', () => {
+test('open hill: Free ride climbs from the top to the pace you pick and holds it (Jack, Dec 15 and 17)', () => {
   for (const [cap] of M.FREE.paces) {
     const F = M.newRun('open', 0, 3, { free: true, cap });
-    assert.ok(F.free && F.cap === cap && (F.from || 0) === (cap > M.FREE.cap ? cap : 0), 'starts: ' + cap + ' from ' + F.from);
+    // (FREE_CLIMB, Jack 2026-12-17: from the top, climbing like a Scored run to the pace picked)
+    assert.ok(F.free && F.cap === cap && !F.from, 'starts at the top: ' + cap + ' from ' + F.from);
     assert.equal(M.gradeOf(F, cap + 900).speed, M.gradeOf(F, cap).speed, 'holds at ' + cap);
+    const O = M.newRun('open', 0, 3);
+    for (const n of [0, 20, Math.floor(cap / 2), cap]) assert.equal(M.gradeOf(F, n).speed, M.gradeOf(O, n).speed, `climbs as a Scored run does (${cap} at gate ${n})`);
   }
+  M.setFreeClimb(M.FREE_CLIMB_V1);
+  try {
+    for (const [cap] of M.FREE.paces) { const F = M.newRun('open', 0, 3, { free: true, cap }); assert.equal(F.from || 0, cap > M.FREE.cap ? cap : 0, 'off: past Blue it starts there, as 0.15.0'); }
+  } finally { M.setFreeClimb({ on: true, pick: 160, rate: 1 }); }
+  assert.equal(M.FREE_CLIMB.pick, 160, 'Double black unless you pick another');
   const X = M.newRun('open', 0, 3, { free: true, cap: 1500 }), D = M.newRun('open', 0, 3, { free: true, cap: 160 });
   assert.ok(M.gradeOf(X, 2000).speed > M.gradeOf(D, 2000).speed + 15, 'Extreme is far faster than Double black');
 });
@@ -253,7 +261,7 @@ test('open hill: up top, a fir\'s well grabs your skis', () => {
 test('a ramp met just up from a fall throws her at the hill\'s pace (Jack, Dec 15: RISE_JUMP); off, from a standstill', () => {
   const run = on => {
     M.setRiseJump({ on });
-    const S = M.newRun('open', 0, 4242, { free: true, cap: 700 });
+    const S = M.newRun('open', 0, 4242, { free: true, cap: 700, from: 700 });
     for (let i = 0; i < 60 * 120 && !(S.ramps || []).some(r => r.y > S.y + 30); i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); }
     const r = S.ramps.find(q => q.y > S.y + 30);
     // as if just up from a fall a little above the ramp, standing still

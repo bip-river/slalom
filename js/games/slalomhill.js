@@ -6,6 +6,8 @@ import { store } from '../core/store.js';
 import { drawnSize } from './slalompaper.js';
 import { extrasOf } from './slalomlift.js';
 import { follow, forget, steer, step } from './slalomski.js';
+import { NATURE, SHAPE_SEEDS, blobIn, blobReach, bumpNat, corniceY, creekBend, inBand, inRun, mogulFade, ridgeSides } from './slalomnature.js';
+export * from './slalomnature.js';
 
 // The slope is WIDE units across; distance down the hill is in the same units.
 export const WIDE = 100;
@@ -229,7 +231,7 @@ export const setIcy = o => Object.assign(ICY, o);
 export const setPatch = o => Object.assign(PATCH, o);
 // how the hint line skis slippery ice: looking further ahead, and steering against the slide
 export const ICE_AIM = { look: 0.16, counter: 1 };
-const iceAt = (S, y) => (S.patches || []).some(p => p.kind === 'ice' && Math.abs(p.y - y) < p.ry && inPatch(p, S.x, y));
+const iceAt = (S, y) => (S.patches || []).some(p => p.kind === 'ice' && Math.abs(p.y - y) < blobReach(p).y && inPatch(p, S.x, y));
 export const setJumps = o => Object.assign(JUMPS, o);
 // Forks (Jack's picks, 2026-12-12): every way from each opening of the last gate to each opening
 // of this one is kept clear of trees; a narrow island of trees and a rock above the gate parts
@@ -272,7 +274,9 @@ export const setRidges = o => Object.assign(RIDGES, o);
 // Where a ridge's lane is at hill distance y: its middle x and half width there.
 export function ridgeAt(r, y) {
   const u = Math.min(1, Math.max(0, (y - r.y0) / ((r.y1 - r.y0) || 1)));
-  return { x: r.x0 + (r.x1 - r.x0) * u + (r.bow || 0) * Math.sin(Math.PI * u) ** 2, half: r.half * (1 - (r.taper || 0) * u), u };
+  const half = r.half * (1 - (r.taper || 0) * u), sd = ridgeSides(r, y, half);
+  // (NATURE: each edge wanders on its own; left and right are how far each is from the middle)
+  return { x: r.x0 + (r.x1 - r.x0) * u + (r.bow || 0) * Math.sin(Math.PI * u) ** 2, half, left: sd.l, right: sd.r, u };
 }
 const hash01 = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // How high up a bank (x, y) is: 0 at its low inside edge, 1 at the lip.
@@ -290,6 +294,7 @@ export function bankAt(p, x, y) {
 // How high the snow is at (x, y) inside a mogul patch: 0 in a trough, 1 on top of a bump.
 export function bumpAt(x, y) {
   const B = MOGULS.size;
+  if (NATURE.on) return bumpNat(x, y, B, WIDE);   // (NATURE: rows that bend, mounds each their own)
   const R = 0.62 * B, k0 = Math.floor(y / B);
   let h = 0;
   for (let k = k0 - 1; k <= k0 + 1; k++) {
@@ -306,7 +311,7 @@ export function buildAt(S, x, y) {
   if (!MOGULS.build || !S.patches) return 1;
   const p = S.patches.find(q => q.kind === 'moguls' && inPatch(q, x, y));
   if (!p) return 1;
-  return 1 - MOGULS.build * (1 - clamp((y - (p.y - p.ry)) / (2 * p.ry), 0, 1));
+  return (1 - MOGULS.build * (1 - clamp((y - (p.y - p.ry)) / (2 * p.ry), 0, 1))) * mogulFade(p, x, y);
 }
 // The snow's height on moguls for this run: the mound shape times how big they are there.
 export const heightAt = (S, x, y) => bumpAt(x, y) * buildAt(S, x, y);
@@ -376,7 +381,7 @@ export const SIGS = {
   pond: { name: 'Pond Skim', how: FEATURES.pond.how },
   gust: { name: 'Squall', how: 'Gusts sweep across an open ridge. Watch the blowing snow, and aim into the wind.' },
 };
-export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 9: 2, 11: 2, 12: 3, 13: 3, 15: 3, 16: 2, 17: 3, 18: 7, 19: 4, 20: 3, 21: 4, 22: 4, 23: 4, 24: 9, 31: 2 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow; 2026-12-14 (challenge): 15, 18, 19, 20, 21, 22, 24 relaid by real crest air, turned kickers, closing chutes, bigger patches; 2026-12-15 (banks, ice, ponds that matter): 12, 13, 17, 18, 19, 22, 24, 31 relaid by ice at the gates, clear ground past banks, angled ponds
+export const GHOST_V = { 1: 2, 2: 2, 3: 2, 4: 3, 5: 2, 6: 2, 8: 2, 9: 3, 11: 2, 12: 4, 13: 3, 15: 3, 16: 3, 17: 4, 18: 8, 19: 5, 20: 3, 21: 4, 22: 4, 23: 5, 24: 10, 26: 2, 27: 2, 28: 2, 29: 2, 30: 2, 31: 3 };   // 17-24: banks moved onto the line; 15, 18, 19, 24: forks and chutes relaid; 11, 12, 20, 23, 24: jumps fly by speed, long ramps moved; 18, 24: cornices; 16, 18, 21, 23, 24: a rock over each crest; 22, 24: ridges narrow; 2026-12-14 (challenge): 15, 18, 19, 20, 21, 22, 24 relaid by real crest air, turned kickers, closing chutes, bigger patches; 2026-12-15 (banks, ice, ponds that matter): 12, 13, 17, 18, 19, 22, 24, 31 relaid by ice at the gates, clear ground past banks, angled ponds; 2026-12-17 (nature's shapes): 8, 9, 12, 16-19, 23, 24, 26-31 relaid by lobed drifts and ice, bending mogul rows, wandering shores and edges
 // The four runs, six courses each. Jack's pick (2026-12-11): a run opens when every course
 // of the run before has been finished. Today's twelve are Green and Blue.
 export const RUNS = ['Green', 'Blue', 'Black', 'Double black'];
@@ -466,7 +471,8 @@ export const setCamber = o => Object.assign(CAMBER, o);
 // runout at its foot. wind: streaks rushing past the skier on a wall, the faster the more (0 = none).
 export const WALL = { steep: 1.6, scrub: 0.5, swing: 1.4, width: 0.9, gap: 1, wind: 1 };
 export const setWall = o => Object.assign(WALL, o);
-export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y < w.y1);
+// (NATURE: each band's edges wander in bays and points; x is across the hill, the skier's by default)
+export const onWall = (S, y = S.y, x = S.x) => !!inRun(S.walls || [], 'wall', x, y);
 // Flats (course 29, the first in Spring): a nearly level stretch from one gate to the next
 // (flats back to back make one long one); flats come on the Open hill and Today's course too
 // (Jack's picks, 2026-12-13, round 2). slow: the speed a flat lets you keep, as a share of the hill's
@@ -484,7 +490,7 @@ export const onWall = (S, y = S.y) => (S.walls || []).some(w => y >= w.y0 && y <
 // flat, arrows either side of the skier pulse left, right, to show the skating flick.
 export const FLATS = { slow: 0, bleed: 6, drag: 0.15, scrub: 0.6, line: 0.35, kick: 7, cap: 0.85, flick: 3.5 };
 export const setFlats = o => Object.assign(FLATS, o);
-export const onFlat = (S, y = S.y) => (S.flats || []).some(w => y >= w.y0 && y < w.y1);
+export const onFlat = (S, y = S.y, x = S.x) => !!inRun(S.flats || [], 'flat', x, y);
 // Slush (course 30, Spring): soft wet afternoon snow from one gate to the next (back to back,
 // one long stretch); slush comes on the Open hill and Today's course too (Jack's picks,
 // 2026-12-13, round 2). drag: the top speed slush lets you keep; push: how fast you get speed back in it (a
@@ -500,7 +506,7 @@ export const setSlush = o => Object.assign(SLUSH, o);
 export const SLUSH_CALM = 0.8;
 export const SLUSH_FLOW = 1;    // seconds of smooth skiing in slush before the tracks glow   // seconds after getting up (past the grace) before slush can grab
 export const SLUSH_AIM = { look: 0.35, lean: 0.3, tau: 0.15 };
-export const onSlush = (S, y = S.y) => (S.slush || []).some(w => y >= w.y0 && y < w.y1);
+export const onSlush = (S, y = S.y, x = S.x) => !!inRun(S.slush || [], 'slush', x, y);
 // Pond skim (course 31, the Spring finale): a pool of meltwater across the whole hill between
 // two gates; ponds come on the Open hill and Today's course too (Jack's picks, 2026-12-13).
 // len: how much of the way from one gate to the next is water. On the water nothing pushes you
@@ -528,6 +534,16 @@ export const SKIM = { mix: 0.5, angle: 0.6, from: 0.6, grip: 0 };   // Jack's pi
 export const SKIM_V1 = { mix: 0, angle: 0.6, from: 0.6, grip: 1 };
 export const SKIM_READ = { mix: 0.5, angle: 0.6, from: 0.6, grip: 0 };
 export const setSkim = o => Object.assign(SKIM, o);
+// The thumb's aim rides with the skis on the water (Jack, 2026-12-17: "after crossing a pond the
+// skier makes a quick turn without my doing so"). With grip 0 the skis hold their line while the
+// thumb's aim stays where it was at the bank, so with the thumb held still, as the game asks, she
+// slid away from her aim and snapped back toward it the moment the skis bit snow again (up to
+// 90 a second of sideways speed in a third of a second on Pond Skim). As in the air, the aim now
+// drifts with her; a thumb moved on the water still sets where she heads once off it.
+// on: false is as through 0.15.0.
+export const POND_CARRY = { on: true };
+export const POND_CARRY_V1 = { on: false };
+export const setPondCarry = o => Object.assign(POND_CARRY, o);
 // Squalls (course 32, Backcountry; Jack 2026-12-13: gusts that push you, on one course, the same
 // every run). A gust is a band of wind across the hill on the way into a gate: it builds, peaks and
 // dies away as you ski through it, pushing you sideways (push, hill units a second at its peak).
@@ -582,10 +598,10 @@ export const setPond = o => Object.assign(POND, o);
 export const TIGHT = { edge: 2.2, lean: 0.6 };   // the fastest line: how near a gate's flags it passes
 export const POND_AIM = { on: true };   // the hint line holds the thumb still on the water
 export const POND_REF = 65;   // the hint line holds a straight line across a pond
-export const pondAt = (S, y = S.y) => (S.ponds || []).find(w => y >= w.y0 && y < w.y1) || null;
-export const onPond = (S, y = S.y) => !!pondAt(S, y);
+export const pondAt = (S, y = S.y, x = S.x) => (S.ponds || []).find(w => y >= w.y0 && y < w.y1 && inBand(w, 'pond', x, y)) || null;
+export const onPond = (S, y = S.y, x = S.x) => !!pondAt(S, y, x);
 // Where a creek runs at x: its middle, down the hill. It wanders, but crosses the line at c.y.
-export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.sin(c.x * 0.07 + c.ph));
+export const creekY = (c, x) => c.y + c.amp * (Math.sin(x * 0.07 + c.ph) - Math.sin(c.x * 0.07 + c.ph)) + creekBend(c, x);
 // The bridge a skier at x is on, or null.
 export const bridgeAt = (c, x) => c.bridges.find(b => Math.abs(x - b.x) <= b.half) || null;
 // The summit's legs, top to bottom (Jack, 2026-12-11: 24 felt samey).
@@ -686,8 +702,21 @@ export const timed = S => S.mode !== 'open';
 // you pick the gate whose pace it holds at (paces); past Blue the run starts right there.
 export const FREE = { cap: 55, paces: [[55, 'Blue'], [90, 'Black'], [160, 'Double black'], [700, 'Expert'], [1500, 'Extreme']] };
 export const freeOn = () => store.get('opt:slalom:free', false) === true;
-export const freePace = () => { const v = store.get('opt:slalom:freePace', FREE.cap) | 0; return FREE.paces.some(([n]) => n === v) ? v : FREE.cap; };
+// (its own key with the climb: a pick made before meant where to START, not where to climb to)
+export const freeKey = () => FREE_CLIMB.on ? 'opt:slalom:freeTo' : 'opt:slalom:freePace';
+export const freePace = () => { const d = FREE_CLIMB.on ? FREE_CLIMB.pick : FREE.cap, v = store.get(freeKey(), d) | 0; return FREE.paces.some(([n]) => n === v) ? v : d; };
 export const capOf = S => S.cap || FREE.cap;
+// The climb in a Free ride (Jack, 2026-12-17: "free ride on open hill should also rise in
+// difficulty to double black and stay there (like scored mode)"). Through 0.15.0 a Free ride
+// started right at the pace picked (past Blue) and never climbed. Now (on) it starts at the top
+// like a Scored run and climbs as one does, up to the pace you pick, then holds there; pick
+// (the pace it climbs to unless you've picked another) is Double black. rate: how many times
+// faster than a Scored run it climbs (1: the same, Double black by gate 160).
+export const FREE_CLIMB = { on: true, pick: 160, rate: 1 };
+export const FREE_CLIMB_V1 = { on: false, pick: 55, rate: 1 };
+export const setFreeClimb = o => Object.assign(FREE_CLIMB, o);
+// the gate whose pace the hill is at, gate n of a Free ride
+const freeN = (S, n) => Math.min(FREE_CLIMB.on ? n * FREE_CLIMB.rate : n, capOf(S));
 // OPEN_START (Jack, 2026-12-15, "your read" on the daily review): a Scored run on the Open hill
 // can start deeper, once your best has reached that far: at the pace of Blue (gate 30), Black
 // (gate 90) or Double black (gate 160). The gates above count toward the score, so a best stays a
@@ -739,7 +768,7 @@ export const OPEN_CLIMB_V1 = { ...OPEN_CLIMB, on: false };
 export const EXPERT = { on: true, from: 350, to: 1500, fast: 12, wide: 0.9, gusts: 2, push: 1.15, drift: 0.42, exit: 7, kick: 1, least: 15, most: 30, straight: 3, off: 0.2, turn: 0.55 };
 export const EXPERT_V1 = { ...EXPERT, on: false };
 export const setExpert = o => Object.assign(EXPERT, o);
-export const expertOf = (S, n) => (S.mode === 'open' && EXPERT.on ? clamp(((S.free ? Math.min(n, capOf(S)) : n) - EXPERT.from) / Math.max(1, EXPERT.to - EXPERT.from), 0, 1) : 0);
+export const expertOf = (S, n) => (S.mode === 'open' && EXPERT.on ? clamp(((S.free ? freeN(S, n) : n) - EXPERT.from) / Math.max(1, EXPERT.to - EXPERT.from), 0, 1) : 0);
 const mixX = (a, b, x) => a + (b - a) * x;
 // The Open hill's day (Jack, 2026-12-15: "I want everything in there"; then "it should rotate
 // through all light in logical order and duration"): it starts at first light and goes round,
@@ -773,21 +802,22 @@ export const setWells = o => Object.assign(WELLS, o);
 export const wellOf = t => t.kind === 'tree' && (WELLS.share >= 1 || hash01(t.x * 0.37 + t.y * 0.013 + 5.1) < WELLS.share);
 export const wellsOn = (S, n) => WELLS.on && S.mode === 'open' && n >= WELLS.from;
 // how far up the climb past Black (0 at gate 90, 1 at OPEN_CLIMB.to and on)
-export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp((Math.min(n, S.free ? capOf(S) : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
+export const climbOf = (S, n) => (S.mode === 'open' && OPEN_CLIMB.on ? clamp(((S.free ? freeN(S, n) : n) - 90) / (OPEN_CLIMB.to - 90), 0, 1) : 0);
 
 // How hard the hill is, from 0 (course 1) to 1 (course 6) and on up to 1.35 (the Summit); the
 // open hill gets to 1 by gate 90, and then climbs on to Double black (OPEN_CLIMB).
 export function grade(S, n) {
-  if (S.free) n = Math.min(n, capOf(S));   // free ride: the hill settles at the pace you picked
-  const u = climbOf(S, n);
+  const raw = n;
+  if (S.free) n = freeN(S, n);   // free ride: the hill climbs to the pace you picked and settles there
+  const u = climbOf(S, raw);
   const t = timed(S) ? hardness(S) : Math.min(1, n / 90) + u * (OPEN_CLIMB.top - 1);
   const extra = S.mode !== 'open' ? 0 : OPEN_CLIMB.on ? u * OPEN_CLIMB.fast : Math.min(14, Math.max(0, n - 90) * 0.1);
-  const x = expertOf(S, n), more = x * EXPERT.fast;   // (past the climb: faster, but the gates no further apart)
+  const x = expertOf(S, raw), more = x * EXPERT.fast;   // (past the climb: faster, but the gates no further apart)
   const wide = (S.mode === 'open' && OPEN_CLIMB.on ? 1 - u * (1 - OPEN_CLIMB.wide) : 1) * (1 - x * (1 - EXPERT.wide));
   // the narrowing courses: gates go from a little wider than usual to much narrower
   const narrow = (S.sig === 'narrowing' || S.sig === 'narrows') && S.count ? 1.15 - 0.4 * Math.min(1, n / (S.count - 1)) : 1;
   // a frozen lake on the Open hill is flat: across it you go no faster than Blue (STRETCH.lake)
-  const flat = S.lakes && S.lakes.some(l => n >= l.n0 && n <= l.n1) ? STRETCH.lake : Infinity;
+  const flat = S.lakes && S.lakes.some(l => raw >= l.n0 && raw <= l.n1) ? STRETCH.lake : Infinity;
   return { t, x, speed: Math.min(flat, 40 + 28 * t + extra + more + (S.fast || 0)), width: (22 - 6 * Math.min(1, t) - 3 * Math.max(0, t - 1)) * (S.wide || 1) * wide * narrow,
     swing: (11 + 11 * Math.min(1, t) + 6 * Math.max(0, t - 1)) * (S.swingx || 1), dy: (56 + 8 * t + extra * 0.8) * (S.dyx || 1) };
 }
@@ -807,7 +837,8 @@ function distToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - ax - u * dx, py - ay - u * dy);
 }
 export const r1 = v => Math.round(v * 10) / 10;
-export const inPatch = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1 && !(p.cut && x > p.cut[0] && x < p.cut[1]);
+// (NATURE: a patch's outline is nature's, lobed and turned, the same one the drawing paints)
+export const inPatch = (p, x, y) => blobIn(p, x, y) && !(p.cut && x > p.cut[0] && x < p.cut[1]);
 
 // A tree chute's lane (CHUTE): from the gate above to this one, its middle bending out by bow and
 // back, its half width (to the trunks' middles) closing from d0 to d1 down its lower part.
@@ -1343,7 +1374,7 @@ export function addGate(S) {
     if (keep.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if (G.slide && G.slide.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
     if (S.bankClear && S.bankClear.some(([kx, ky, near]) => Math.hypot(kx - ox, ky - oy) < near)) continue;
-    if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear)) continue;          // where a cornice's flyers land
+    if ((S.cornices || []).some(c => oy > c.y - 3 && oy < c.clear + (NATURE.on ? NATURE.lip : 0))) continue;          // where a cornice's flyers land (its edge wanders down: NATURE)
     if ((S.ridges || []).some(r => oy > r.y0 - 4 && oy < r.y1 + 4)) continue;           // beside a ridge is the drop
     if ((S.creeks || []).some(c => Math.abs(oy - creekY(c, ox)) < c.h + 4)) continue;     // nor in or on the edge of a creek
     if ((S.ponds || []).some(w => oy > w.y0 - 5 && oy < w.y1 + 5)) continue;              // nor in a pond or on its shore
@@ -1396,7 +1427,8 @@ export function newRun(mode, course, seed, spec = null) {
     if (OPEN_DAY.on) { S.light = 'cycle'; Object.assign(S, lightOf2(S)); }
     // a deeper start (OPEN_START): the hill as it is that far down, its first gate where the top's is
     // a Free ride (FREE): its pace held, and past Blue it starts right there
-    if (spec && spec.free) { S.free = true; S.cap = spec.cap || FREE.cap; if (S.cap > FREE.cap) spec = { ...spec, from: S.cap }; }
+    // (FREE_CLIMB: from the top, climbing to it; as through 0.15.0, starting right at it)
+    if (spec && spec.free) { S.free = true; S.cap = spec.cap || FREE.cap; spec = { ...spec, from: spec.from || (!FREE_CLIMB.on && S.cap > FREE.cap ? S.cap : 0) }; }
     const from = spec && spec.from > 0 ? spec.from | 0 : 0;
     if (from) { S.from = from; S.gen.n = from; S.gen.y = START - grade(S, from).dy; }
     if (LOOK.on) lookFeed(S); else while (S.gen.y < 320) addGate(S);
@@ -1564,7 +1596,12 @@ export function lookFeed(S) {
   if (!S.started) while (S.gen.y < S.y + LOOK.ahead && n++ < 400) lookChunk(S, true);
 }
 // A set course is the same every time: its seed is its number.
-export const newCourse = n => newRun('course', n, 7919 * n + 101);
+export const newCourse = n => {
+  const S = newRun('course', n, 7919 * n + 101);
+  // (a course whose natural shapes are another seed's, to ski clean on the hint line: SHAPE_SEEDS)
+  if (SHAPE_SEEDS[n]) for (const k of ['patches', 'ponds', 'slush', 'flats', 'walls']) for (const p of S[k] || []) p.ns = SHAPE_SEEDS[n];
+  return S;
+};
 
 // The course of the day (`day` is a date as a number, 20261208), like a newspaper puzzle:
 // easiest on Monday and hardest on Sunday. Weekdays draw
