@@ -362,3 +362,65 @@ html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
 /* Tips scrolling under the tabs no longer peek out at their sides and corners. */
 .dialog.page .levels::before { content: ''; position: absolute; inset: -6px -40px -6px; z-index: -1; background: var(--snow, #f7f9fb); pointer-events: none; }
 @media (prefers-color-scheme: dark) { .dialog.page .levels::before { background: #141c26; } }
+
+/* ---------- TIDY (Jack, 2026-12-17): less on the start and finish cards, and things you can tap
+   look tappable. Each dial is a class on <html>: td-<dial>-<value> (js/games/slalomtidy.js). ---------- */
+
+/* the start card's one goal line (TIDY.goals 'next') */
+.sl-goal { display: flex; flex-direction: column; align-items: center; gap: 1px; margin: 2px 0 0 !important; text-align: center; }
+.sl-goal-k { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.sl-goal-v { font-size: 15.5px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* while a start card is up: the top bar's zeros (bar) and the bottom's Retry and Hint (tools) step back */
+html.td-bar-hide.sl-carded .status > * { visibility: hidden; }
+html.td-tools-courses.sl-carded .tools .tool:not([data-tool="runs"]) { visibility: hidden; }
+
+/* Practice as a real button: white, a firm outline, a target on it */
+.sl-prac-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 300px); height: 44px; margin: 4px auto 0;
+  background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; color: var(--ink); font: 600 15.5px/1 Jost, system-ui, sans-serif;
+  box-shadow: 0 1px 0 #16263a1f, 0 2px 8px #16263a14; cursor: pointer; }
+.sl-prac-btn svg { flex: none; color: var(--race, #c8322a); }
+.sl-prac-btn:active { background: #16263a12; transform: translateY(1px); box-shadow: none; }
+.sl-finish .sl-prac-btn { display: flex; }
+
+/* primary 'red': the one main button on a card is racing red, like GO */
+html.td-primary-red .btn.primary { background: #c8322a; border-color: #c8322a; color: #fff; font-weight: 700; }
+html.td-primary-red .btn.primary:active { background: #a8271f; }
+
+/* second 'raised': other buttons are white with a firm outline and a slight lift */
+html.td-second-raised .dialog .btn:not(.primary), html.td-second-raised .sl-prac-spot {
+  background: #fff; border: 1.5px solid var(--ink); color: var(--ink); font-weight: 600; box-shadow: 0 1px 0 #16263a1f, 0 2px 8px #16263a14; }
+html.td-second-raised .dialog .btn:not(.primary):active, html.td-second-raised .sl-prac-spot:active { background: #16263a12; box-shadow: none; transform: translateY(1px); }
+
+/* info 'flat': what you can't tap has no outline and no button colours */
+html.td-info-flat .sl-chips:not(.sl-marks) .sl-chip { border: 0; background: none; padding: 0 3px; opacity: .8; }
+html.td-info-flat .sl-chips:not(.sl-marks) .sl-chip.done { background: none; color: #8a6a1f; opacity: 1; font-weight: 600; }
+html.td-info-flat .sl-chips .sl-chip:not(.done) i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: none; opacity: .45; font-size: 0; display: inline-block; }
+html.td-info-flat .sl-rung.you { background: #16263a12; color: var(--ink); font-weight: 600; }
+html.td-info-flat .sl-rung.you small { font-weight: 400; }
+html.td-info-flat .sl-rung.next { box-shadow: inset 3px 0 0 #c8322a; border-radius: 4px 9px 9px 4px; }
+html.td-info-flat .sl-prac-line { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* toolbar 'tabs': the bottom row is a tab bar, an icon over each word, so it doesn't look like a card's buttons */
+html:not(.td-toolbar-tabs) .tools .tool .tool-face { display: none; }
+html.td-toolbar-tabs .tools { padding-top: 3px; }
+html.td-toolbar-tabs .tool { flex-direction: column; gap: 3px; height: 50px; border: 0; background: none; font-size: 11.5px; font-weight: 600; letter-spacing: .03em; border-radius: 10px; }
+html.td-toolbar-tabs .tool .tool-face svg { width: 24px; height: 24px; }
+html.td-toolbar-tabs .tool:disabled { visibility: hidden; }
+
+/* seg 'knob': the picked choice in a row is a white knob on the tray (a setting), not a red button (an action) */
+html.td-seg-knob .sheet-seg button[aria-pressed="true"], html.td-seg-knob .set-speed button[aria-checked="true"] {
+  background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 4px #00000038, 0 0 0 .5px #0000001f; }
+
+/* sheet 'solid': the ••• menu covers what's behind it, so its title isn't doubled by the card's */
+html.td-sheet-solid .scrim.felt { background: #0f1a2b; }
+
+@media (prefers-color-scheme: dark) {
+  .sl-prac-btn { background: #223142; border-color: #e9eef2b3; color: #e9eef2; box-shadow: none; }
+  html.td-second-raised .dialog .btn:not(.primary), html.td-second-raised .sl-prac-spot { background: #223142; border-color: #e9eef2b3; color: #e9eef2; box-shadow: none; }
+  html.td-primary-red .btn.primary { background: #c8322a; border-color: #c8322a; color: #fff; }
+  html.td-info-flat .sl-rung.you { background: #ffffff1a; color: #e9eef2; }
+  html.td-seg-knob .sheet-seg button[aria-pressed="true"], html.td-seg-knob .set-speed button[aria-checked="true"] { background: #4a5d72; color: #fff; }
+  .sl-goal-v { color: #e9eef2; }
+}
+html.sl-night .sl-goal-v { color: inherit; }

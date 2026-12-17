@@ -32,6 +32,7 @@ export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustL
 export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
 import * as CARD from './slalomcards.js';
+import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
   BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
@@ -43,7 +44,7 @@ import { WILD, fogAt } from './slalomwild.js';
 import { wildLoad, wildSound } from './slalomwildsound.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
-  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, count, countPace, courseKey, courseName, dailyLine,
+  VIBE, VIEW, assistSpeed, atOf, before, challengeDone, challengeOf, medalTime, count, countPace, courseKey, courseName, dailyLine,
   dailyStats, dateOf, feelsOf, flowOf, fmtRun, gapShows, gateIndexAt, ghostKeyOf, ghostPlace,
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
@@ -56,6 +57,7 @@ export * from './slalomski.js';
 export * from './slalomscore.js';
 export * from './slalomwild.js';
 export * from './slalomvisits.js';
+export * from './slalomtidy.js';
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -73,6 +75,21 @@ export function goButton(node) {
   i.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg><span>GO</span>';
   return i;
 }
+
+// TIDY.ladder 'next': only your run and the next medal you don't hold (or, holding them all, the top one)
+function nextRungs(L) {
+  let k = L.rungs.findIndex(q => q.next);
+  if (k < 0) k = 0;
+  const one = [L.rungs[k]];
+  return [one, { ...L.you, at: L.you.at <= k ? 0 : 1 }];
+}
+// TIDY.toolbar 'tabs': the bottom buttons as a tab bar, an icon over each word (hidden otherwise)
+const TOOL_FACE = {
+  retry: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4.5V8h3.5"/></g></svg>',
+  hint: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="7" cy="5" r="1.6"/><circle cx="9.5" cy="9" r="1.6"/><circle cx="13" cy="12.5" r="1.6"/><circle cx="15" cy="16.5" r="1.6"/><circle cx="14" cy="20.5" r="1.6"/></g></svg>',
+  courses: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 19.5 9 8l3.5 6 2.5-3.5 6.5 9z"/><path d="M7.4 10.8 9 12l1.6-1.4"/></g></svg>',
+};
+const PRAC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>';
 
 export default class Slalom {
   constructor(ctx) {
@@ -112,10 +129,11 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
+      onGo: () => { this.banner.hide(); this.carded(false); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
     goButton(this.banner.node);
+    tidyClasses();
 
     // PAUSE: a button at the top right of the slope while you ski (it keeps its touches: the
     // slope steers from any other)
@@ -158,9 +176,9 @@ export default class Slalom {
 
   start() {
     this.shell.tools([
-      { id: 'new', label: 'Retry', onTap: () => (timed(this.S) ? this.newRun() : this.askNew()) },
-      { id: 'hint', label: 'Hint', onTap: () => this.showHint() },
-      { id: 'runs', label: 'Courses', onTap: () => this.pickRun() },
+      { id: 'new', label: 'Retry', face: TOOL_FACE.retry, onTap: () => (timed(this.S) ? this.newRun() : this.askNew()) },
+      { id: 'hint', label: 'Hint', face: TOOL_FACE.hint, onTap: () => this.showHint() },
+      { id: 'runs', label: 'Courses', face: TOOL_FACE.courses, onTap: () => this.pickRun() },
     ]);
     upgradeSaves();
     const saved = store.get('save:slalom');
@@ -274,7 +292,7 @@ export default class Slalom {
     const S = this.S, s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
       if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like, at the pace you pick.';
-      return `${CHANCES} chances: a missed gate or a fall uses one.${S.from ? ` The ${fmtNum(S.from)} gates above count toward your score.` : ''}`;
+      return `${tell('chances', CHANCES)}${S.from ? ` The ${fmtNum(S.from)} gates above count toward your score.` : ''}`;
     }
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
     const feat = S.feat || [];
@@ -282,18 +300,37 @@ export default class Slalom {
       const more = dailyLine(s, S.day);
       return `${weekdayName(S.day)}, ${dateOf(S.day)}. Plays like ${RUNS[likeOf(S.day)]}: ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}${more ? ' ' + more : ''}`;
     }
-    const sig = SIGS[sigOf(S.course)];
-    const chal = '';
-    return `${S.gates.length} gates. ${sig.how}${best}${chal}`;
+    const key = sigOf(S.course), sig = SIGS[key], shot = CARD.SHOTS[key];
+    // TIDY.count: "16 gates." (the top bar says it); TIDY.words: the course's sentence, or (auto)
+    // only when its picture has no words of its own
+    const count = TIDY.count === 'cut' ? '' : `${S.gates.length} gates. `;
+    const words = TIDY.words === 'cut' || (TIDY.words === 'auto' && shot && (shot.words || shot.steps)) ? '' : sig.how;
+    return `${count}${words}${best}`.trim();
   }
 
   showBanner() {
     const S = this.S;
-    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.hintState(); return; }
-    if (S.started) this.banner.show('Paused', 'The skier is waiting.');
-    else if (S.practice) this.banner.show('Practice', 'Nothing counts here: no medal, no best time.');
+    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.carded(false); this.hintState(); return; }
+    if (S.started) this.banner.show('Paused', tell('paused'));
+    else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    this.carded(!S.started);
     this.hintState();
+  }
+  // TIDY.bar / TIDY.tools: while a start card is up, the top bar's zeros and the bottom's Retry and
+  // Hint (which do nothing there) step back (css/theme.css html.sl-carded)
+  carded(on) {
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-carded', !!on);
+  }
+  // TIDY.goals 'next': one line on the start card, the one thing to aim for next here
+  goalLine(S, s) {
+    const have = s.medal || 0, top = topMedal(), c = S.mode === 'course' ? challengeOf(S) : null;
+    if (have < top) {
+      const m = have + 1, clean = m === 4 ? ', every gate and no falls' : m >= CLEAN.gates ? ', every gate' : '';
+      return `${MEDALS[m]}: ${fmtRun(medalTime(S, m))}${clean}`;
+    }
+    if (c && !s.challenge) return 'Challenge: ' + c.text.charAt(0).toLowerCase() + c.text.slice(1);
+    return s.bestTime != null ? `Beat your best: ${fmtRun(s.bestTime)}` : '';
   }
   // The start card's own pieces: the new thing in a moving picture, and the goals.
   introMore() {
@@ -306,7 +343,12 @@ export default class Slalom {
     // as tall as the phone allows: 200 px, less on a short screen, so the whole card fits
     const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
     box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
-    box.append(CARD.chips(goalChips(S, statsOf(S.mode, S.course))));
+    const s = statsOf(S.mode, S.course);
+    if (TIDY.goals === 'four') box.append(CARD.chips(goalChips(S, s)));
+    else if (TIDY.goals === 'next') {
+      const g = this.goalLine(S, s);
+      if (g) box.append(el('p', { class: 'sl-goal' }, el('span', { class: 'sl-goal-k', text: 'Your goal' }), el('span', { class: 'sl-goal-v', text: g })));
+    }
     return box;
   }
   // OPEN_START: where a Scored run on the Open hill starts (kept), if your best still reaches it
@@ -544,7 +586,7 @@ export default class Slalom {
       if (e.flow) sound.play('glow');
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
-        this.shell.toast(SKIM.grip < 1 ? 'Too slow, so you sank. Finish your turn early and come onto the water fast, already on your line.' : 'Too slow, so you sank. Finish your turn before the water, then hold your thumb still until you’re across.');
+        this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
       // the Open hill's wild things (slalomwildsound.js)
@@ -657,7 +699,10 @@ export default class Slalom {
   practiceLine(S, falls = [], say = null) {
     const first = spotsOf(S, falls)[0];
     const words = say || (first ? 'Practice ' + first.label.charAt(0).toLowerCase() + first.label.slice(1) : 'Practice a part');
-    const b = el('button', { type: 'button', class: 'sl-prac-line' }, words, el('span', { class: 'sl-chev', 'aria-hidden': 'true', text: '›' }));
+    // TIDY.practice 'button': a real button with a target on it, not a grey line
+    const b = TIDY.practice === 'button'
+      ? el('button', { type: 'button', class: 'btn sl-prac-btn', html: PRAC_ICON }, words)
+      : el('button', { type: 'button', class: 'sl-prac-line' }, words, el('span', { class: 'sl-chev', 'aria-hidden': 'true', text: '›' }));
     b.addEventListener('click', () => {
       const pick = this.practicePick(S, falls);
       pick.classList.add('sl-prac-sheet');
@@ -668,7 +713,7 @@ export default class Slalom {
       if (head) head.remove();
       const say = pick.querySelector('.sl-strip-say');
       if (say) say.textContent = 'Or drag to any spot';
-      this.shell.dialog({ title: 'Practice', text: 'Pick a part. You start just above it, already moving. No medal, nothing counts.', node: pick, center: true, shut: true, actions: [] });
+      this.shell.dialog({ title: 'Practice', text: tell('practiceSheet'), node: pick, center: true, shut: true, actions: [] });
     });
     return b;
   }
@@ -678,8 +723,8 @@ export default class Slalom {
     const from = S.practice, n = S.gates.length, of = n - from + 1, made = S.made - (from - 1);
     const clean = !S.missed && !S.falls;
     this.shell.dialog({
-      title: clean ? 'Every gate, no falls!' : 'Practice done',
-      text: `${made} of ${of} gates made.`,
+      title: clean ? 'Every gate, no falls!' : tell('practiceDone'),
+      text: tell('practiceMade', made, of),
       node: this.practiceLine(S, this.falls, 'Practice another part'), nodeFirst: false,
       center: true,
       rows: [
@@ -744,13 +789,16 @@ export default class Slalom {
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun));
-        { const L = ladderOf(S, rec.stats); bits.push(CARD.ladder(L.rungs, L.you, fmtRun)); }
+        { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
         const at = atOf(rec.medal > 0 ? have : 0);
-        if (S.mode === 'course') { const c = CARD.chips(goals.map(q => (/^Gold /.test(q.text) ? { ...q, text: 'Gold' } : q)), false, fresh, at); c.classList.add('sl-marks'); bits.push(c); }
-        bits.push(this.practiceLine(S, this.falls));
+        // TIDY.marks 'fresh': a goal shows here only the run you win it
+        const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
+        if (S.mode === 'course' && marks.length) { const c = CARD.chips(marks.map(i => (/^Gold /.test(goals[i].text) ? { ...goals[i], text: 'Gold' } : goals[i])), false, marks.map(i => fresh[i]), at); c.classList.add('sl-marks'); bits.push(c); }
+        // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
+        if (TIDY.practice !== 'button' || S.missed || S.falls) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
-          title: rec.best ? 'New best!' : clean ? 'Every gate, no falls!' : `${nameOf(S.mode, S.course)} finished`,
+          title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,
           text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, nextGoal(S, rec.stats, true)].filter(Boolean).join(' '),
           center: true,
@@ -759,7 +807,7 @@ export default class Slalom {
           ],
           // (FINISH: Close is a ✕ in the corner, Retry and Next side by side, kept in sight)
           shut: true, stick: true,
-          ...(this.homeTip() ? { fine: HOME_TIP } : {}),
+          ...(TIDY.tip !== 'cut' && this.homeTip() ? { fine: HOME_TIP } : {}),
           actions: [
             { label: 'Retry', primary: !more && !toOpen, onTap: () => this.newRun() },
             ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
@@ -772,11 +820,11 @@ export default class Slalom {
         // to your best, the goals as quiet marks, Retry
         const score = openScore(S), was = rec.was;
         const big = el('div', { class: 'sl-big' }, el('div', { class: 'sl-time', text: `${fmtNum(score)} gates` }),
-          el('div', { class: 'sl-vs' + (rec.best ? ' up' : ''), text: was == null ? 'Your first run here' : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates` }));
+          el('div', { class: 'sl-vs' + (rec.best ? ' up' : ''), text: was == null ? tell('openFirst') : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates` }));
         const bits = [big];
         if (rec.goals && rec.goals.length) { const c = CARD.chips(rec.goals.map(g => ({ text: g.text, done: g.done }))); c.classList.add('sl-marks'); bits.push(c); }
         this.shell.dialog({
-          title: rec.best ? 'New best!' : 'Run over',
+          title: rec.best ? 'New best!' : tell('runOver'),
           node: el('div', { class: 'sl-finish' }, ...bits), nodeFirst: true,
           text: rec.level ? `All three goals done! New goals are on the start card.` : '',
           center: true,

@@ -1,6 +1,7 @@
 // Slalom's scoring and progress: medals, goals and challenges, the top bar and card data, saved
 // stats, which runs are open, the map's signs, ghosts and practice. Rules only, apart from
 // reading saved stats. (Split from slalom.js, 2026-12-15.)
+import { say } from './slalomtidy.js';
 import { fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import {
@@ -87,23 +88,23 @@ export function nextGoal(S, s, ladder = false) {
   if (!timed(S)) return '';
   if (ladder) {                    // the ladder shows the medals: say only what it doesn't
     const c = challengeOf(S);
-    if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Challenge: ${c.text.toLowerCase()}.`;
-    return (s.medal || 0) >= topMedal() ? 'Everything here is done. Beat your best.' : '';
+    if (c && !s.challenge && !c.ok(S, S.tally || {})) return say('challengeNext', c.text.toLowerCase());
+    return (s.medal || 0) >= topMedal() ? say('allDone') : '';
   }
   const t = total(S), have = s.medal || 0, top = topMedal();
-  if (S.missed && have < 3 && missedOut(S, 3) && t <= medalTime(S, 3)) return `Next: gold. You were fast enough, so do it again with every gate.`;
-  if (S.missed) return `Next: every gate. You missed ${S.missed} (+${S.missed * PENALTY} s).`;
-  if (S.falls && !s.noFalls) return 'Next: a run with no falls.';
+  if (S.missed && have < 3 && missedOut(S, 3) && t <= medalTime(S, 3)) return say('nextGoldClean');
+  if (S.missed) return say('nextGates', S.missed, S.missed * PENALTY);
+  if (S.falls && !s.noFalls) return say('nextNoFalls');
   if (have === 3 && top === 4 && slowed(S) && !dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough: now at full game speed (Settings).';
   if (have === 3 && top === 4 && dirty(S) && t <= medalTime(S, 4)) return 'Next: Diamond. You were fast enough, so do it again with every gate and no falls.';
   if (have < top) {
     const m = have + 1, gap = Math.round((t - medalTime(S, m)) * 10) / 10;
-    if (gap > 0 && gap <= 3) return `Next: ${MEDALS[m].toLowerCase()}, ${gap.toFixed(1)} s faster.`;
+    if (gap > 0 && gap <= 3) return say('nextClose', MEDALS[m].toLowerCase(), gap.toFixed(1));
   }
   const c = challengeOf(S);
   if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.`;
   if (have < top) return `Next: ${MEDALS[have + 1].toLowerCase()} at ${fmtRun(medalTime(S, have + 1))}.`;
-  return 'Everything here is done. Beat your best.';
+  return say('allDone');
 }
 // Open hill goals: three at a time, each a little harder at each level.
 const OPEN_GOALS = [
@@ -270,9 +271,9 @@ export function ladderOf(S, s) {
   const gap = m => Math.max(0.01, Math.round((t - medalTime(S, m)) * 100) / 100);
   const need = m => {
     const slow = t > medalTime(S, m), clean = m === 4 && dirty(S), gates = m < 4 && missedOut(S, m);
-    if (!slow && m === 4 && !clean && slowed(S)) return 'Fast enough: now at full game speed';
-    if (!slow) return clean ? 'Fast enough: now every gate, no falls' : gates ? 'Fast enough: now every gate' : '';
-    return `${gap(m).toFixed(2)} s faster` + (m === 4 ? ', with every gate and no falls' : m >= CLEAN.gates && S.missed ? ', with every gate' : '');
+    if (!slow && m === 4 && !clean && slowed(S)) return say('fastEnoughSpeed');
+    if (!slow) return clean ? say('fastEnoughClean') : gates ? say('fastEnough') : '';
+    return say('away', gap(m).toFixed(2)) + (m === 4 ? ', with every gate and no falls' : m >= CLEAN.gates && S.missed ? ', with every gate' : '');
   };
   const rungs = [];
   for (let m = top; m >= 1; m--) rungs.push({ m, time: medalTime(S, m), held: have >= m, next: m === next, need: m === next ? need(m) : '', note: '' });

@@ -489,6 +489,7 @@ function setTools(defs) {
     }
     node.hidden = !!d.hidden;
     if (d.disabled) node.disabled = true;
+    node.dataset.tool = d.id;
     toolMap.set(d.id, node);
     toolsEl.append(node);
   }
