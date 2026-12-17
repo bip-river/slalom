@@ -132,7 +132,7 @@ export function severity(S, m, hard, x, y) {
 
 // The hit, as the sounds and haptics read it (the sound thread's fields, 2026-12-17).
 const hitOf = (what, m, sev, outcome, extra = {}) => ({
-  what, speed: Math.round(m.v * 10) / 10, force: Math.round(clamp(sev, 0, 1) * 100) / 100, glance: m.square < 0.35,
+  what, speed: Math.round(m.v * 10) / 10, force: Math.round(clamp(sev, 0, 1) * 100) / 100, glance: m.square < 0.35, square: Math.round(clamp(m.square, 0, 1) * 100) / 100,
   size: extra.size ?? 1, side: m.side, outcome, knocked: !!extra.knocked, sev: Math.round(sev * 100) / 100,
 });
 
