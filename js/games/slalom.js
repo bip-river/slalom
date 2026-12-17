@@ -23,6 +23,7 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
+import { actionSound } from './slalomsfx.js';
 import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
@@ -564,8 +565,6 @@ export default class Slalom {
         // In a Score: a gate made is a sound of the run on its side (Slalom is not a conductor
         // game), and a course's last gate is a landmark. A miss is its own soft sound.
         if (!e.made) this.missAt = S.time;
-        if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
-        else sound.play('gatemiss');
         sound.progress(progress(S));
         // (a miss shows its own red chip, not a green "ahead" against the ghost)
         if (this.ghostMode !== 'off' && this.ghost && e.made) {
@@ -576,14 +575,10 @@ export default class Slalom {
           }
         }
       }
-      if (e.jump) { sound.play('skijump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
-      if (e.land) sfx('land', e.zone ? { gain: 0.75, rate: 1.08 } : { gain: 1, rate: 0.92 });
-      if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
-      if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10 }); }
-      if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
-      if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
-      if (e.edge) sound.play('brush', { side: e.side });
-      if (e.flow) sound.play('glow');
+      if (e.jump) this.trail.push({ gap: true, x: S.x, y: S.y });
+      if (e.fall) { this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10 }); }
+      // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
+      actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
         this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');

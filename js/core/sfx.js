@@ -18,11 +18,35 @@ import { switches } from './switches.js';
 import { haptics } from './haptics.js';
 
 export const SFX = ['carve', 'edge', 'swish', 'thwack', 'miss', 'fall', 'air', 'land', 'beep', 'go', 'finish', 'tick'];
+// Jack 2026-12-17: effects follow the action, by how fast, how hard and what was hit. These are
+// the extra recordings for that (tools/sfx/vary.py cuts them; sources.json says where each is
+// from), in families from light to hard: a light fall is a different, duller recording than a
+// hard one, not only a quieter copy. js/games/slalomsfx.js picks and layers them per event.
+export const VARIED = ['body1', 'body2', 'body3', 'tumble', 'slide', 'clatter1', 'clatter2', 'poletick', 'trunk1', 'trunk2', 'trunk3', 'treehit',
+  'needles', 'shake', 'twigs', 'snap', 'plop1', 'plop2', 'scrape', 'rock1', 'rock2', 'log1', 'log2', 'thud1', 'thud2', 'thud3', 'grunt', 'hooves',
+  'splash1', 'splash2', 'slush', 'skid'];
+// How the effects vary (the options page sets these; VARY.mode 'fixed' is the game as it was):
+//   fixed   one sound per kind of moment, always the same (0.18.0)
+//   shape   the same sound per kind, louder, brighter and heavier the harder or faster
+//   tiers   a lighter or heavier recording of that sound by how hard
+//   layers  tiers, plus what you hit (trunk, rock, log, an animal), skis clattering on a big
+//           fall, a slide as long as the slide, snow off the boughs after
+// range: how far it moves (0 none .. 1 full); jitter: a touch of pitch and level so the same hit
+// twice never sounds pasted (0 = exactly the same each time)
+// gain: all of the varied sounds together (layers stack, so a big fall stays near today's level)
+export const VARY = { mode: 'layers', range: 1, jitter: 0.02, gain: 0.8 };
+export function setVary(o = {}) { Object.assign(VARY, o); }
 // how loud each plays beside the music (the files are already evened out)
 // Jack 2026-12-16: effects too loud against the music. Short, bright hits read louder than
 // their measured level (and a phone speaker drops the music's bass), so they sit well under it.
 // These are Jack's own levels, set by ear in the preview's mixer on a phone speaker.
-export const LEVEL = { carve: 0.1, edge: 0.062, swish: 0.056, thwack: 0.119, miss: 0.119, fall: 0.139, air: 0.1, land: 0.127, beep: 0.111, go: 0.068, finish: 0.119, tick: 0.072 };
+export const LEVEL = { carve: 0.1, edge: 0.062, swish: 0.056, thwack: 0.119, miss: 0.119, fall: 0.139, air: 0.1, land: 0.127, beep: 0.111, go: 0.068, finish: 0.119, tick: 0.072,
+  // the varied recordings, each at the level of the sound it grows from (a family's light and hard
+  // takes are a few dB apart in the files themselves, on purpose)
+  body1: 0.139, body2: 0.139, body3: 0.139, tumble: 0.12, slide: 0.1, clatter1: 0.09, clatter2: 0.09, poletick: 0.08,
+  trunk1: 0.12, trunk2: 0.12, trunk3: 0.12, treehit: 0.11, needles: 0.09, shake: 0.09, twigs: 0.08, snap: 0.09, plop1: 0.1, plop2: 0.1,
+  scrape: 0.08, rock1: 0.11, rock2: 0.11, log1: 0.11, log2: 0.11, thud1: 0.13, thud2: 0.13, thud3: 0.13, grunt: 0.09, hooves: 0.1,
+  splash1: 0.1, splash2: 0.11, slush: 0.09, skid: 0.07 };
 // the carve: how loud and how open with speed (the game's speed units; a run goes 35 to 100)
 export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 4000, tau: 0.12 };
 // ...and with the turn (Jack: the hiss got tiring): it swells as the skis carve and drops to
@@ -42,7 +66,7 @@ export function load() {
   if (loading || typeof fetch === 'undefined') return loading;
   const o = sound.toyOut();
   if (!o) return null;
-  loading = Promise.all(SFX.map(async name => {
+  loading = Promise.all(SFX.concat(VARIED).map(async name => {
     try {
       const r = await fetch(URL_OF(name));
       if (!r.ok) return;
@@ -54,7 +78,9 @@ export function load() {
   return loading;
 }
 
-// One sound: { pan -1..1, gain (times its level), rate (playback speed), delay (s) }
+// One sound: { pan -1..1, gain (times its level), rate (playback speed), delay (s),
+// lp (a low-pass in Hz: a softer hit is duller), dur (stop after this long, easing out the way a
+// slide slows: loudest at first, fading as it stops), loop (loop the file for dur) }
 export function play(name, o = {}) {
   const b = bufs.get(name), dst = out();
   if (!dst) return;
@@ -63,11 +89,22 @@ export function play(name, o = {}) {
     const { ac } = dst, t = ac.currentTime + 0.005 + (o.delay || 0);
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = b; if (o.rate) src.playbackRate.value = o.rate;
-    g.gain.value = LEVEL[name] * (o.gain ?? 1);
+    if (o.loop) { src.loop = true; src.loopStart = 0.03; src.loopEnd = b.duration - 0.03; }
+    const level = LEVEL[name] * (o.gain ?? 1);
+    g.gain.value = level;
+    let head = g;
+    if (o.lp && o.lp < 16000) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; f.connect(g); head = f; }
     let tail = g;
     if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
-    src.connect(g); tail.connect(dst.out);
+    src.connect(head); tail.connect(dst.out);
+    if (o.dur) {
+      // a slide slowing evenly: its loudness falls with the speed (a curve), gone at the stop
+      const n = 12;
+      g.gain.setValueAtTime(level, t);
+      for (let i = 1; i <= n; i++) { const k = i / n; g.gain.linearRampToValueAtTime(level * Math.pow(1 - k, 1.6), t + o.dur * k); }
+    }
     src.start(t);
+    if (o.dur) src.stop(t + o.dur + 0.05);
     heard[name] = (heard[name] || 0) + 1;
   } catch { /* a missed sound is not worth stopping the game for */ }
 }
@@ -112,6 +149,7 @@ sound.play = (name, opts = {}) => {
   if (!to && !SILENT.has(name)) return was(name, opts);
   haptics.heard(name);
   if (!to) return undefined;
+  if (opts.quiet) return undefined;     // felt only: slalomsfx.js plays its own sounds for it
   play(to, { pan: opts.side ? opts.side * 0.45 : 0 });
   return undefined;
 };

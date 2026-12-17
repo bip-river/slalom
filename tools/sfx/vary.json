@@ -1,0 +1,226 @@
+{
+ "note": "Slalom effects that vary with the action (2026-12-17): tools/sfx/vary.py cuts these from Freesound previews (CC0 only) into assets/sounds/sfx/<name>.mp3 (mono, 96k).",
+ "sounds": {
+  "675895": {
+   "title": "S29-30 Body falls in hard snow.wav",
+   "author": "craigsmith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/675895/",
+   "preview": "https://cdn.freesound.org/previews/675/675895_2524442-hq.mp3",
+   "clips": [
+    "body1",
+    "body2",
+    "body3"
+   ]
+  },
+  "775014": {
+   "title": "Snow - Collapse and fall",
+   "author": "Vrymaa",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/775014/",
+   "preview": "https://cdn.freesound.org/previews/775/775014_13973196-hq.mp3",
+   "clips": [
+    "tumble",
+    "slide"
+   ]
+  },
+  "411598": {
+   "title": "080326-002 ski poles.wav",
+   "author": "whertigo",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/411598/",
+   "preview": "https://cdn.freesound.org/previews/411/411598_1093880-hq.mp3",
+   "clips": [
+    "clatter1",
+    "clatter2",
+    "poletick"
+   ]
+  },
+  "550918": {
+   "title": "FXSaSc Wood Tree Trunk Impact Ground Forest 5 Variants",
+   "author": "Profispiesser",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/550918/",
+   "preview": "https://cdn.freesound.org/previews/550/550918_6667441-hq.mp3",
+   "clips": [
+    "trunk1",
+    "trunk2",
+    "trunk3"
+   ]
+  },
+  "751711": {
+   "title": "Tree Hit - Skier Tree Impact (Variation 3 of 3)",
+   "author": "el_boss",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/751711/",
+   "preview": "https://cdn.freesound.org/previews/751/751711_9129912-hq.mp3",
+   "clips": [
+    "treehit"
+   ]
+  },
+  "538891": {
+   "title": "Pine tree branch light leaves move.wav",
+   "author": "AGFX",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/538891/",
+   "preview": "https://cdn.freesound.org/previews/538/538891_50975-hq.mp3",
+   "clips": [
+    "needles"
+   ]
+  },
+  "733731": {
+   "title": "Shaking, wiggling tree/bush branches 005",
+   "author": "Simonus18",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/733731/",
+   "preview": "https://cdn.freesound.org/previews/733/733731_8378872-hq.mp3",
+   "clips": [
+    "shake"
+   ]
+  },
+  "683793": {
+   "title": "Twigs Breaking",
+   "author": "Elements-Library",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/683793/",
+   "preview": "https://cdn.freesound.org/previews/683/683793_14876768-hq.mp3",
+   "clips": [
+    "twigs"
+   ]
+  },
+  "695976": {
+   "title": "snaping branches.wav",
+   "author": "wniebelski",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/695976/",
+   "preview": "https://cdn.freesound.org/previews/695/695976_924574-hq.mp3",
+   "clips": [
+    "snap"
+   ]
+  },
+  "116136": {
+   "title": "Snow falling from the trees 2-12-2010.mp3",
+   "author": "Barbamiz",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/116136/",
+   "preview": "https://cdn.freesound.org/previews/116/116136_2057442-hq.mp3",
+   "clips": [
+    "plop1",
+    "plop2"
+   ]
+  },
+  "667283": {
+   "title": "Stone Scrape 2",
+   "author": "alegemaate",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/667283/",
+   "preview": "https://cdn.freesound.org/previews/667/667283_2531187-hq.mp3",
+   "clips": [
+    "scrape"
+   ]
+  },
+  "179360": {
+   "title": "Small Rock and Stone Hits 2.wav",
+   "author": "lolamadeus",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/179360/",
+   "preview": "https://cdn.freesound.org/previews/179/179360_544580-hq.mp3",
+   "clips": [
+    "rock1",
+    "rock2"
+   ]
+  },
+  "521675": {
+   "title": "Impact: Wood 10 - Log Impact",
+   "author": "Sheyvan",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/521675/",
+   "preview": "https://cdn.freesound.org/previews/521/521675_3248005-hq.mp3",
+   "clips": [
+    "log1",
+    "log2"
+   ]
+  },
+  "669883": {
+   "title": "Various Thuds",
+   "author": "SnowFightStudios",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/669883/",
+   "preview": "https://cdn.freesound.org/previews/669/669883_12064174-hq.mp3",
+   "clips": [
+    "thud1",
+    "thud2"
+   ]
+  },
+  "332668": {
+   "title": "big thud2.wav",
+   "author": "Reitanna",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/332668/",
+   "preview": "https://cdn.freesound.org/previews/332/332668_950925-hq.mp3",
+   "clips": [
+    "thud3"
+   ]
+  },
+  "486554": {
+   "title": "Moose_Elk.mp3",
+   "author": "gleith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/486554/",
+   "preview": "https://cdn.freesound.org/previews/486/486554_2795485-hq.mp3",
+   "clips": [
+    "grunt"
+   ]
+  },
+  "434811": {
+   "title": "Hooves, Hard Muddy Surface / Layer 10",
+   "author": "kalhan",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/434811/",
+   "preview": "https://cdn.freesound.org/previews/434/434811_2161107-hq.mp3",
+   "clips": [
+    "hooves"
+   ]
+  },
+  "703511": {
+   "title": "Splash Recording 1.m4a",
+   "author": "JfishSoM",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/703511/",
+   "preview": "https://cdn.freesound.org/previews/703/703511_15240916-hq.mp3",
+   "clips": [
+    "splash1"
+   ]
+  },
+  "807961": {
+   "title": "splash 1",
+   "author": "Logicogonist",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/807961/",
+   "preview": "https://cdn.freesound.org/previews/807/807961_3797507-hq.mp3",
+   "clips": [
+    "splash2"
+   ]
+  },
+  "450856": {
+   "title": "ice drill pull out of hole gushy splash with slush and snow nice detail.wav",
+   "author": "kyles",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/450856/",
+   "preview": "https://cdn.freesound.org/previews/450/450856_612689-hq.mp3",
+   "clips": [
+    "slush"
+   ]
+  },
+  "667729": {
+   "title": "Snowboard_Sequence_Mono.wav",
+   "author": "Nox_Sound",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/667729/",
+   "preview": "https://cdn.freesound.org/previews/667/667729_9250976-hq.mp3",
+   "clips": [
+    "skid"
+   ]
+  }
+ }
+}
