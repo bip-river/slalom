@@ -15,6 +15,8 @@
 // Until those arrive, force comes from what the game knows today (the speed, a pole's squareness).
 import { sound } from '../core/sound.js';
 import { play, VARY } from '../core/sfx.js';
+import { under } from './slalomski.js';
+import { onSlush } from './slalomhill.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // a run's speed, 0 (crawling) .. 1 (flat out). Runs go about 10 to 60 in the game's units.
@@ -54,6 +56,22 @@ const ROCK = ['rock1', 'rock2'];
 const LOG = ['log1', 'log2'];
 const THUD = ['thud1', 'thud2', 'thud3'];
 const SPLASH = ['splash1', 'splash2'];
+// round 2: into a pond, dry and outdoors (a lake splash lighter, a big splash harder)
+const PLUNGE = ['plungeA', 'plungeB'];
+function plunge(f, o) {
+  const p = VARY.plunge || 'tiers';
+  if (p === 'old') hitT(SPLASH, f, o);
+  else if (p === 'tiers') hitT(PLUNGE, f, o);
+  else play(p, shaped(0.5 + 0.5 * f, o));
+}
+
+// What's underfoot for the skis' sound (core/sfx.js SURFACE): skimming a pond, slush, or the
+// patch she's on (ice, deep powder, moguls, a tree well), or plain snow (null)
+export function surfaceOf(S) {
+  if (S.inPond) return 'water';
+  if (S.air > 0) return null;
+  try { if (onSlush(S)) return 'slush'; return under(S); } catch { return null; }
+}
 const BIG = new Set(['moose', 'elk', 'bear', 'cat']);
 
 // felt (the vibration hears the old names) but not played: our own sounds play instead
@@ -82,7 +100,7 @@ function objectSound(what, f, o, size = 0.5) {
   } else if (what === 'slush') {
     play('slush', shaped(0.5 + 0.5 * f, { pan }));
   } else if (what === 'pond' || what === 'water') {
-    hitT(SPLASH, f, { pan });
+    plunge(f, { pan });
   } else if (what === 'creek') {
     play('splash1', shaped(0.4 + 0.5 * f, { pan, delay: 0.12 }));
   } else if (BIG.has(what)) {
@@ -101,7 +119,7 @@ function fallSound(S, e, o) {
   const gear = Array.isArray(F.gear) ? F.gear : null;
   const pan = o.pan || 0, mode = VARY.mode;
   if (mode === 'shape') { play('fall', shaped(f, { pan })); return; }
-  if (mode === 'tiers') { if (what === 'pond') hitT(SPLASH, f, { pan }); else if (how === 'tumble') play('tumble', shaped(f, { pan })); else hitT(BODY, f, { pan }); return; }
+  if (mode === 'tiers') { if (what === 'pond') plunge(f, { pan }); else if (how === 'tumble') play('tumble', shaped(f, { pan })); else hitT(BODY, f, { pan }); return; }
   // layers
   const late = what === 'snow' || what === 'slush' || what === 'ridge' ? 0 : 0.05;
   objectSound(what, f, { pan }, size);
@@ -137,7 +155,9 @@ export function actionSound(e, S, ctx) {
     // a bigger, faster jump: a longer, deeper rush of air
     const air = clamp((S.air || 0) / 1.2, 0, 1), f = clamp(0.5 * sp + 0.5 * air, 0, 1);
     ctx.air = S.air || 0;
-    play('air', shaped(f, { rate: 1.06 - 0.14 * air }));
+    const j = VARY.jump || 'air';
+    // (0.18.0's air was cut long, so it was slowed for a big jump; the new takes keep their speed)
+    play(j, shaped(f, { rate: j === 'air' ? 1.06 - 0.14 * air : 1.02 - 0.04 * air }));
   }
   if (e.land) {
     // how hard: how long she was up, a short (knuckle) landing, minus a clean one in the zone

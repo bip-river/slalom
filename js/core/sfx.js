@@ -24,7 +24,10 @@ export const SFX = ['carve', 'edge', 'swish', 'thwack', 'miss', 'fall', 'air', '
 // hard one, not only a quieter copy. js/games/slalomsfx.js picks and layers them per event.
 export const VARIED = ['body1', 'body2', 'body3', 'tumble', 'slide', 'clatter1', 'clatter2', 'poletick', 'trunk1', 'trunk2', 'trunk3', 'treehit',
   'needles', 'shake', 'twigs', 'snap', 'plop1', 'plop2', 'scrape', 'rock1', 'rock2', 'log1', 'log2', 'thud1', 'thud2', 'thud3', 'grunt', 'hooves',
-  'splash1', 'splash2', 'slush', 'skid'];
+  'splash1', 'splash2', 'slush', 'skid',
+  // round 2 (Jack: the jump sounded like a room and the plunge echoey or underwater): dry,
+  // outdoor takes to choose from, and the skis' own sound on ice, slush and water
+  'jumpA', 'jumpB', 'jumpC', 'plungeA', 'plungeB', 'plungeC', 'carveice', 'carveslush', 'carvewater'];
 // How the effects vary (the options page sets these; VARY.mode 'fixed' is the game as it was):
 //   fixed   one sound per kind of moment, always the same (0.18.0)
 //   shape   the same sound per kind, louder, brighter and heavier the harder or faster
@@ -34,7 +37,9 @@ export const VARIED = ['body1', 'body2', 'body3', 'tumble', 'slide', 'clatter1',
 // range: how far it moves (0 none .. 1 full); jitter: a touch of pitch and level so the same hit
 // twice never sounds pasted (0 = exactly the same each time)
 // gain: all of the varied sounds together (layers stack, so a big fall stays near today's level)
-export const VARY = { mode: 'layers', range: 1, jitter: 0.02, gain: 0.8 };
+// jump: which recording leaves a jump ('air' is 0.18.0's); plunge: into a pond ('tiers' = the
+// lake splash when lighter, the big splash when harder)
+export const VARY = { mode: 'layers', range: 1, jitter: 0.02, gain: 0.8, jump: 'jumpA', plunge: 'tiers' };
 export function setVary(o = {}) { Object.assign(VARY, o); }
 // how loud each plays beside the music (the files are already evened out)
 // Jack 2026-12-16: effects too loud against the music. Short, bright hits read louder than
@@ -46,12 +51,28 @@ export const LEVEL = { carve: 0.1, edge: 0.062, swish: 0.056, thwack: 0.119, mis
   body1: 0.139, body2: 0.139, body3: 0.139, tumble: 0.12, slide: 0.1, clatter1: 0.09, clatter2: 0.09, poletick: 0.08,
   trunk1: 0.12, trunk2: 0.12, trunk3: 0.12, treehit: 0.11, needles: 0.09, shake: 0.09, twigs: 0.08, snap: 0.09, plop1: 0.1, plop2: 0.1,
   scrape: 0.08, rock1: 0.11, rock2: 0.11, log1: 0.11, log2: 0.11, thud1: 0.13, thud2: 0.13, thud3: 0.13, grunt: 0.09, hooves: 0.1,
-  splash1: 0.1, splash2: 0.11, slush: 0.09, skid: 0.07 };
+  splash1: 0.1, splash2: 0.11, slush: 0.09, skid: 0.07,
+  jumpA: 0.1, jumpB: 0.1, jumpC: 0.09, plungeA: 0.11, plungeB: 0.11, plungeC: 0.11, carveice: 0.08, carveslush: 0.08, carvewater: 0.08 };
 // the carve: how loud and how open with speed (the game's speed units; a run goes 35 to 100)
 export const CARVE = { from: 4, full: 60, quiet: 0.12, low: 900, high: 4000, tau: 0.12 };
 // ...and with the turn (Jack: the hiss got tiring): it swells as the skis carve and drops to
 // `glide` on a straight run. turn = how fast her sideways speed changes (smoothed), lo..hi.
 export const TURN = { glide: 0.15, lo: 8, hi: 120, curve: 0.8, bright: 0.4 };
+// ...and with what's underfoot (Jack's round 1, Q4): each surface changes the snow's hiss
+// (carve: its level, lp: how open it is) and may add its own loop on top (layer, at mix), which
+// follows the speed and, by turn (0 steady .. 1 only in turns), the carving. Crossfades as you go.
+//   ice    the edges scraping a hard sheet       deep   powder: softer, darker, quieter
+//   slush  wet heavy snow under the skis        water  skimming a pond: spray, no snow at all
+export const SURFACE = {
+  on: true, tau: 0.18,
+  ice: { carve: 0.45, lp: 1.3, layer: 'carveice', mix: 0.8, turn: 0.6 },
+  deep: { carve: 0.65, lp: 0.45 },
+  well: { carve: 0.65, lp: 0.45 },
+  moguls: { carve: 0.9, lp: 0.8 },
+  slush: { carve: 0.35, lp: 0.6, layer: 'carveslush', mix: 0.9, turn: 0.3 },
+  water: { carve: 0, lp: 1, layer: 'carvewater', mix: 0.9, turn: 0.2 },
+};
+export function setSurface(o = {}) { for (const k in o) { if (SURFACE[k] && typeof o[k] === 'object') Object.assign(SURFACE[k], o[k]); else SURFACE[k] = o[k]; } }
 // the old note names the game still calls, and what each now plays
 export const NAMES = { gate: 'swish', gatemiss: 'miss', brush: 'thwack', spill: 'fall', skijump: 'air', tap: 'tick', select: 'tick' };
 const SILENT = new Set(['zone', 'glow', 'deal']);   // reward sounds and the old new-run note: none now
@@ -111,10 +132,11 @@ export function play(name, o = {}) {
 
 // The carve: call every frame while a run is on, with the speed and whether the skis are on the
 // snow. When the calls stop (paused, the finish, the menu) it fades out by itself.
-let carve = null;   // { ac, src, lp, g }
+let carve = null;   // { ac, src, lp, g, lay: { name: { src, g } } }
 let fed = 0, watch = 0;
+const LAYERS = ['carveice', 'carveslush', 'carvewater'];
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-export function carveAt(speed, onSnow, turn = TURN.hi) {
+export function carveAt(speed, onSnow, turn = TURN.hi, surf = null) {
   fed = clock();
   if (!watch && typeof setInterval !== 'undefined') watch = setInterval(() => { if (carve && clock() - fed > 150) carveStop(); }, 100);
   const dst = out();
@@ -125,20 +147,39 @@ export function carveAt(speed, onSnow, turn = TURN.hi) {
     src.buffer = b; src.loop = true; src.loopStart = 0.03; src.loopEnd = b.duration - 0.03;
     lp.type = 'lowpass'; lp.frequency.value = CARVE.low; g.gain.value = 0;
     src.connect(lp); lp.connect(g); g.connect(dst.out); src.start();
-    carve = { ac, src, lp, g };
+    carve = { ac, src, lp, g, lay: {} };
     heard.carve = (heard.carve || 0) + 1;
   }
   const x = onSnow ? Math.max(0, Math.min(1, (speed - CARVE.from) / (CARVE.full - CARVE.from))) : 0;
   const u = Math.pow(Math.max(0, Math.min(1, (turn - TURN.lo) / (TURN.hi - TURN.lo))), TURN.curve);
-  const t = carve.ac.currentTime, level = onSnow && speed > CARVE.from ? LEVEL.carve * (CARVE.quiet + (1 - CARVE.quiet) * x) * (TURN.glide + (1 - TURN.glide) * u) : 0;
-  carve.g.gain.setTargetAtTime(level, t, CARVE.tau);
-  carve.lp.frequency.setTargetAtTime(CARVE.low * Math.pow(CARVE.high / CARVE.low, x * (1 - TURN.bright + TURN.bright * u)), t, CARVE.tau);
+  const on = onSnow && speed > CARVE.from, sf = (SURFACE.on && surf && SURFACE[surf]) || null;
+  const t = carve.ac.currentTime, level = on ? LEVEL.carve * (CARVE.quiet + (1 - CARVE.quiet) * x) * (TURN.glide + (1 - TURN.glide) * u) : 0;
+  const tau = sf || carve.sf ? Math.max(CARVE.tau, SURFACE.tau) : CARVE.tau;
+  carve.g.gain.setTargetAtTime(level * (sf ? sf.carve ?? 1 : 1), t, tau);
+  carve.lp.frequency.setTargetAtTime(Math.min(16000, CARVE.low * Math.pow(CARVE.high / CARVE.low, x * (1 - TURN.bright + TURN.bright * u)) * (sf ? sf.lp ?? 1 : 1)), t, tau);
+  carve.sf = sf;
+  // the surface's own loop on top; any other surface's loop fades out
+  for (const name of LAYERS) {
+    const want = sf && sf.layer === name && on ? LEVEL[name] * (sf.mix ?? 1) * (CARVE.quiet + (1 - CARVE.quiet) * x) * (1 - (sf.turn ?? 0) + (sf.turn ?? 0) * u) : 0;
+    let l = carve.lay[name];
+    if (!l && want > 0 && bufs.has(name)) {
+      const ls = carve.ac.createBufferSource(), lg = carve.ac.createGain(), b = bufs.get(name);
+      ls.buffer = b; ls.loop = true; ls.loopStart = 0.03; ls.loopEnd = b.duration - 0.03; lg.gain.value = 0;
+      ls.connect(lg); lg.connect(dst.out); ls.start();
+      l = carve.lay[name] = { src: ls, g: lg };
+      heard[name] = (heard[name] || 0) + 1;
+    }
+    if (l) l.g.gain.setTargetAtTime(want, t, SURFACE.tau);
+  }
   sound.awake();
 }
 export function carveStop() {
   if (!carve) return;
   const c = carve; carve = null;
-  try { const t = c.ac.currentTime; c.g.gain.setTargetAtTime(0, t, 0.08); c.src.stop(t + 0.5); } catch { /* gone */ }
+  try {
+    const t = c.ac.currentTime; c.g.gain.setTargetAtTime(0, t, 0.08); c.src.stop(t + 0.5);
+    for (const l of Object.values(c.lay || {})) { l.g.gain.setTargetAtTime(0, t, 0.08); l.src.stop(t + 0.5); }
+  } catch { /* gone */ }
 }
 
 // The game's old note names, caught: each plays its recording (or nothing), and the vibration

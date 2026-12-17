@@ -72,3 +72,31 @@ for name,(i,t,ln,fa,fb,db) in C.items():
     meta[name]=dict(id=i,start=round(a/R,3),dur=round(len(seg)/R,2))
 json.dump(meta,open('vary/meta.json','w'),indent=1)
 print(sum(os.path.getsize(f'vary/{n}.mp3') for n in C)//1024,'KB', len(C),'clips')
+
+# ---- round 2 (Jack 2026-12-17: the jump sounded like a room, the pond plunge echoey or underwater;
+# the skis should sound different on each surface). Candidates measured dry (little tail after the peak).
+from cut import loopify
+R2={
+ 'jumpA':('592379',0.2,1.25,0.08,0.45,-24),    # a real skier passing: skis off the snow into the air
+ 'jumpC':('568834',0.3,1.0,0.12,0.4,-24),      # a bright swish
+ 'plungeA':('524524',3.3,0.9,0.003,0.35,-22),   # a splash in a lake, outdoors
+ 'plungeB':('444018',0.15,1.3,0.003,0.45,-21),  # a big dry splash and the water falling back
+ 'plungeC':('637974',0.47,0.8,0.003,0.3,-22),   # a hard slap into water with spray
+}
+for name,(i,t,ln,fa,fb,db) in R2.items():
+    x=hp(load(i),HP.get(name,140)); a=int(t*R); seg=fade(x[a:a+int(ln*R)],fa,fb); seg*=10**(db/20)/peakrms(seg)
+    p=np.abs(seg).max(); seg*= min(1,0.89/p); sf.write(f'vary/{name}.wav',seg,R)
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'vary/{name}.wav','-ac','1','-b:a','96k',f'vary/{name}.mp3']); meta[name]=dict(id=i,start=t,dur=ln)
+# jumpB: the edges' pop leaving the snow (the edge-bite recording) into a short dry whoosh
+pop=load('edgecut')[:int(0.18*R)]; pop=fade(pop,0.002,0.08)
+wh=hp(load('60013'),140); wh=fade(wh[:int(0.4*R)],0.004,0.15)
+jb=np.zeros(int(0.6*R)); jb[:len(pop)]+=pop/peakrms(pop)*10**(-24/20); o=int(0.06*R); jb[o:o+len(wh)]+=wh/peakrms(wh)*10**(-23/20)
+jb*=min(1,0.89/np.abs(jb).max()); sf.write('vary/jumpB.wav',jb,R)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-i','vary/jumpB.wav','-ac','1','-b:a','96k','vary/jumpB.mp3']); meta['jumpB']=dict(id='567839+60013',start=0,dur=0.6)
+# the skis on each surface: loops, cut where the recording is steadiest, blended to loop
+LOOPS={'carveice':('379329',1.0,3.25,140,-26),'carveslush':('66048',72.0,4.25,400,-27),'carvewater':('411811',0.25,2.75,200,-27)}
+for name,(i,t,ln,f,db) in LOOPS.items():
+    x=hp(load(i),f); a=int(t*R); seg=loopify(x[a:a+int(ln*R)],0.25); seg*=10**(db/20)/rms(seg)
+    seg*=min(1,0.89/np.abs(seg).max()); sf.write(f'vary/{name}.wav',seg,R)
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'vary/{name}.wav','-ac','1','-b:a','96k',f'vary/{name}.mp3']); meta[name]=dict(id=i,start=t,dur=ln,loop=True)
+json.dump(meta,open('vary/meta.json','w'),indent=1)
