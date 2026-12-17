@@ -28,12 +28,14 @@ import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { drawScene } from './slalomart.js';
-export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook } from './slalomart.js';
+export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
+export { VARIETY, setVariety } from './slalomtrees.js';
+export { GROUND, setGround } from './slalomsnow.js';
 import * as CARD from './slalomcards.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
   BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
-  dayOf, freeOn, freePace, FREE, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
+  dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
@@ -150,7 +152,7 @@ export default class Slalom {
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
-      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. High up, firs have deep wells round them that grab your skis. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it holds the pace you pick (Blue to Extreme), and nothing ends it.' + `\n\n` +
+      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -335,7 +337,7 @@ export default class Slalom {
     box.append(this.freeSwitch().firstChild);
     if (S.free) {
       // FREE: the pace it holds at
-      box.append(el('div', { class: 'sl-from-label', text: 'Pace' }));
+      box.append(el('div', { class: 'sl-from-label', text: FREE_CLIMB.on ? 'Climbs to' : 'Pace' }));
       box.append(this.segRow('sl-free sl-from', 'Pace', FREE.paces.map(([n, name]) => [n, name, (S.cap || FREE.cap) === n]), n => this.setFreePace(n)));
       return box;
     }
@@ -360,7 +362,7 @@ export default class Slalom {
     return el('div', { class: 'sl-start' }, row);
   }
   setFreePace(n) {
-    store.set('opt:slalom:freePace', n | 0);
+    store.set(freeKey(), n | 0);
     if (this.mode !== 'open' || (this.S && this.S.started && !this.S.ended)) { this.draw(0); return; }
     this.newRun();
   }
@@ -470,7 +472,7 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
-    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0 };
+    this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0, c0: S.carry || 0 };
     if (STEER.mode === 'point') this.move(e);
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
   }
@@ -482,7 +484,8 @@ export default class Slalom {
     if (this.S && this.S.air > 0 && STEER.mode !== 'point') { d.x0 = e.clientX; d.tx0 = this.S.tx; d.off = 0; return; }
     if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
     else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
-    else steer(this.S, d.tx0 + (e.clientX - d.x0) / this.unit * STEER.ratio);
+    // (plus however far the water has carried the aim since the thumb went down: POND_CARRY)
+    else steer(this.S, d.tx0 + ((this.S.carry || 0) - d.c0) + (e.clientX - d.x0) / this.unit * STEER.ratio);
   }
 
   // ----- the run -----

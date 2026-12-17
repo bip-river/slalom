@@ -13,6 +13,9 @@ const pen = () => new Proxy({}, { get: (t, k) => ['createLinearGradient', 'creat
 const yanker = (lag = 0.3, off = 3) => { let tx = null, cool = 0; return S => { const f = follow(S); if (tx == null) tx = S.x; tx += (f - tx) / 60 / lag; if (Math.abs(f - tx) > off && S.time > cool) { tx = f; cool = S.time + 0.6; } return tx; }; };
 // the course each thing is first met on (the runs climb, so these are not the courses' first numbers)
 const ON = { berm: 13, crest: 15, moguls: 16, fork: 17, mixed: 18, chute: 20, landing: 21, ridge: 23, all: 24 };
+// mechanics at every setting, on the shapes as through 0.15.0 (the natural shapes at the game's
+// own settings: tests/slalomnature.test.mjs)
+const old = fn => { M.setNature({ on: false }); try { return fn(); } finally { M.setNature({ on: true }); } };
 // try fn with some dials changed, then put them back
 const withDials = (o, dials, fn) => { const keep = { ...o }; Object.assign(o, dials); try { return fn(); } finally { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, keep); } };
 
@@ -87,7 +90,7 @@ test('the drawing dials are as tuned', async () => {
   assert.deepEqual(FLAG, { wind: 1 });
   assert.deepEqual(WOODS, { spread: 1.5 });
   assert.deepEqual(LIFT, { riders: 0.65, gap: 70, speed: 4, pad: '#d9822b', scale: 2.8 });
-  assert.deepEqual(GROUND, { light: 0.5, sparkle: 0.3, depth: 0.6 });
+  assert.deepEqual(GROUND, { light: 0.5, sparkle: 0.3, depth: 0.6, relief: 1 });   // (relief: round 3 of nature's shapes)
   assert.deepEqual(LIGHT, { reach: 1, lantern: 1.2, dark: 1 });
   assert.equal(LIFE.sprayAmt, 1);
 });
@@ -135,9 +138,12 @@ test('every course draws: lit, deep snow, ice, moguls, the far areas', async () 
 test('moguls: a field has gaps to turn in, the hint goes through them, and moguls cost time', () => {
   const { MOGULS, bumpAt, heightAt, line } = M;
   assert.deepEqual(MOGULS, { size: 14, turn: 0.35, push: 400, jolt: 18, flow: 0.12, offline: 3, wobble: 0.12, build: 0.5 });
+  // (the stamped rows, as through 0.15.0; NATURE bends them: tests/slalomnature.test.mjs)
+  M.setNature({ on: false });
   assert.ok(bumpAt(50, 7) > 0.99, 'a mound top at the middle of an even row');
   assert.ok(bumpAt(57, 7) < 0.2, 'a gap beside it');
   assert.ok(bumpAt(57, 21) > 0.99, 'the next row is staggered by half');
+  M.setNature({ on: true });
   const run = () => { const S = newCourse(ON.moguls); let turns = 0, dir = 0, flows = 0; for (let i = 0; i < 60 * 300 && !S.ended; i++) { steer(S, follow(S)); for (const e of step(S, 1 / 60)) if (e.flow) flows++; const d = Math.abs(S.vx) > 8 ? Math.sign(S.vx) : 0; if (d && d !== dir) { if (dir) turns++; dir = d; } } return { t: S.time, turns, flows, gates: S.gates.length }; };
   const flat = withDials(MOGULS, { push: 0, jolt: 0 }, run), g = run();
   assert.ok(g.t > flat.t + 0.5, `moguls cost time (${(g.t - flat.t).toFixed(2)} s)`);
@@ -149,8 +155,10 @@ test('moguls: a field has gaps to turn in, the hint goes through them, and mogul
   assert.equal(withDials(MOGULS, { offline: 0 }, () => newCourse(ON.moguls).gates.filter(g => g.mound).length), 0, 'no gate on a mound when off');
   const S13 = newCourse(ON.moguls);
   assert.ok(S13.gates.filter(g => g.mound).length >= 3, 'every third gate in the field sits on a mound');
+  M.setNature({ on: false });
   const f = S13.patches.find(p => p.kind === 'moguls'), even = y => 28 * Math.round((y - 7) / 28) + 7;   // a row with a mound top at x 50
   const top = heightAt(S13, 50, even(f.y - f.ry + 20)), bottom = heightAt(S13, 50, even(f.y + f.ry - 20));
+  M.setNature({ on: true });
   assert.ok(top < 0.65 && bottom > 0.9, 'mounds small at the top of a field, full size at the bottom');
 });
 
@@ -273,8 +281,9 @@ test('scoring: every course challenge can be done, the hint line wins gold, a ge
   const { medal, medalTime, challengeOf, challengeDone, nextGoal, openGoals, openGoalMet } = M;
   assert.equal(M.topMedal(), 4);
   // a line that keeps out of deep snow: the challenge on deep-snow courses asks for one
-  const inP = (p, x, y) => Math.abs(y - p.y) <= p.ry;
-  const avoid = S => { let tx = follow(S); for (const ah of [3, 6, 9, 12]) for (const p of S.patches.filter(q => q.kind === 'deep')) { const y = S.y + ah; if (!inP(p, tx, y)) continue; const h = p.rx * Math.sqrt(Math.max(0, 1 - ((y - p.y) / p.ry) ** 2)) + 3; if (Math.abs(tx - p.x) < h) tx = tx < p.x ? p.x - h : p.x + h; } return tx; };
+  // (round each drift's own outline: NATURE lobes and turns them)
+  const span = (p, y) => { let lo = null, hi = null; for (let x = p.x - p.rx * 2; x <= p.x + p.rx * 2; x += 0.5) if (M.inPatch(p, x, y)) { if (lo == null) lo = x; hi = x; } return lo == null ? null : [lo - 3, hi + 3]; };
+  const avoid = S => { let tx = follow(S); for (const ah of [3, 6, 9, 12]) for (const p of S.patches.filter(q => q.kind === 'deep')) { const y = S.y + ah, sp = span(p, y); if (!sp || tx < sp[0] || tx > sp[1]) continue; tx = tx - sp[0] < sp[1] - tx ? sp[0] : sp[1]; } return tx; };
   for (let n = 1; n <= 24; n++) {
     const S = ski(newCourse(n)), c = challengeOf(S);
     assert.ok(c && c.text, `course ${n} has a challenge`);
@@ -335,7 +344,7 @@ test('snow bridges (course 26): clean on the hint line at every setting; a miss 
   assert.ok(S.y > creekY(c, S.x) + c.h, 'up on the far bank');
 });
 
-test('off-camber turns (course 27): clean on the hint line at every setting, and the tilt slides the skier out', () => {
+test('off-camber turns (course 27): clean on the hint line at every setting, and the tilt slides the skier out', () => old(() => {
   const { CAMBER } = M;
   assert.deepEqual(CAMBER, { slip: 50, grip: 0.6, size: 1, width: 0.75 });
   for (const slip of [0, 30, 50]) for (const grip of [0.6, 1]) for (const size of [0.8, 1.3]) for (const width of [0.65, 1]) withDials(CAMBER, { slip, grip, size, width }, () => {
@@ -349,7 +358,7 @@ test('off-camber turns (course 27): clean on the hint line at every setting, and
   S.speed = 30; const x0 = S.x;
   for (let i = 0; i < 12; i++) step(S, 1 / 60);
   assert.ok((S.x - x0) * p.side > 1, 'slid out toward the low side');
-});
+}));
 
 test('the wall (course 28): clean on the hint line at every setting, and faster on the pitch', () => {
   const { WALL, onWall } = M;
@@ -366,7 +375,7 @@ test('the wall (course 28): clean on the hint line at every setting, and faster 
   }
 });
 
-test('flats (course 29): clean on the hint line at every setting, and you finish only by skating', () => {
+test('flats (course 29): clean on the hint line at every setting, and you finish only by skating', () => old(() => {
   const { FLATS, onFlat } = M;
   assert.deepEqual(FLATS, { slow: 0, bleed: 6, drag: 0.15, scrub: 0.6, line: 0.35, kick: 7, cap: 0.85, flick: 3.5 });
   for (const bleed of [4, 6, 8]) for (const line of [0.2, 0.5]) for (const kick of [6, 8]) withDials(FLATS, { bleed, line, kick }, () => {
@@ -382,9 +391,9 @@ test('flats (course 29): clean on the hint line at every setting, and you finish
   for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, glide(S)); step(S, 1 / 60); if (onFlat(S)) slowest = Math.min(slowest, S.speed); }
   assert.ok(!S.ended && slowest === 0, 'without skating a flat stops you: no finish');
   assert.ok((S.skates || []).length <= 3, 'holding still never skates by accident');
-});
+}));
 
-test('slush (course 30): clean on the hint line without a grab, and a yanking thumb gets grabbed', () => {
+test('slush (course 30): clean on the hint line without a grab, and a yanking thumb gets grabbed', () => old(() => {
   const { SLUSH } = M;
   assert.deepEqual(SLUSH, { drag: 0.85, push: 0.35, grab: 40, fall: 1.2, again: 1.2, loss: 0.35, swing: 1.1 });
   const run = (f = follow) => { const S = newCourse(30); let grabs = 0; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) if (e.grab) grabs++; } return Object.assign(S, { grabs }); };
@@ -394,9 +403,9 @@ test('slush (course 30): clean on the hint line without a grab, and a yanking th
     assert.ok(S.slush.length >= 6, 'slush on course 30');
   });
   assert.ok(run(yanker()).grabs >= 3, 'yanking gets grabbed');
-});
+}));
 
-test('slush: getting up after a fall, it leaves you alone for a moment (no fall again at once)', () => {
+test('slush: getting up after a fall, it leaves you alone for a moment (no fall again at once)', () => old(() => {
   let falls = 0, quick = 0;
   for (const lag of [0.3, 0.4]) for (const off of [3, 5]) {
     const S = newCourse(30); let tx = S.x, cool = 0, upAt = -9;
@@ -409,9 +418,9 @@ test('slush: getting up after a fall, it leaves you alone for a moment (no fall 
   }
   assert.ok(falls >= 4, 'a yanking thumb does fall in slush');
   assert.equal(quick, 0, 'never down again within 2 s of getting up');
-});
+}));
 
-test('pond skim (course 31): clean on the hint line at every setting; a still thumb skims; a turning thumb sinks and wades out to the far bank', () => {
+test('pond skim (course 31): clean on the hint line at every setting; a still thumb skims; a turning thumb sinks and wades out to the far bank', () => old(() => {
   const { POND, POND_AIM, onPond } = M;
   assert.deepEqual(POND, { len: 0.55, drag: 30, edge: 0.4, sink: 28, wade: 1.2, line: 0.25, help: 2 });
   const run = (f = follow) => { const S = newCourse(31), out = []; let sinks = 0, w = null; for (let i = 0; i < 60 * 120 && !S.ended; i++) { steer(S, f(S)); for (const e of step(S, 1 / 60)) { if (e.sink) { sinks++; w = e.fall; } if (e.up && w) { out.push(S.y >= w.y1); w = null; } } } return Object.assign(S, { sinks, out }); };
@@ -440,7 +449,7 @@ test('pond skim (course 31): clean on the hint line at every setting; a still th
     assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');
     assert.ok(S.pondHelp != null && S.sunk === S.sinks, 'after a sink, the lane of floats shows the way across');
   } finally { POND_AIM.on = true; }
-});
+}));
 
 test('top bar: the goal names the next medal, a miss flashes +3 s, dots for chances, the strip', () => {
   const { topItems, stripOf, newRun, medalTime, fmtRun } = M;

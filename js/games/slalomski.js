@@ -5,9 +5,9 @@ import { clamp } from '../core/util.js';
 import {
   AIR, BANK, BANKS, BANKS_MORE, BERM, BONUS, BRIDGE, CAMBER, CRESTS, EDGE, FALL, FLAG_HIT, FLATS,
   GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
-  SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
+  POND_CARRY, SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
-  WELLS, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
+  WELLS, blobAt, blobReach, corniceY, ridgeTop, ridgeBot, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
   RISE_JUMP, rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
@@ -41,7 +41,7 @@ export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDG
 export function under(S) {
   if (S.air > 0) return null;
   for (const p of S.patches || []) {
-    if (p.kind === 'zone' || Math.abs(p.y - S.y) > p.ry || !inPatch(p, S.x, S.y)) continue;
+    if (p.kind === 'zone' || Math.abs(p.y - S.y) > blobReach(p).y || !inPatch(p, S.x, S.y)) continue;
     // (its low inside is chopped-up snow, where those who skip the bank skid round: BANKS_MORE.chop)
     if (p.kind === 'berm' && (S.x - p.x) * p.side < -2) { if (BANKS_MORE.chop < 1) return 'chop'; continue; }
     return p.kind;
@@ -169,6 +169,8 @@ export function step(S, dt) {
     // as on snow (1: as through 0.9.0; 0: not at all, as in the air)
     const glide = SKIM.grip < 1 && S.ponds && S.ponds.length && onPond(S);
     S.vx += clamp(want - S.vx, -carve * (glide ? SKIM.grip : 1), carve * (glide ? SKIM.grip : 1));
+    // (POND_CARRY: the thumb's aim drifts with the skis on the water, so a still thumb is no turn at the far bank)
+    if (glide && POND_CARRY.on) { const m = S.vx * (1 - SKIM.grip) * dt; S.tx = clamp(S.tx + m, EDGE, WIDE - EDGE); S.carry = (S.carry || 0) + m; }
     // on ice the body keeps sliding the old way when the skis turn (ICE.drift)
     if (on === 'ice' && driftOf(S)) S.slip = (S.slip || 0) - (S.vx - vx0) * driftOf(S);
     // too sharp a turn on ice skids: the skis slide out wide and scrape off speed (ICE.skid)
@@ -369,7 +371,8 @@ export function step(S, dt) {
   }
   if (!flying && S.cornices) {
     for (const c of S.cornices) {
-      if (c.used || c.y <= y0 || c.y > S.y) continue;
+      const cy = corniceY(c, S.x);   // (NATURE: its edge wanders)
+      if (c.used || cy <= y0 || cy > S.y) continue;
       c.used = true;
       S.air = c.air * clamp(S.speed / g.speed, 0.4, 1.3);
       S.flight = { air: S.air, zone: null };
@@ -395,8 +398,8 @@ export function step(S, dt) {
   if (!(S.air > 0) && S.ridges && S.down === 0) {
     // off a ridge's lane is a fall; the skier is set back on it
     for (const r of S.ridges) {
-      if (S.y < r.y0 + 2 || S.y > r.y1 - 2) continue;
-      const { x: cx, half } = ridgeAt(r, S.y);
+      if (S.y < ridgeTop(r, S.x) + 2 || S.y > ridgeBot(r, S.x) - 2) continue;
+      const { x: cx, left, right } = ridgeAt(r, S.y), half = S.x < cx ? left : right;
       if (r.edge && Math.abs(S.x - cx) > half - r.edge && Math.abs(S.x - cx) <= half) {
         // the crumbling edge: it drags at your skis, a warning before the drop
         S.speed *= 1 - 0.35 * dt;
@@ -404,7 +407,7 @@ export function step(S, dt) {
         S.edgeAt = S.time;
       }
       if (Math.abs(S.x - cx) > half) {
-        S.x = clamp(S.x, cx - half - 1.5, cx + half + 1.5);
+        S.x = clamp(S.x, cx - left - 1.5, cx + right + 1.5);
         goDown(S, 'ridge', null, cx);   // climbs back up onto the middle of the lane
         ev.push({ fall: r, ridge: true });
       }
@@ -475,7 +478,7 @@ export function forget(S) {
   for (const k of ['ramps', 'crests', 'cornices']) while (S[k] && S[k].length && S[k][0].y < S.y - 90) S[k].shift();
   // (a patch goes once its far end is behind: a mogul field or a frozen lake is long, and went
   // from under you while you were still on it)
-  if (S.patches && S.patches.length && S.patches[0].y < S.y - 90) S.patches = S.patches.filter(q => q.y + (q.ry || 0) >= S.y - 90);
+  if (S.patches && S.patches.length && S.patches[0].y < S.y - 90) S.patches = S.patches.filter(q => q.y + (q.ry ? blobReach(q).y : 0) >= S.y - 90);
   while (S.chutes && S.chutes.length && S.chutes[0].y1 < S.y - 90) S.chutes.shift();
   while (S.ridges && S.ridges.length && S.ridges[0].y1 < S.y - 90) S.ridges.shift();
   while (S.walls && S.walls.length && S.walls[0].y1 < S.y - 90) S.walls.shift();
@@ -587,11 +590,20 @@ export function skied(S, count = HINT.reach) {
 // smoothing that still takes every gate cleanly wins; with none clean, it is the hint line itself.
 // Skating flicks on a flat stay quick, as a real thumb's are. Returns the thumb, frame by frame
 // (1/60 s) from S as it stands, for n frames (until y1); S itself is left as it was.
+// How far the hint line flicks the thumb each way on a flat. 0.15.0 flicked 0.55 of the flick a
+// skate needs, plus 0.2, each way: a swing only just past it, so any drift of the line itself the
+// other way spoiled the push, and about half its flicks never skated. On a leaning flat (round 2)
+// that cost the hint line 1.5 s on Skate Meadow (Jack, 2026-12-17: "teach the hint line to skate
+// a leaning flat"). Now it swings well past it, as a real skater's push does.
+export const HINT_SKATE = { share: 0.7, add: 0.3 };
+export const HINT_SKATE_V1 = { share: 0.55, add: 0.2 };
+export const setHintSkate = o => Object.assign(HINT_SKATE, o);
+const skateFlick = () => FLATS.flick * HINT_SKATE.share + HINT_SKATE.add;
 export const HUMAN = { sigmas: [0.3, 0.25, 0.2, 0.16, 0.12, 0.08, 0.05, 0.03, 0.02], tail: 1.2, max: 20 };
 export function humanRun(S0, y1) {
   const DT = 1 / 60, A = structuredClone(S0), xs = [], push = [], flick = [], aims = [];
   let n = 0;
-  const flickOf = X => (onFlat(X) && onFlat(X, X.y + X.speed * 0.16) && X.down === 0 ? (Math.floor(X.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2) : 0);
+  const flickOf = X => (onFlat(X) && onFlat(X, X.y + X.speed * 0.16) && X.down === 0 ? (Math.floor(X.time / 0.32) % 2 ? 1 : -1) * skateFlick() : 0);
   for (let i = 0; i < HUMAN.max * 60 && !A.ended; i++) {
     const w = follow(A), f = flickOf(A), x0 = A.x;
     steer(A, w); step(A, DT);
@@ -652,7 +664,8 @@ export function follow(S) {
     if (look < g.in.y) to = g.in; else { prev = g.in; to = g.out; }
   }
   // in slush, look further ahead and lean less: smooth, round turns
-  const sl = !!(S.slush && S.slush.length) && onSlush(S, S.y + S.speed * 0.6);
+  // (anywhere across the band, not only where the slush's bays reach: NATURE)
+  const sl = !!(S.slush && S.slush.length) && S.slush.some(w => S.y + S.speed * 0.6 >= w.y0 && S.y + S.speed * 0.6 < w.y1);
   // on slippery ice, start each turn early (ICE_AIM.look)
   const icy = (driftOf(S) > 0 || ICE.skid > 0) && under(S) === 'ice';
   const zig = g.kind === 'closed' || p0.kind === 'closed';      // through a flush: look further ahead, the turns come quick
@@ -673,7 +686,7 @@ export function follow(S) {
   // on an off-camber tilt, aim high (inside) by as much as the skis slide out
   for (const p of S.patches || []) {
     if (p.kind !== 'camber') continue;
-    const d = Math.hypot((on - p.x) / (p.rx + 3), (ahead - p.y) / (p.ry + 4)), k = clamp((1 - d) / 0.35, 0, 1);
+    const d = blobAt({ ...p, rx: p.rx + 3, ry: p.ry + 4 }, on, ahead).q, k = clamp((1 - d) / 0.35, 0, 1);   // (its own outline: NATURE)
     if (k > 0) { on -= k * p.side * CAMBER.slip * Math.min(1.2, S.speed / grade(S, (S.from || 0) + passed(S)).speed) / TUNE.follow; break; }
   }
   // in a squall, aim into the wind by as much as it pushes
@@ -700,7 +713,7 @@ export function follow(S) {
     S.fs = F; aim = F.x;
   } else if (S.fs) S.fs = null;
   // on a flat, skate: flick the thumb one way and then the other, about three times a second
-  if (onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * (FLATS.flick * 0.55 + 0.2);
+  if (onFlat(S, ahead) && onFlat(S) && S.down === 0) aim += (Math.floor(S.time / 0.32) % 2 ? 1 : -1) * skateFlick();
   if (S.slush && S.slush.length) { S.fa = aim; S.faT = S.time; }
   // on a pond, hold the thumb still from the moment you reach the water (Jack, 2026-12-13: an
   // angled line needs the thumb to slide at just the right speed, and any hitch is a turn)

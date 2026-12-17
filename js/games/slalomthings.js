@@ -8,7 +8,7 @@
 // rock with little snow in spring. Each is hit exactly as before.
 
 import { sprite, baked } from './slalomtrees.js';
-import { placeOf } from './slalomtrees.js';
+import { placeOf, VARIETY } from './slalomtrees.js';
 
 
 const fract = v => v - Math.floor(v);
@@ -28,6 +28,17 @@ const STONE = {
   granite: { lit: [178, 172, 160], mid: [132, 126, 118], dark: [84, 86, 96] },
   schist: { lit: [160, 152, 146], mid: [116, 110, 108], dark: [70, 70, 80] },
   wet: { lit: [140, 132, 122], mid: [98, 92, 88], dark: [58, 58, 66] },
+  // (round 3, VARIETY) pale granite, iron-stained rock, dark basalt, greenish lichen-covered
+  pale: { lit: [204, 198, 186], mid: [158, 152, 142], dark: [98, 100, 108] },
+  rust: { lit: [184, 156, 128], mid: [138, 108, 86], dark: [82, 70, 72] },
+  basalt: { lit: [126, 124, 124], mid: [84, 82, 86], dark: [46, 46, 54] },
+  lichen: { lit: [170, 172, 144], mid: [122, 126, 106], dark: [74, 80, 82] },
+};
+// which stones each place has, and how often (VARIETY)
+const STONES = {
+  lodge: { granite: 0.5, pale: 0.3, lichen: 0.2 }, mid: { granite: 0.45, pale: 0.2, lichen: 0.2, rust: 0.15 },
+  high: { schist: 0.4, rust: 0.2, basalt: 0.2, granite: 0.2 }, summit: { schist: 0.4, basalt: 0.35, rust: 0.25 },
+  back: { granite: 0.3, schist: 0.2, lichen: 0.25, rust: 0.15, basalt: 0.1 }, spring: { wet: 0.7, rust: 0.15, lichen: 0.15 },
 };
 const ROCKS = {
   lodge: { boulder: 0.6, slab: 0.25, pair: 0.15 },
@@ -36,6 +47,14 @@ const ROCKS = {
   summit: { crag: 0.35, split: 0.3, boulder: 0.2, slab: 0.15 },
   back: { boulder: 0.4, split: 0.2, slab: 0.2, pair: 0.2 },
   spring: { boulder: 0.5, slab: 0.3, pair: 0.2 },
+};
+const ROCKS_NEW = {
+  lodge: { boulder: 0.4, slab: 0.2, pair: 0.12, cluster: 0.14, erratic: 0.14 },
+  mid: { boulder: 0.34, slab: 0.18, split: 0.1, pair: 0.12, cluster: 0.14, erratic: 0.12 },
+  high: { boulder: 0.2, slab: 0.15, split: 0.2, crag: 0.15, pair: 0.08, cluster: 0.12, erratic: 0.1 },
+  summit: { crag: 0.3, split: 0.25, boulder: 0.15, slab: 0.1, cluster: 0.12, erratic: 0.08 },
+  back: { boulder: 0.3, split: 0.15, slab: 0.15, pair: 0.14, cluster: 0.14, erratic: 0.12 },
+  spring: { boulder: 0.4, slab: 0.25, pair: 0.15, cluster: 0.2 },
 };
 function pick(w, r) { const sum = Object.values(w).reduce((a, b) => a + b, 0); let x = r * sum; for (const [k, v] of Object.entries(w)) { x -= v; if (x <= 0) return k; } return Object.keys(w)[0]; }
 
@@ -112,9 +131,9 @@ function contact(g, w, wet) {
   g.fillStyle = wet ? 'rgba(62,74,90,.45)' : 'rgba(110,130,160,.4)';
   g.beginPath(); g.ellipse(0.25, 0.45, w * 1.05, 0.45, 0, 0, 7); g.fill();
 }
-function paintRock(g, kind, v, place) {
+function paintRock(g, kind, v, place, stone = null) {
   const rnd = rng(v * 71.3 + kind.length * 9.1 + 3), wet = place === 'spring';
-  const C = wet ? STONE.wet : place === 'high' || place === 'summit' ? STONE.schist : STONE.granite;
+  const C = stone ? STONE[stone] : wet ? STONE.wet : place === 'high' || place === 'summit' ? STONE.schist : STONE.granite;
   const load = wet ? 0.1 : place === 'summit' || place === 'back' ? 0.95 : 0.65;
   const cw = kind === 'slab' ? 3.6 : kind === 'pair' ? 3.4 : 3.1;
   contact(g, cw, wet);
@@ -124,6 +143,20 @@ function paintRock(g, kind, v, place) {
     g.save(); g.translate(ox, 0.3); rockBody(g, rnd, outline(rnd, 1.9 * s2 * 2, 1.6 * s2 * 2, 6), C, load); sunk(g, rnd, 1.9 * s2 * 2, wet); g.restore();
     const w = 2.6, pts = outline(rnd, w, 2.3, 7);
     rockBody(g, rnd, pts, C, load); sunk(g, rnd, w, wet);
+    return;
+  }
+  if (kind === 'cluster') {
+    // three or four smaller stones together, the biggest in the middle (all inside what you'd hit)
+    const n = 3 + (rnd() < 0.5 ? 1 : 0);
+    const spots = [[0, 0, 1]].concat(Array.from({ length: n - 1 }, (_, i) => [(i % 2 ? 1 : -1) * (1.5 + rnd() * 0.7), 0.2 + rnd() * 0.5, 0.45 + rnd() * 0.25]));
+    spots.sort((a, b) => a[1] - b[1]);
+    for (const [x, y, k] of spots) { g.save(); g.translate(x, y); const w = 1.8 * k, pts = outline(rnd, w, 1.7 * k, 6, rnd() * 0.4); rockBody(g, rnd, pts, C, load); sunk(g, rnd, w, wet); g.restore(); }
+    return;
+  }
+  if (kind === 'erratic') {
+    // a big rounded boulder the glacier left, taller than wide, a snow cap on its crown
+    const w = 2.5, pts = outline(rnd, w, 3.4, 9);
+    rockBody(g, rnd, pts, C, load * 1.2); sunk(g, rnd, w, wet);
     return;
   }
   if (kind === 'split') {
@@ -145,13 +178,13 @@ function paintRock(g, kind, v, place) {
 
 const ROCK_BOX = { x0: -5.5, x1: 5.5, y0: -6, y1: 1.6 };
 // The kind of the rock numbered n in place p.
-export const rockKindOf = (n, p) => pick(ROCKS[p] || ROCKS.mid, hash(n * 0.913 + 1.7));
+export const rockKindOf = (n, p) => pick((VARIETY.on ? ROCKS_NEW : ROCKS)[p] || ROCKS.mid, hash(n * 0.913 + 1.7));
 const KNOWN = new WeakMap();
 function rockOf(S, t) {
   const was = KNOWN.get(t);
   if (was && was.p === S) return was;
   const n = t.x * 3 + t.y, place = placeOf(S);
-  const R = { p: S, kind: rockKindOf(n, place), v: Math.floor(hash(n * 1.37 + 4.4) * 8), place };
+  const R = { p: S, kind: rockKindOf(n, place), v: Math.floor(hash(n * 1.37 + 4.4) * 8), place, stone: VARIETY.on ? pick(STONES[place] || STONES.mid, hash(n * 2.71 + 0.3)) : null };
   KNOWN.set(t, R);
   return R;
 }
@@ -159,13 +192,13 @@ function rockOf(S, t) {
 export const _force = (S, t, kind) => { rockOf(S, t).kind = kind; };
 const spriteFor = (R, U, dpr) => {
   if (R.sp && R.U === U && R.dpr === dpr) return R.sp;
-  R.sp = sprite(`rock|${R.kind}|${R.v}|${R.place}`, U, dpr, g => paintRock(g, R.kind, R.v, R.place), ROCK_BOX, 0.5); R.U = U; R.dpr = dpr;
+  R.sp = sprite(`rock|${R.kind}|${R.v}|${R.place}|${R.stone}`, U, dpr, g => paintRock(g, R.kind, R.v, R.place, R.stone), ROCK_BOX, 0.5); R.U = U; R.dpr = dpr;
   return R.sp;
 };
 // Draw rock t at the origin. k: its size in the scene (1.25 times the old rock's own size).
 export function drawRock(g, u, S, t, k, dpr = 1) {
   const R = rockOf(S, t), U = u * k, sp = spriteFor(R, U, dpr);
-  if (!sp) { g.save(); g.scale(U, U); paintRock(g, R.kind, R.v, R.place); g.restore(); return; }
+  if (!sp) { g.save(); g.scale(U, U); paintRock(g, R.kind, R.v, R.place, R.stone); g.restore(); return; }
   g.drawImage(sp.pic, sp.ox, sp.oy, sp.W, sp.H);
 }
 // Its shadow: its own silhouette laid down away from the light (one light: baked).
@@ -182,12 +215,16 @@ export function drawRockShadow(g, u, S, t, k, sh, dpr = 1) {
 
 // ---------- logs ----------
 
-const BARK = { dark: [70, 46, 28], mid: [108, 74, 46], lit: [150, 112, 74] };
+const BARK0 = { dark: [70, 46, 28], mid: [108, 74, 46], lit: [150, 112, 74] };
+// (round 3, VARIETY) a long-dead silver log with its bark gone, a reddish fir log, a dark wet one
+const BARKS = { brown: BARK0, silver: { dark: [96, 92, 88], mid: [148, 142, 132], lit: [200, 194, 182] }, red: { dark: [84, 40, 30], mid: [128, 66, 46], lit: [170, 104, 76] }, dark: { dark: [44, 34, 28], mid: [74, 58, 46], lit: [112, 92, 72] } };
+let BARK = BARK0;
 const WOOD = { ring: [206, 172, 120], dark: [150, 112, 72], heart: [120, 82, 48] };
 // A fallen trunk lying across the line, half units each side of its middle: bark that wraps
 // round it (lit on top, dark below), long grooves, knots, broken branch stubs, one end sawn with
 // its rings and the other snapped off ragged, snow pillowed along the top.
-function paintLog(g, half, v, place) {
+function paintLog(g, half, v, place, bark = 'brown') {
+  BARK = BARKS[bark] || BARK0;
   const rnd = rng(v * 53.7 + half * 3.1 + 7), r = 1.35 + rnd() * 0.35, wet = place === 'spring';
   const L = half, taper = 0.12 + rnd() * 0.12;
   const yTop = x => -r * (1 - taper * (x + L) / (2 * L)) * 1, yBot = x => r * (1 - taper * (x + L) / (2 * L)) * 0.95;
@@ -259,9 +296,10 @@ function paintLog(g, half, v, place) {
 }
 // Draw log t (lying across, half units each side) at the origin, already turned to its angle.
 export function drawLog(g, u, S, t, dpr = 1) {
-  const n = t.x * 3 + t.y, v = Math.floor(hash(n * 0.77 + 2.2) * 6), place = placeOf(S), half = t.half || 8;
+  const n = t.x * 3 + t.y, v = Math.floor(hash(n * 0.77 + 2.2) * (VARIETY.on ? 9 : 6)), place = placeOf(S), half = t.half || 8;
+  const r = hash(n * 1.91 + 0.6), bark = !VARIETY.on ? 'brown' : place === 'spring' ? (r < 0.5 ? 'dark' : 'brown') : r < 0.45 ? 'brown' : r < 0.7 ? 'silver' : r < 0.88 ? 'red' : 'dark';
   const box = { x0: -half - 3, x1: half + 3, y0: -5.5, y1: 4.5 };
-  const sp = sprite(`log|${v}|${half.toFixed(1)}|${place}`, u, dpr, g2 => paintLog(g2, half, v, place), box, 0.4);
-  if (!sp) { g.save(); g.scale(u, u); paintLog(g, half, v, place); g.restore(); return; }
+  const sp = sprite(`log|${v}|${half.toFixed(1)}|${place}|${bark}`, u, dpr, g2 => paintLog(g2, half, v, place, bark), box, 0.4);
+  if (!sp) { g.save(); g.scale(u, u); paintLog(g, half, v, place, bark); g.restore(); return; }
   g.drawImage(sp.pic, sp.ox, sp.oy, sp.W, sp.H);
 }

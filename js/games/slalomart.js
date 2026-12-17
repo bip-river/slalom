@@ -21,7 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -75,7 +75,7 @@ const mixHex = (a, b, k) => {
 // Deep snow and ice are painted (slalomterrain.js). In deep snow the skis sink out of sight, and
 // tracks change with what you're on: one trench through deep snow, faint scrapes on ice (Jack's
 // picks, 2026-12-12). Spray off deep snow is LIFE.plume.
-const inP = (p, x, y) => ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 <= 1;
+const inP = (p, x, y) => inPatch(p, x, y);   // (its own outline: NATURE)
 
 // In slush the skis are down in it: slush over the tips and tails. As a yank nears a grab, slush
 // heaps up in front of the skis (warn), and turning throws clumps off the outside ski.
@@ -293,7 +293,22 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
   const y0 = sy(b.y0), y1 = sy(b.y1), n = Math.round((14 + (y1 - y0) / u * 0.9) * GUST_LOOK.streaks), t = S.time || 0;
   // the squall's haze: blowing snow thickening the air, a soft veil heaviest where it peaks
   const pk = Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1);
-  if (pk > 0.05) {
+  if (pk > 0.05 && NATURE.on) {
+    // (NATURE) not a band but billows of blown snow, each its own size, thickest where the gust
+    // peaks, rolling across with the wind and thinning out at the band's ragged edges
+    const m = Math.round(7 + (y1 - y0) / u / 5), al = (lit ? 0.2 : 0.34) * Math.min(1, pk);
+    for (let i = 0; i < m; i++) {
+      const hy = b.y0 + (b.y1 - b.y0) * (0.08 + 0.84 * hash(i * 3.7 + b.y0 * 0.13)), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
+      if (k < 0.1) continue;
+      const sp = 0.05 + 0.05 * hash(i + 4.4), ph = (hash(i * 1.9 + b.y0) + t * sp) % 1;
+      const x = b.dir > 0 ? -0.25 * w + ph * 1.5 * w : 1.25 * w - ph * 1.5 * w, y = sy(hy), rx = (9 + 14 * hash(i * 2.3 + 1)) * u, ry = rx * (0.3 + 0.2 * hash(i * 5.1));
+      const a = al * k * Math.sin(Math.PI * ph) * (0.6 + 0.6 * hash(i * 7.7));
+      const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+      gr.addColorStop(0, `rgba(232,240,248,${a.toFixed(3)})`); gr.addColorStop(0.6, `rgba(232,240,248,${(a * 0.45).toFixed(3)})`); gr.addColorStop(1, 'rgba(232,240,248,0)');
+      g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore();
+    }
+  } else if (pk > 0.05) {
     const hz = g.createLinearGradient(0, y0, 0, y1);
     hz.addColorStop(0, 'rgba(232,240,248,0)'); hz.addColorStop(0.5, `rgba(232,240,248,${((lit ? 0.22 : 0.4) * Math.min(1, pk)).toFixed(3)})`); hz.addColorStop(1, 'rgba(232,240,248,0)');
     g.fillStyle = hz; g.fillRect(0, y0, w, y1 - y0);
@@ -306,6 +321,35 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
     const x = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, y = sy(hy);
     const len = (5 + 11 * k) * u * (0.7 + 0.6 * hash(i + 7)), a = k * Math.sin(Math.PI * ph);
     const wob = (q) => Math.sin(q * 6 + t * 5 + i) * 0.5 * u;
+    if (NATURE.on) {
+      // (Jack, round 1: "do squalls not swirl a little bit and have blowing snow and powder?"):
+      // each ribbon snakes with the gusting air, and some curl up into a little eddy at the tail
+      const curl = hash(i * 4.3 + b.y0) < 0.3 ? (hash(i + 2.2) < 0.5 ? 1 : -1) * (2.2 + 1.6 * hash(i * 1.7)) : 0, m = curl ? 14 : 8;
+      const pts = []; let px = x, py = y, hd = 0;
+      for (let j = 0; j <= m; j++) {
+        const q = j / m; pts.push([px, py]);
+        hd = 0.32 * Math.sin(q * 4.5 + t * 3.1 + i * 1.3) + (curl && q > 0.45 ? curl * (q - 0.45) * 2.2 : 0);
+        const st = len / m * (curl && q > 0.45 ? 0.7 : 1);
+        px -= b.dir * Math.cos(hd) * st; py += Math.sin(hd) * st * (curl ? 1 : 0.8);
+      }
+      for (const [col, dy, lw, al] of lit ? [['255,255,255', 0, 0.42, 0.95]] : [['96,124,152', 0.45, 0.5, GUST_LOOK.shadow], ['255,255,255', 0, 0.42, 0.95]]) {
+        for (let j = 1; j < pts.length; j++) {
+          const f = 1 - (j / pts.length) * 0.85;
+          g.strokeStyle = `rgba(${col},${(a * al * f).toFixed(3)})`; g.lineWidth = lw * u * (0.4 + 0.6 * f);
+          g.beginPath(); g.moveTo(pts[j - 1][0], pts[j - 1][1] + dy * u); g.lineTo(pts[j][0], pts[j][1] + dy * u); g.stroke();
+        }
+      }
+      // powder lifted off the snow ahead of it: a soft puff and its loose grains
+      if (hash(i * 9.1 + b.y0) < 0.45) {
+        const pr = (1.2 + 1.8 * hash(i * 2.9)) * u, px0 = x + b.dir * pr * 0.6, py0 = y - 0.3 * u;
+        const pg = g.createRadialGradient(px0, py0, 0, px0, py0, pr * 1.6);
+        pg.addColorStop(0, `rgba(250,252,255,${(0.5 * a).toFixed(3)})`); pg.addColorStop(1, 'rgba(250,252,255,0)');
+        g.fillStyle = pg; g.beginPath(); g.ellipse(px0, py0, pr * 1.6, pr * 0.9, 0, 0, 7); g.fill();
+      }
+      g.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
+      for (let j = 0; j < 4; j++) { const d = (0.6 + 2.2 * hash(i * 7 + j)) * u, fy = y + Math.sin(t * 7 + i + j * 2) * 1.1 * u - j * 0.25 * u; g.beginPath(); g.arc(x + b.dir * d * (j + 1) * 0.8, fy, (0.12 + 0.12 * hash(i + j)) * u, 0, 7); g.fill(); }
+      continue;
+    }
     // a ribbon of blown snow: a faint grey-blue shadow under it, bright at its head, thinning
     // and fading toward its tail, with loose flakes tumbling ahead of it
     for (let j = 0; j < 2; j++) {
@@ -317,6 +361,24 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
     }
     g.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
     for (let j = 0; j < 3; j++) { const d = (0.6 + 1.6 * hash(i * 7 + j)) * u, fy = y + Math.sin(t * 7 + i + j * 2) * 0.7 * u; g.beginPath(); g.arc(x + b.dir * d * (j + 1), fy, (0.14 + 0.1 * hash(i + j)) * u, 0, 7); g.fill(); }
+  }
+  if (!NATURE.on || pk <= 0.05) return;
+  // eddies: little whirls of snow spun off the gust, turning as they ride across with it
+  const ne = Math.max(1, Math.round((b.y1 - b.y0) / 16));
+  for (let e = 0; e < ne; e++) {
+    const hy = b.y0 + (b.y1 - b.y0) * (0.2 + 0.6 * hash(e * 5.3 + b.y0 * 0.7)), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
+    if (k < 0.2) continue;
+    const sp = 0.12 + 0.08 * hash(e + 3.3), ph = (hash(e * 2.7 + b.y0) + t * sp) % 1, ex = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, ey = sy(hy);
+    const R = (2.6 + 2.4 * hash(e * 1.9)) * u, spin = t * (2.4 + hash(e) * 1.6) * (hash(e * 3.1) < 0.5 ? 1 : -1), fa = k * Math.sin(Math.PI * ph);
+    for (let arm = 0; arm < 3; arm++) {
+      const a0 = spin + arm * 2.094;
+      for (const [col, dy, lw, al] of lit ? [['255,255,255', 0, 0.34, 0.8]] : [['96,124,152', 0.35, 0.4, GUST_LOOK.shadow * 0.8], ['255,255,255', 0, 0.34, 0.8]]) {
+        g.strokeStyle = `rgba(${col},${(fa * al).toFixed(3)})`; g.lineWidth = lw * u;
+        g.beginPath();
+        for (let q = 0; q <= 10; q++) { const th = a0 + q * 0.32, r = R * (0.25 + 0.75 * q / 10); const X = ex + Math.cos(th) * r, Y = ey + dy * u + Math.sin(th) * r * 0.55; q ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+        g.stroke();
+      }
+    }
   }
 }
 
@@ -336,8 +398,17 @@ function curve(g, p) {
 // away in shadow. marks: the grooming running round the curve, and two old ride lines high up.
 // Worked out pixel by pixel once per size, then kept.
 const walls = new WeakMap();
+// (round 3, Jack 2026-12-17: "tweak the appearance of banks ... Use light and shadows"): with
+// BANK_LOOK.on the wall is lit as a real shape from the one low sun of the whole hill: a height
+// field (the rules' own rise round the turn, curling over at the lip and falling away behind it),
+// each pixel shaded by its slope to the sun, and the shadow it casts traced across the snow. Its
+// rim wanders, both ends sink into the slope, the band to ride is two soft old ride lines, and
+// the chopped inside fades in without a seam. Off: as 0.15.0.
+export const BANK_LOOK = { on: true, tall: 2.4, sun: 0.62, shadow: 0.42 };
+export const setBankLook = o => Object.assign(BANK_LOOK, o);
 function bermWall(g, u, p) {
   if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return;
+  if (BANK_LOOK.on) return bermLit(g, u, p);
   const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 3;
   const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
   let c = walls.get(p);
@@ -387,6 +458,80 @@ function bermWall(g, u, p) {
       if (out < 1.5 && !(chop && out < -2)) a *= Math.max(0, Math.min(1, (out + 2) / 3.5));
       const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 7; r += gn; gg += gn; b += gn * 0.6;
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(a * 255);
+    }
+    cg.putImageData(img, 0, 0);
+    walls.set(p, c = { W, H, cv, look });
+  }
+  g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
+}
+
+function bermLit(g, u, p) {
+  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 6;
+  const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
+  const chop = BANKS_MORE.chop < 1, look = `lit,${BANKS.band},${BANKS.lip},${BANKS.bend},${chop},${BANK_LOOK.tall},${BANK_LOOK.sun},${BANK_LOOK.shadow}`;
+  let c = walls.get(p);
+  if (!c || c.W !== W || c.H !== H || c.look !== look) {
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
+    const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, seed = p.y * 0.37 + p.x * 0.11, Ht = BANK_LOOK.tall;
+    // the rim wanders a little (value noise round the outline), so it is no drawn ellipse
+    const wob = (x, y) => 0.035 * Math.sin(y * 0.45 + seed) + 0.02 * Math.sin(y * 1.1 + seed * 1.7);
+    // how high the snow stands at (x, y), in hill units
+    const Z = (x, y) => {
+      const out = x * side, v = y / p.ry, along = 1 - v * v;
+      if (along <= 0 || out < -2.5) return 0;
+      const e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y), tq = Math.min(1, along / 0.7), taper = tq * tq * (3 - 2 * tq);
+      if (e <= 1) { const E = p.rx * Math.sqrt(along), z0 = -2 + BANKS.bend * E, h = Math.max(0, Math.min(1, (out - z0) / (E - z0 || 1))); return Ht * taper * (h ** 1.25) * (1 - Math.max(0, (e - 0.9) / 0.1) * 0.12); }
+      const f = Math.max(0, 1 - (e - 1) / 0.2);                  // behind the lip it rolls over and falls away
+      return out > 0 ? Ht * taper * 0.88 * f * f * (3 - 2 * f) : 0;
+    };
+    const L = [-0.55, -0.83, BANK_LOOK.sun], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, tanE = lz / Math.hypot(lx, ly);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i * s - p.rx - pad, y = j * s - p.ry - pad, out = x * side, z = Z(x, y);
+      let r = 0, gg = 0, b = 0, a = 0;
+      // the shadow it throws: walk toward the sun; if the wall stands above the sun's line, shade
+      let shade = 0;
+      for (let t = 0.4; t < Ht / tanE + 0.5; t += 0.4) { const h2 = Z(x - lx / Math.hypot(lx, ly) * t, y - ly / Math.hypot(lx, ly) * t); if (h2 > z + t * tanE) { shade = Math.min(1, (h2 - z - t * tanE) / 0.5); break; } }
+      if (z > 0.005) {
+        const e2 = 0.06, dx = (Z(x + e2, y) - Z(x - e2, y)) / (2 * e2), dy = (Z(x, y + e2) - Z(x, y - e2)) / (2 * e2), nl = Math.hypot(dx, dy, 1);
+        const lit = (-dx * lx - dy * ly + lz) / nl - lz;       // + turned to the sun, - away
+        if (lit >= 0) { r = 244 + 11 * Math.min(1, lit * 2.2); gg = 247 + 8 * Math.min(1, lit * 2.2); b = 250 + 3 * Math.min(1, lit * 2.2); }
+        else { const q = Math.min(1, -lit * 1.6); r = 240 - 150 * q; gg = 244 - 124 * q; b = 249 - 88 * q; }
+        const h = bankAt(q0, x, y), lo = BANKS.band, hi = BANKS.lip || 1;
+        // grooming round the curve, faint; the band to ride packed a touch smoother and cooler,
+        // between two soft old ride lines
+        if (h > 0.12 && (h * 6) % 1 < 0.06) { r -= 8; gg -= 6; b -= 3; }
+        if (h >= lo && h < hi) { r -= 10; gg -= 5; b -= 1; }
+        const rl = Math.min(Math.abs(h - lo), Math.abs(h - hi));
+        // (see-through where the wall is still low and gentle, so its foot has no edge)
+        a = Math.min(1, Math.max(Math.abs(lit) * 5, (z / Ht) * 1.6) * Math.min(1, z / (Ht * 0.04)));
+        if (rl < 0.02) { const q = 1 - rl / 0.02; r -= 30 * q; gg -= 22 * q; b -= 12 * q; a = Math.max(a, 0.7 * q * Math.min(1, z / (Ht * 0.1))); }
+      }
+      if (shade > 0) {
+        // the cast shadow: blue, deepest close under the wall
+        const q = BANK_LOOK.shadow * shade;
+        if (a < 1) { const na = a + (1 - a) * q; r = (r * a + 104 * (na - a)) / na; gg = (gg * a + 132 * (na - a)) / na; b = (b * a + 170 * (na - a)) / na; a = na; }
+        else { r -= (r - 104) * q * 0.8; gg -= (gg - 132) * q * 0.8; b -= (b - 170) * q * 0.8; }
+      }
+      if (chop && out < 1.5 && a < 1) {
+        const v = y / p.ry, along = 1 - v * v, e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y);
+        if (along > 0 && e < 1) {
+          // the chopped inside: skid arcs and loose clumps, fading in from the middle of the
+          // turn and from the wall's foot, so there is no seam
+          const cell = 1.3, ci = Math.floor(x / cell), cj = Math.floor(y / cell), n = hash(ci * 0.37 + cj * 1.71);
+          const arc = (e + (hash(Math.floor(y / 0.7) * 3.3) - 0.5) * 0.06) * 7, streak = Math.max(0, 1 - Math.abs((arc % 1) - 0.5) * 3);
+          let cr = 220 - 40 * streak, cgg = 227 - 33 * streak, cb = 236 - 20 * streak;
+          if (n > 0.82) {
+            const fx = x / cell - ci - 0.5, fy = y / cell - cj - 0.5, dd = Math.hypot(fx, fy);
+            if (dd < 0.34) { const lt = -(fx + fy) * 1.6; cr = 238 + 16 * lt; cgg = 242 + 12 * lt; cb = 247 + 7 * lt; }
+            else if (dd < 0.48 && fx + fy > 0) { cr = 160; cgg = 174; cb = 198; }
+          }
+          const ca = (1 - a) * 0.85 * Math.min(1, (1.5 - out) / 4) * Math.min(1, (1 - e) * 5) * Math.min(1, along * 3) * Math.min(1, (p.rx + out) / (p.rx * 0.5));
+          if (ca > 0) { const na = a + (1 - a) * ca; r = (r * a + cr * (na - a)) / na; gg = (gg * a + cgg * (na - a)) / na; b = (b * a + cb * (na - a)) / na; a = na; }
+        }
+      }
+      const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 6; r += gn; gg += gn; b += gn * 0.6;
+      const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
     }
     cg.putImageData(img, 0, 0);
     walls.set(p, c = { W, H, cv, look });
@@ -651,7 +796,14 @@ function seeHazards(d, S, sx, sy, u, w, top, bottom) {
     if (!near(q.y - q.ry, q.y + q.ry)) continue;
     // (a sidehill tips you sideways, so it shows as clearly as ice; the big drift under a cornice, softly)
     const a = (q.kind === 'ice' || q.kind === 'camber' ? N.ice : ['deep', 'moguls', 'berm'].includes(q.kind) ? N.soft : 0) * (q.rx > 30 ? 0.55 : 1);
-    oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
+    if (NATURE.on && a > 0) {
+      // (round 2: the light finds the patch's own outline, softly, not an oval round it)
+      for (let k = 0; k < 16; k++) {
+        const B = blobPts(q, 40, 1.3 - k * 0.032);
+        d.beginPath(); B.forEach(([x, y], i) => (i ? d.lineTo(sx(q.x + x), sy(q.y + y)) : d.moveTo(sx(q.x + x), sy(q.y + y)))); d.closePath();
+        d.fillStyle = `rgba(0,0,0,${(a / 16).toFixed(3)})`; d.fill();
+      }
+    } else oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
   }
   for (const t of S.obs || []) if (t.kind === 'rock' || t.kind === 'log') { if (near(t.y - 4, t.y + 4)) oval(sx(t.x), sy(t.y), (t.r * 0.85 + 0.6) * u, (t.r * 0.7 + 0.5) * u, N.rock, 0.4); }
   // an awake grizzly: her crouch is the warning, so it must show in the dark too
@@ -660,10 +812,10 @@ function seeHazards(d, S, sx, sy, u, w, top, bottom) {
     if (near(r.y - 6, r.y + 6)) oval(sx(r.x), sy(r.y), (r.half + 3) * u, 6 * u, N.land, 0.5);
     const z = r.zone; if (z && near(z.y - z.ry, z.y + z.ry)) oval(sx(z.x), sy(z.y), (z.rx + 2) * u, (z.ry + 2) * u, N.land, 0.4);
   }
-  for (const c of S.cornices || []) if (near(c.y - 4, c.y + 4)) line([[0, sy(c.y)], [w, sy(c.y)]], 3 * u, N.edge);
+  for (const c of S.cornices || []) if (near(c.y - 4, c.y + 24)) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(corniceY(c, x))]); line(pts, 3 * u, N.edge); }
   for (const c of S.crests || []) if (near(c.y - 6, c.y + 6)) oval(sx(c.x), sy(c.y), 16 * u, 4 * u, N.edge, 0.5);
   for (const r of S.ridges || []) if (near(Math.min(r.y0, r.y1) - 4, Math.max(r.y0, r.y1) + 4)) line([[sx(r.x0), sy(r.y0)], [sx(r.x1), sy(r.y1)]], (r.half * 2 + 3) * u, N.edge * 0.8);
-  for (const c of S.creeks || []) if (near(c.y - 8, c.y + 8)) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(creekY(c, x))]); line(pts, 3.4 * u, N.edge); }
+  for (const c of S.creeks || []) if (near(c.y - 8 - (NATURE.on ? NATURE.creekLean || 0 : 0), c.y + 8 + (NATURE.on ? NATURE.creekLean || 0 : 0))) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(creekY(c, x))]); line(pts, 3.4 * u, N.edge); }
   for (const b of S.gusts || []) if (near(b.y0, b.y1)) {
     const pk = Math.min(1, Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1)), y0 = sy(b.y0), y1 = sy(b.y1);
     if (pk <= 0.05) continue;
@@ -840,11 +992,14 @@ export function drawScene(g, view, S, o) {
     if (S.sig !== 'lamp') for (const q of S.gates) if (Math.abs(q.y - y) < 12) best = Math.max(best, 1 - Math.min(Math.hypot(q.x - q.w / 2 - x, q.y - 3 - y), Math.hypot(q.x + q.w / 2 - x, q.y - 3 - y)) / 11);
     return 1 - dark + dark * best;
   };
-  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit);
+  // groomed, natural, or a groomed piste down the middle (GROOM, slalomnature.js)
+  const like = S.mode === 'daily' && S.day ? likeOf(S.day) : 1;
+  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5, y => pisteMid(S, y));
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
-    if (p.y + p.ry < top || p.y - p.ry > bottom) continue;
+    const ry = p.kind === 'berm' || p.kind === 'zone' ? p.ry : blobReach(p).y;
+    if (p.y + ry < top || p.y - ry > bottom) continue;
     g.save();
     // a drift cut by a roll-in's packed track: drawn either side of it
     if (p.cut) { g.beginPath(); g.rect(-1e4, -1e4, sx(p.cut[0]) + 1e4, 2e4); g.rect(sx(p.cut[1]), -1e4, 2e4, 2e4); g.clip(); }
@@ -862,19 +1017,21 @@ export function drawScene(g, view, S, o) {
   }
   // walls: a run of them back to back is one long pitch
   const ws = (S.walls || []).slice().sort((p, q) => p.y0 - q.y0), runs = [];
-  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else runs.push({ ...q }); }
-  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawWall(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr);
+  // (each run knows its first and last band, whose outer edges wander: NATURE)
+  for (const q of ws) { const l = runs[runs.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else runs.push({ ...q, first: q, last: q }); }
+  for (const r of runs) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawWall(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr, r);
   // flats: likewise, back to back they are one long one
   const fs = (S.flats || []).slice().sort((p, q) => p.y0 - q.y0), fr = [];
-  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else fr.push({ ...q }); }
-  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr);
+  for (const q of fs) { const l = fr[fr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else fr.push({ ...q, first: q, last: q }); }
+  for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr, r);
   const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
-  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) l.y1 = Math.max(l.y1, q.y1); else sr.push({ ...q }); }
+  for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else sr.push({ ...q, first: q, last: q }); }
   warmWater(S, view, sr);
   for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawSlush(g, u, view.w, sy(r.y0), sy(r.y1), r, dpr);
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
-    if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
+    const cr = c.amp * 2 + (NATURE.on ? NATURE.creek * 2 + (NATURE.creekLean || 0) : 0);   // (NATURE: it winds and slants further)
+    if (c.y + cr + 4 < top || c.y - cr - 6 > bottom) continue;
     T.drawCreek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0, dpr);
   }
   for (const r of S.ramps || []) {
@@ -974,7 +1131,7 @@ export function drawScene(g, view, S, o) {
   // cornices are ground: drawn under everything standing on the snow, so a skier flying
   // off one is drawn over it (Jack, 2026-12-11: the skier went under the cliff)
   for (const c of S.cornices || []) {
-    if (c.y < top - 4 || c.y > bottom + 6) continue;
+    if (c.y < top - 30 || c.y > bottom + 6) continue;   // (its shade hangs well below a leaning edge)
     T.drawCornice(g, u, c, sx, sy, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr);
   }
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 24) C.ground(g, u, c, sx, sy, w);
@@ -997,7 +1154,7 @@ export function drawScene(g, view, S, o) {
   for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
-  for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
+  for (const c of S.cornices || []) if (c.y > top - 24 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
   // an Open hill lift's two stations, where its riders get on and off
   for (const l of S.lifts || []) for (const end of ['top', 'bottom']) if (l[end] != null && l[end] > top - 24 && l[end] < bottom + 22) things.push({ y: l[end], station: end, l });

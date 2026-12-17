@@ -80,7 +80,6 @@ const WILD_FIELD = [
   ['cat', 'Groomer', ['At night, on one side. Its corduroy is fast.', 'Don’t hit the groomer.']],
   ['hut', 'Warming hut', ['Ski through its yard.', 'You get back a chance you lost.']],
   ['stash', 'Powder stash', ['Go in at the top, behind the trees.', 'Gold gates add to your score.']],
-  ['well', 'Tree wells', ['High up, deep snow rings each fir.', 'It grabs your skis. Give firs room.']],
   ['birds', 'Ptarmigan', ['They fly up as you pass. Just to see.']],
   ['fox', 'Fox', ['Ski well and one may run with you.']],
 ];

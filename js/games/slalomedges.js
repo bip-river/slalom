@@ -5,6 +5,7 @@
 //   wall     how tall the sides look, 0.5 to 1.6 (the painted cornice's height)
 import { layer } from './slalompaper.js';
 import { ropeLine } from './slalomkit.js';
+import { NATURE, corniceY, ridgeSides } from './slalomnature.js';
 
 export const EDGES = { poles: true, wall: 1 };
 export const setEdges = o => Object.assign(EDGES, o);
@@ -19,10 +20,11 @@ function poles(g, u, ax, ay, bx, by, every, n) {
 
 // The marker poles along both edges of a ridge.
 export function ridgePoles(g, u, r, sx, sy) {
-  const n = r.y0, K = r.bow || r.taper ? 12 : 1, L = [], R = [];
+  const n = r.y0, K = NATURE.on ? 24 : r.bow || r.taper ? 12 : 1, L = [], R = [];
   for (let i = 0; i <= K; i++) {
     const f = i / K, y = r.y0 + (r.y1 - r.y0) * f, x = r.x0 + (r.x1 - r.x0) * f + (r.bow || 0) * Math.sin(Math.PI * f) ** 2, h = r.half * (1 - (r.taper || 0) * f);
-    L.push({ x: sx(x - h), y: sy(y) }); R.push({ x: sx(x + h), y: sy(y) });
+    const sd = ridgeSides(r, y, h);   // (the edges wander: NATURE)
+    L.push({ x: sx(x - sd.l), y: sy(y) }); R.push({ x: sx(x + sd.r), y: sy(y) });
   }
   if (K === 1) { poles(g, u, L[0].x, L[0].y, L[1].x, L[1].y, 7, n); poles(g, u, R[0].x, R[0].y, R[1].x, R[1].y, 7, n + 3); }
   else for (let i = 0; i < K; i += 2) { const j = Math.min(K, i + 2); poles(g, u, L[i].x, L[i].y, L[j].x, L[j].y, 7, n + i); poles(g, u, R[i].x, R[i].y, R[j].x, R[j].y, 7, n + 3 + i); }
@@ -34,7 +36,7 @@ export function ridgePoles(g, u, r, sx, sy) {
 // things that stand.
 export function cornice(g, u, c, sx, sy) {
   const y = sy(c.y), n = c.y;
-  const edge = x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;
+  const edge = NATURE.on ? x => sy(corniceY(c, x)) : x => y + Math.sin(x * 0.37 + c.y) * 0.7 * u;
   if (EDGES.poles) {
     // bamboo poles with small red flags along the edge, and red chevron boards saying "jump"
     for (let x = 6 + (n % 5); x < 100; x += 18) {
