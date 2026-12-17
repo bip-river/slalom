@@ -12,7 +12,7 @@
 // (glints, ripples). So the detail costs nothing during a run, on any iPhone or iPad.
 
 
-import { NATURE, GEN, blobPts, blobReach, blobAt, bandTop, bandBot, runBot, corniceY, ridgeSides, ridgeTop, bumpNat, mogulFade } from './slalomnature.js';
+import { NATURE, GEN, blobPts, blobReach, blobAt, bandTop, bandBot, runBot, corniceY, ridgeSides, ridgeTop, ridgeBot, bumpNat, mogulFade, pondEndX, leanAt } from './slalomnature.js';
 
 // ---------- small tools ----------
 
@@ -240,9 +240,30 @@ function paintPond(g, u, w, h, pad, n, pond) {
 }
 
 // y0, y1: the pond's shores on screen (px); w: the screen's width (px); pond: its own object.
+// A pond that stops short (NATURE.pondEnd; the rules' pondEndX): the water ends in a rounded
+// shore, a soaked rim round it fading into the snow, and dry snow beyond.
+const endsOf = pond => NATURE.on && pond && (pond.xa != null || pond.xb != null);
+function endCurve(pond, u, pad, out = 0) {
+  const pts = [], sd = pond.xa != null ? -1 : 1;
+  for (let i = 0; i <= 40; i++) { const y = pond.y0 + (pond.y1 - pond.y0) * i / 40; pts.push([pondEndX(pond, y) * u + sd * out, pad + (y - pond.y0) * u]); }
+  return { pts, sd };
+}
+function pondEnds(g, u, w, h, pad, n, pond) {
+  const X0 = -3 * u, X1 = w + 3 * u, far = pts => { const { sd } = pts; return sd < 0 ? X0 : X1; };
+  const dry = (out, ext) => { const c = endCurve(pond, u, pad, out), F = far(c); g.beginPath(); g.moveTo(F, c.pts[0][1] - ext); g.lineTo(c.pts[0][0], c.pts[0][1] - ext); for (const [x, y] of c.pts) g.lineTo(x + c.sd * 0.4 * u * fbm(y / (1.5 * u), n + 33), y); g.lineTo(c.pts[40][0], c.pts[40][1] + ext); g.lineTo(F, c.pts[40][1] + ext); g.closePath(); };
+  // the dry side: erased, softly at its edge
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 5; k++) { dry(k * 0.35 * u, pad); g.fillStyle = 'rgba(0,0,0,.4)'; g.fill(); }
+  g.restore();
+  // the soaked rim round the end, fading out into dry snow
+  for (let k = 7; k >= 1; k--) { const c = endCurve(pond, u, pad, k * 0.5 * u); g.beginPath(); for (const [x, y] of c.pts) g.lineTo(x + 1.2 * u * fbm(y / (1.6 * u), n + k * 3), y); g.strokeStyle = rgba(WET, (0.05 + 0.03 * (7 - k)).toFixed(3)); g.lineWidth = 1.1 * u; g.lineCap = 'round'; g.stroke(); }
+  // the shore's snow lip, lit
+  const c = endCurve(pond, u, pad, 0.15 * u);
+  g.beginPath(); for (const [x, y] of c.pts) g.lineTo(x, y); g.strokeStyle = 'rgba(250,252,253,.85)'; g.lineWidth = 0.3 * u; g.stroke();
+}
 function pondSprite(u, w, h, pond, dpr) {
   const n = (pond.y0 || 0) * 0.37 + (pond.ph || 0) * 3.1, pad = 5 * u;
-  const paint = sg => paintPond(sg, u, w, h, pad, n, pond);
+  const paint = sg => { paintPond(sg, u, w, h, pad, n, pond); if (endsOf(pond)) pondEnds(sg, u, w, h, pad, n, pond); };
   return { n, pad, paint, c: sprite(pond, `${w}|${u}|${dpr}|${Math.round(h)}`, w, h + 2 * pad, dpr, paint) };
 }
 export function drawPond(g, u, w, y0, y1, pond, t, dpr = 1) {
@@ -255,6 +276,11 @@ export function drawPond(g, u, w, y0, y1, pond, t, dpr = 1) {
   for (let x = 0; x <= w + 2 * u; x += u) g.lineTo(x, top(x) + y0 - pad);
   for (let x = w + 2 * u; x >= -2 * u; x -= u) g.lineTo(x, bot(x) + y0 - pad);
   g.closePath(); g.clip();
+  if (endsOf(pond)) {
+    // (and only on the water side of a pond's end)
+    const c = endCurve(pond, u, pad), F = c.sd < 0 ? w + 3 * u : -3 * u;
+    g.beginPath(); g.moveTo(F, y0 - pad - 4 * u); g.lineTo(c.pts[0][0], y0 - pad - 4 * u); for (const [x, y] of c.pts) g.lineTo(x, y + y0 - pad); g.lineTo(c.pts[40][0], y1 + pad + 4 * u); g.lineTo(F, y1 + pad + 4 * u); g.closePath(); g.clip();
+  }
   g.lineCap = 'round';
   const nr = Math.round(w * h / (90 * u * u));
   for (let i = 0; i < nr; i++) {
@@ -308,18 +334,41 @@ function smoothPath(g, pts, ox = 0, oy = 0, s = 1) {
 function paintIce(g, p, u, n, cx, cy) {
   const pts = iceOutline(p, u, n), rx = p.rx * u, ry = p.ry * u, big = p.rx * p.ry > 180;
   const shape = (s = 1, dx = 0, dy = 0) => smoothPath(g, pts, cx + dx, cy + dy, s);
+  const nat = NATURE.on;
+  if (nat) {
+    // (Jack, round 1: ice should look like it belongs, where the ground pools water that freezes):
+    // a hollow in the snow. Its upper bank shades it, more and further on the uphill side; its
+    // lower bank rises back to the light. The snow slopes down into the ice all round.
+    for (let k = 12; k >= 1; k--) { shape(1 + k * 0.03, 0, -k * 0.16 * u); g.fillStyle = `rgba(132,156,182,${(0.026 + 0.004 * (12 - k)).toFixed(3)})`; g.fill(); }
+    shape(1.07, 0.2 * u, 0.9 * u); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill();
+    for (let k = 5; k >= 1; k--) { shape(1 + k * 0.012); g.fillStyle = 'rgba(170,190,208,.12)'; g.fill(); }
+    // the ice: deeper water froze dark and clear in the middle, the shallows froze pale and frosty
+    shape(); g.save(); g.translate(cx, cy); g.scale(1, ry / rx);
+    const deep = g.createRadialGradient(-rx * 0.08, -rx * 0.1, 0, 0, 0, rx * 1.05);
+    deep.addColorStop(0, rgba([92, 132, 162], 1)); deep.addColorStop(0.5, rgba(mix(ICE_DK, ICE_MID, 0.35), 1)); deep.addColorStop(0.8, rgba(ICE_MID, 1)); deep.addColorStop(1, rgba(mix(ICE_HI, [240, 246, 250], 0.5), 1));
+    g.fillStyle = deep; g.restore(); g.fill();
+    g.save(); shape(); g.clip();
+    // the shore's shallows: frosted rings that follow the outline, broken up
+    for (let k = 1; k <= 7; k++) {
+      shape(1.02); const sc = 1 - k * 0.03 - 0.02 * hash(n + k), P = pts.map(([x, y], i) => { const w = 1 + 0.04 * fbm(i / 5, n + k * 3); return [cx + x * sc * w, cy + y * sc * w]; });
+      g.moveTo(P[0][0], P[0][1]); for (let i = P.length - 1; i >= 0; i--) g.lineTo(P[i][0], P[i][1]); g.closePath();
+      g.fillStyle = 'rgba(244,249,252,.075)'; g.fill();
+    }
+    g.restore();
+  } else {
   // the snow round it, thinned to a grey film where it meets the ice
   for (let k = 4; k >= 1; k--) { shape(1 + k * 0.025, 0, 0); g.fillStyle = `rgba(196,212,226,${(0.1 + 0.05 * (4 - k)).toFixed(2)})`; g.fill(); }
   shape();
   const base = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
   base.addColorStop(0, rgba(ICE_HI, 1)); base.addColorStop(0.5, rgba(ICE_MID, 1)); base.addColorStop(1, rgba(mix(ICE_MID, ICE_HI, 0.5), 1));
   g.fillStyle = base; g.fill();
+  }
   g.save(); shape(); g.clip();
   // clear dark patches (old water frozen hard) and frosted pale ones
   const area = rx * ry / (u * u);
   for (let i = 0; i < Math.max(4, area / 18); i++) {
     const a = hash(n + i * 1.7) * 6.283, d = Math.sqrt(hash(n + i * 2.9)), x = cx + Math.cos(a) * rx * d * 0.9, y = cy + Math.sin(a) * ry * d * 0.9;
-    const r = (1.5 + 3.5 * hash(n + i * 4.1)) * u * (big ? 1.6 : 1), dark = hash(n + i * 6.7) < 0.55;
+    const r = (1.5 + 3.5 * hash(n + i * 4.1)) * u * (big ? 1.6 : 1), dark = hash(n + i * 6.7) < (nat ? 0.8 : 0.55);
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, dark ? rgba(ICE_DK, 0.45) : 'rgba(245,250,252,.5)'); gr.addColorStop(1, dark ? rgba(ICE_DK, 0) : 'rgba(245,250,252,0)');
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.3, r * 0.9, hash(n + i) * 3, 0, 7); g.fill();
@@ -346,7 +395,7 @@ function paintIce(g, p, u, n, cx, cy) {
   }
   // scrapes down the fall line: pairs of fine white lines where edges skidded
   g.lineCap = 'round';
-  for (let i = 0; i < Math.max(6, rx / (1.1 * u)); i++) {
+  for (let i = 0; i < Math.max(6, rx / (1.1 * u)) * (nat ? 0.4 : 1); i++) {
     const x = cx + (hash(n + i * 2.13) - 0.5) * rx * 1.8, len = (0.4 + 0.6 * hash(n + i * 3.1)) * ry * 2, y = cy - ry + hash(n + i * 4.9) * (ry * 2 - len * 0.5);
     const bend = (hash(n + i * 5.3) - 0.5) * 3 * u, a = 0.18 + 0.3 * hash(n + i * 8.3);
     for (const off of [0, 0.35 * u]) {
@@ -355,16 +404,35 @@ function paintIce(g, p, u, n, cx, cy) {
     }
   }
   // snow dust blown across it in long diagonal wisps
-  for (let i = 0; i < Math.max(3, area / 25); i++) {
+  for (let i = 0; i < Math.max(3, area / 25) * (nat ? 0.5 : 1); i++) {
     const x = cx + (hash(n + i * 6.1) - 0.5) * rx * 1.8, y = cy + (hash(n + i * 7.9) - 0.5) * ry * 1.8, l = (3 + 5 * hash(n + i * 1.1)) * u;
     const gr = g.createLinearGradient(x - l, y - l * 0.3, x + l, y + l * 0.3);
     gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, l, 0.35 * u, 0.32, 0, 7); g.fill();
   }
   // the snow's lip shades the upper-left rim; the lower-right rim catches the light
-  shape(1, 0.5 * u, 0.6 * u); g.lineWidth = 1.4 * u; g.strokeStyle = 'rgba(60,96,130,.16)';
-  g.save(); shape(); g.clip(); shape(1, 0.55 * u, 0.65 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(60,96,130,.14)'; g.fill('evenodd'); g.restore();
+  g.save(); shape(); g.clip(); shape(1, 0.55 * u, 0.65 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = nat ? 'rgba(60,96,130,.2)' : 'rgba(60,96,130,.14)'; g.fill('evenodd'); g.restore();
   g.restore();
+  if (nat) {
+    // the edge: snow drifted out over the ice in tongues from the uphill side, the wind's way,
+    // and a dusting of loose snow thinning out toward the middle
+    g.save(); shape(1.02); g.clip();
+    const m = pts.length;
+    for (let i = 0; i < m * (big ? 0.5 : 0.35); i++) {
+      const j = Math.floor(hash(n + i * 1.9) * m), [px, py] = pts[j], [qx, qy] = pts[(j + 2) % m];
+      if (py > ry * 0.35 && hash(n + i * 8.1) < 0.7) continue;            // (mostly on the upper shore)
+      const tx = qx - px, ty = qy - py, tl = Math.hypot(tx, ty) || 1, l = (1.2 + 2.6 * hash(n + i * 3.7)) * u * (big ? 1.6 : 1), wd = (0.35 + 0.5 * hash(n + i * 5.5)) * u;
+      const x = cx + px * 0.97, y = cy + py * 0.97, a = Math.atan2(ty, tx) + (hash(n + i * 2.9) - 0.5) * 0.5;
+      const gr = g.createRadialGradient(x, y, 0, x, y, l);
+      gr.addColorStop(0, 'rgba(250,252,253,.85)'); gr.addColorStop(0.6, 'rgba(250,252,253,.45)'); gr.addColorStop(1, 'rgba(250,252,253,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, l, wd, a, 0, 7); g.fill();
+    }
+    for (let i = 0; i < m * (big ? 3 : 1.6); i++) {
+      const [px, py] = pts[Math.floor(hash(n + i * 4.3) * m)], k = 1 - 0.28 * hash(n + i * 6.1) ** 2, r = (0.08 + 0.14 * hash(n + i * 7.7)) * u;
+      g.fillStyle = `rgba(252,253,255,${(0.35 + 0.4 * hash(n + i * 9.9)).toFixed(2)})`; g.beginPath(); g.arc(cx + px * k, cy + py * k, r, 0, 7); g.fill();
+    }
+    g.restore();
+  } else
   // the edge: the snow feathering out over the ice in small tufts
   for (let i = 0; i < pts.length * (big ? 1.2 : 0.7); i++) {
     const [px, py] = pts[Math.floor(hash(n + i * 1.9) * pts.length)], k = 0.97 + 0.05 * hash(n + i * 3.7);
@@ -384,7 +452,7 @@ function paintIce(g, p, u, n, cx, cy) {
 }
 // The ice patch's still painting, copied in; then the glare that slides as you pass.
 function iceSprite(u, p, dpr) {
-  const R = blobReach(p), n = p.x * 7.1 + p.y * 0.73, pad = 3 * u, W = (R.x * 2 * 1.12) * u + 2 * pad, H = (R.y * 2 * 1.12) * u + 2 * pad;
+  const R = blobReach(p), n = p.x * 7.1 + p.y * 0.73, pad = (NATURE.on ? 5 : 3) * u, f = NATURE.on ? 1.4 : 1.12, W = (R.x * 2 * f) * u + 2 * pad, H = (R.y * 2 * f) * u + 2 * pad;
   const paint = sg => paintIce(sg, p, u, n, W / 2, H / 2);
   return { n, W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
@@ -418,10 +486,30 @@ function paintSlush(g, u, w, h, pad, n, r) {
     for (let x = X1; x >= X0; x -= step) g.lineTo(x, bot(x) + dB - (rough ? rough * u * fbm(x / (1.5 * u), n + seed + 5) : 0));
     g.closePath();
   };
-  // soaked edge fading out
-  for (let k = 6; k >= 1; k--) { band(-k * 0.45 * u, k * 0.45 * u, 1.2, k); g.fillStyle = rgba(SLUSH, (0.05 + 0.04 * (6 - k)).toFixed(2)); g.fill(); }
-  band(0, 0, 0.6, 9); g.fillStyle = rgba(SLUSH, 1); g.fill();
-  g.save(); band(0, 0, 0.6, 9); g.clip();
+  // soaked edge fading out (round 2, Jack: "needs to look more natural, like it belongs there":
+  // a wider, raggeder fringe, stray wet spots out beyond it, and a body that thins to the snow
+  // under it in places instead of a solid sheet)
+  const nat = !!E;
+  for (let k = nat ? 9 : 6; k >= 1; k--) { band(-k * (nat ? 0.6 : 0.45) * u, k * (nat ? 0.6 : 0.45) * u, nat ? 2.4 : 1.2, k); g.fillStyle = rgba(SLUSH, (nat ? 0.03 + 0.03 * (9 - k) : 0.05 + 0.04 * (6 - k)).toFixed(2)); g.fill(); }
+  if (nat) {
+    for (let i = 0; i < w / (2.2 * u); i++) {
+      const x = X0 + hash(n + i * 2.3) * (X1 - X0), up = hash(n + i * 4.1) < 0.5, y = (up ? top(x) - (1 + 4 * hash(n + i * 5.3)) * u : bot(x) + (1 + 4 * hash(n + i * 5.3)) * u), r = (0.6 + 1.6 * hash(n + i * 6.7)) * u;
+      const m = 8, pts = Array.from({ length: m }, (_, j) => { const a = j / m * 6.283, q = 1 + 0.5 * (hash(n + i * 9 + j) - 0.5); return [Math.cos(a) * r * 1.5 * q, Math.sin(a) * r * 0.7 * q]; });
+      smoothPath(g, pts, x, y); g.fillStyle = rgba(SLUSH, (0.2 + 0.3 * hash(n + i)).toFixed(2)); g.fill();
+    }
+  }
+  band(0, 0, nat ? 1.4 : 0.6, 9); g.fillStyle = rgba(SLUSH, 1); g.fill();
+  if (nat) {
+    // the body thins to the snow under it here and there: drier lobes reaching in from the edges
+    g.save(); band(0, 0, 1.4, 9); g.clip(); g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < w * h / (70 * u * u); i++) {
+      const x = X0 + hash(n + i * 3.7) * (X1 - X0), f = hash(n + i * 8.3), yt = top(x), yb = bot(x), y = yt + (yb - yt) * (f < 0.5 ? f * 0.5 : 1 - (1 - f) * 0.5), r = (2 + 5 * hash(n + i * 1.1)) * u;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.75, (hash(n + i) - 0.5) * 0.8, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  g.save(); band(0, 0, nat ? 1.4 : 0.6, 9); g.clip();
   // wetter and drier patches
   for (let i = 0; i < w * h / (60 * u * u); i++) {
     const x = X0 + hash(n + i * 1.3) * (X1 - X0), y = pad + hash(n + i * 2.7) * h, r = (3 + 6 * hash(n + i * 3.1)) * u;
@@ -433,8 +521,8 @@ function paintSlush(g, u, w, h, pad, n, r) {
   const cell = 4.4 * u;
   for (let gy = -1; gy * cell < h + 2 * pad; gy++) for (let gx = -1; gx * cell < w + 2 * u; gx++) {
     const k = gx * 131 + gy * 17 + n, x = gx * cell + (hash(k) - 0.5) * cell * 0.8 + (gy % 2) * cell * 0.5, y = gy * cell + (hash(k + 1.3) - 0.5) * cell * 0.8;
-    if (hash(k + 9.1) < 0.5) continue;
-    const r = cell * (0.3 + 0.25 * hash(k + 2.1)), sq = 0.55 + 0.2 * hash(k + 3.3);
+    if (hash(k + 9.1) < (nat ? 0.35 + 0.45 * (0.5 + 0.5 * fbm(x / (9 * u), n + 17)) : 0.5)) continue;
+    const r = cell * (nat ? 0.2 + 0.45 * hash(k + 2.1) : 0.3 + 0.25 * hash(k + 2.1)), sq = 0.55 + 0.2 * hash(k + 3.3);
     g.fillStyle = rgba(SLUSH_DK, 0.1); g.beginPath(); g.ellipse(x - 0.16 * r, y - 0.16 * r, r, r * sq, 0, 0, 7); g.fill();
     g.fillStyle = rgba(SLUSH, 0.9); g.beginPath(); g.ellipse(x + 0.1 * r, y + 0.12 * r, r * 0.85, r * sq * 0.82, 0, 0, 7); g.fill();
     g.fillStyle = 'rgba(252,251,247,.55)'; g.beginPath(); g.ellipse(x + 0.45 * r, y + 0.42 * r * sq, r * 0.55, r * sq * 0.25, 0.3, 0, 7); g.fill();
@@ -449,7 +537,7 @@ function paintSlush(g, u, w, h, pad, n, r) {
   g.lineCap = 'round';
   for (let i = 0; i < Math.max(1, Math.round(w / (22 * u))); i++) {
     const x0 = X0 + (i + 0.5) * (X1 - X0) / Math.max(1, Math.round(w / (22 * u))) + (hash(n + i) - 0.5) * 6 * u, A = (2 + 2 * hash(n + i * 3)) * u, ph = hash(n + i * 5) * 6;
-    const xAt = y => x0 + A * Math.sin(y / (4.5 * u) + ph);
+    const xAt = nat ? y => x0 + A * Math.sin(y / ((4 + 2 * hash(n + i * 7)) * u) + ph + 0.8 * fbm(y / (6 * u), n + i)) + 1.5 * u * fbm(y / (11 * u), n + i * 2) : y => x0 + A * Math.sin(y / (4.5 * u) + ph);
     for (const [off, col, lw] of [[0, 'rgba(130,142,148,.28)', 0.32], [0.55 * u, 'rgba(130,142,148,.28)', 0.32], [0.2 * u, 'rgba(250,248,242,.35)', 0.12]]) {
       g.beginPath(); for (let y = -pad; y <= h + 3 * pad; y += u * 0.5) { const x = xAt(y) + off; y <= -pad ? g.moveTo(x, y) : g.lineTo(x, y); } g.strokeStyle = col; g.lineWidth = lw * u; g.stroke();
     }
@@ -463,12 +551,13 @@ function paintSlush(g, u, w, h, pad, n, r) {
     smoothPath(g, pts.map(([a, b]) => [(a - x) * 0.6, (b - y) * 0.4]), x - 0.3 * r, y - 0.15 * r); g.fillStyle = 'rgba(236,246,252,.55)'; g.fill();
   }
   g.restore();
-  // a soft darker line where the wet starts, on its lower edge
-  g.beginPath(); for (let x = X0; x <= X1; x += step) { const y = bot(x); x === X0 ? g.moveTo(x, y) : g.lineTo(x, y); }
-  g.strokeStyle = 'rgba(140,134,116,.35)'; g.lineWidth = 0.3 * u; g.stroke();
+  // a soft darker line where the wet starts, on its lower edge (natural: broken and faint)
+  g.beginPath(); let on = false;
+  for (let x = X0; x <= X1; x += step) { if (nat && fbm(x / (4 * u), n + 29) < -0.1) { on = false; continue; } const y = bot(x); on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; }
+  g.strokeStyle = nat ? 'rgba(140,134,116,.18)' : 'rgba(140,134,116,.35)'; g.lineWidth = 0.3 * u; g.stroke();
 }
 function slushSprite(u, w, h, r, dpr) {
-  const n = (r.y0 || 0) * 0.53 + 2.2, pad = 4 * u;
+  const n = (r.y0 || 0) * 0.53 + 2.2, pad = (NATURE.on ? 7 : 4) * u;
   const paint = sg => paintSlush(sg, u, w, h, pad, n, r);
   return { pad, paint, c: sprite(`slush:${r.y0}:${r.y1}`, `${w}|${u}|${dpr}|${Math.round(h)}`, w, h + 2 * pad, dpr, paint) };
 }
@@ -759,16 +848,41 @@ function paintDeep(g, p, u, n, cx, cy) {
     pts.push([Math.cos(a) * rx * r, Math.sin(a) * ry * r]);
   }
   const shape = (s = 1, dx = 0, dy = 0) => smoothPath(g, pts, cx + dx, cy + dy, s);
+  const nat = NATURE.on, body = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+  body.addColorStop(0, '#ffffff'); body.addColorStop(0.55, '#fbfcfd'); body.addColorStop(1, '#eef3f8');
+  if (nat) {
+    // (Jack, round 1: "more irregularity and variation and more blending into the slope, though
+    // still recognizable"): the powder thins out into the slope over a wide ragged fringe, its
+    // shade spread soft and far, and the drift is a few pillows heaped together, not one
+    for (let k = 9; k >= 1; k--) { shape(1 + k * 0.028, k * 0.3 * u, k * 0.42 * u); g.fillStyle = 'rgba(112,140,178,.034)'; g.fill(); }
+    for (let k = 0; k < 9; k++) {
+      const sc = 1.2 - k * 0.028, j = 0.5 * u * (1 - k / 9);
+      shape(sc, (hash(n + k * 3.1) - 0.5) * j * 2, (hash(n + k * 4.7) - 0.5) * j * 2); g.fillStyle = body; g.globalAlpha = k < 8 ? 0.16 : 0.9; g.fill();
+    }
+    g.globalAlpha = 1;
+    g.save(); shape(1.08); g.clip();
+    const area0 = rx * ry / (u * u), np = Math.max(2, Math.min(7, Math.round(area0 / 14)));
+    for (let i = 0; i < np; i++) {
+      const a = hash(n + i * 2.1) * 6.283, d = Math.sqrt(hash(n + i * 3.9)) * 0.62, x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
+      const r = (0.32 + 0.3 * hash(n + i * 5.3)) * Math.min(rx, ry) * 1.3;
+      const sh = g.createRadialGradient(x + r * 0.35, y + r * 0.45, r * 0.2, x + r * 0.2, y + r * 0.3, r * 1.15);
+      sh.addColorStop(0, 'rgba(138,164,196,0)'); sh.addColorStop(0.7, 'rgba(138,164,196,.13)'); sh.addColorStop(1, 'rgba(138,164,196,0)');
+      g.fillStyle = sh; g.beginPath(); g.ellipse(x + r * 0.2, y + r * 0.3, r * 1.2, r * 0.95, hash(n + i) * 3, 0, 7); g.fill();
+      const lit = g.createRadialGradient(x - r * 0.3, y - r * 0.35, 0, x - r * 0.2, y - r * 0.25, r);
+      lit.addColorStop(0, 'rgba(255,255,255,.95)'); lit.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = lit; g.beginPath(); g.ellipse(x - r * 0.2, y - r * 0.25, r, r * 0.8, hash(n + i) * 3, 0, 7); g.fill();
+    }
+    shape(1, -0.9 * u, -1.1 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(138,164,196,.1)'; g.fill('evenodd');
+  } else {
   // the pillow's shade on the packed snow, down and to the right
   for (let k = 4; k >= 1; k--) { shape(1 + k * 0.012, k * 0.35 * u, k * 0.5 * u); g.fillStyle = 'rgba(112,140,178,.08)'; g.fill(); }
   // the pillow
-  const body = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
-  body.addColorStop(0, '#ffffff'); body.addColorStop(0.55, '#fbfcfd'); body.addColorStop(1, '#eef3f8');
   shape(); g.fillStyle = body; g.fill();
   g.save(); shape(); g.clip();
   // its far edge rolling over into shade
   shape(1, -0.9 * u, -1.1 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(138,164,196,.2)'; g.fill('evenodd');
   shape(1, -0.45 * u, -0.55 * u); g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6); g.fillStyle = 'rgba(138,164,196,.12)'; g.fill('evenodd');
+  }
   // wind ripples: long gentle waves all running one way
   const wind = (hash(n + 0.5) - 0.5) * 0.5, area = rx * ry / (u * u);
   g.lineCap = 'round';
@@ -787,16 +901,16 @@ function paintDeep(g, p, u, n, cx, cy) {
   }
   g.restore();
   // the edge: tufts of powder feathering out over the packed snow
-  for (let i = 0; i < pts.length * 1.4; i++) {
-    const [px, py] = pts[Math.floor(hash(n + i * 1.7) * pts.length)], k = 0.99 + 0.03 * hash(n + i * 2.9);
-    const x = cx + px * k, y = cy + py * k, r = (0.5 + 0.7 * hash(n + i * 4.1)) * u;
+  for (let i = 0; i < pts.length * (nat ? 2 : 1.4); i++) {
+    const [px, py] = pts[Math.floor(hash(n + i * 1.7) * pts.length)], k = nat ? 0.96 + 0.22 * hash(n + i * 2.9) ** 1.5 : 0.99 + 0.03 * hash(n + i * 2.9);
+    const x = cx + px * k, y = cy + py * k, r = (0.5 + 0.7 * hash(n + i * 4.1)) * u * (nat ? 1 + 0.6 * hash(n + i * 6.6) : 1);
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
   }
 }
 function deepSprite(u, p, dpr) {
-  const R = blobReach(p), n = p.x * 5.3 + p.y * 0.67, pad = 3 * u, W = R.x * 2.3 * u + 2 * pad, H = R.y * 2.3 * u + 2 * pad;
+  const R = blobReach(p), n = p.x * 5.3 + p.y * 0.67, pad = (NATURE.on ? 5 : 3) * u, f = NATURE.on ? 2.7 : 2.3, W = R.x * f * u + 2 * pad, H = R.y * f * u + 2 * pad;
   const paint = sg => paintDeep(sg, p, u, n, W / 2, H / 2);
   return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
@@ -826,7 +940,10 @@ function paintRidge(g, r, u, w, pad) {
   // the low ground: paler and bluer with depth, darker close under the walls
   // (NATURE: the drop's top edge comes down in bays across the hill, as the rules have it)
   const topAt = X => (NATURE.on ? (ridgeTop(r, X / u) - r.y0) * u : 0) + top;
-  g.save(); g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u)); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) g.lineTo(X, topAt(X)); g.lineTo(w + 2 * u, bot); g.lineTo(-2 * u, bot); g.closePath(); g.clip();
+  // (round 2: its bottom edge too, leaning and in bays, as the rules have it)
+  const botAt = X => (NATURE.on ? (ridgeBot(r, X / u) - r.y1) * u : 0) + bot;
+  const zone = (e = 0) => { g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u) - e); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) g.lineTo(X, topAt(X) - e); for (let X = w + 2 * u; X >= -2 * u; X -= 0.5 * u) g.lineTo(X, botAt(X) + e); g.closePath(); };
+  g.save(); if (NATURE.on) zone(); else { g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u)); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) g.lineTo(X, topAt(X)); g.lineTo(w + 2 * u, bot); g.lineTo(-2 * u, bot); g.closePath(); } g.clip();
   g.fillStyle = '#d3dee8'; g.fillRect(-2 * u, top, w + 4 * u, bot - top);
   for (const [pts, sd] of [[L, -1], [R, 1]]) {
     // haze toward the edges of the screen (further below), shade near the wall
@@ -896,15 +1013,33 @@ function paintRidge(g, r, u, w, pad) {
     sh.addColorStop(0, 'rgba(84,110,146,.42)'); sh.addColorStop(1, 'rgba(84,110,146,0)');
     g.fillStyle = sh; g.fillRect(-2 * u, top, w + 4 * u, 3 * u);
   }
-  g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u) - 0.6 * u);
-  for (let x = -2 * u; x <= w + 2 * u; x += 0.5 * u) g.lineTo(x, topAt(x) + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
-  g.lineTo(w + 2 * u, topAt(w + 2 * u) - 0.6 * u); g.lineTo(w + 2 * u, top - 0.6 * u); g.lineTo(-2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
-  // the bottom: the low ground rises back to the slope, softly
+  if (NATURE.on) {
+    // (round 2: no band of white above it; just the lip's own bright rim on the slope's snow)
+    g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u) - 0.7 * u);
+    for (let x = -2 * u; x <= w + 2 * u; x += 0.5 * u) g.lineTo(x, topAt(x) + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
+    for (let x = w + 2 * u; x >= -2 * u; x -= 0.5 * u) g.lineTo(x, topAt(x) - (0.5 + 0.3 * fbm(x / (2 * u), n + 23)) * u);
+    g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
+  } else {
+    g.beginPath(); g.moveTo(-2 * u, topAt(-2 * u) - 0.6 * u);
+    for (let x = -2 * u; x <= w + 2 * u; x += 0.5 * u) g.lineTo(x, topAt(x) + (0.35 + 0.35 * fbm(x / (2.5 * u), n + 21)) * u);
+    g.lineTo(w + 2 * u, topAt(w + 2 * u) - 0.6 * u); g.lineTo(w + 2 * u, top - 0.6 * u); g.lineTo(-2 * u, top - 0.6 * u); g.closePath(); g.fillStyle = '#fbfcfd'; g.fill();
+  }
+  // the bottom: the low ground rises back to the slope, softly (along its own edge)
   g.save(); g.globalCompositeOperation = 'destination-out';
-  const fo = g.createLinearGradient(0, bot - 3 * u, 0, bot + 0.5 * u);
-  fo.addColorStop(0, 'rgba(0,0,0,0)'); fo.addColorStop(1, '#000');
-  g.fillStyle = fo; g.fillRect(-2 * u, bot - 3 * u, w + 4 * u, 4 * u);
+  if (NATURE.on) {
+    g.lineJoin = 'round';
+    for (let k = 0; k < 6; k++) {
+      g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = (6 - k) * 0.9 * u;
+      g.beginPath(); for (let X = -2 * u; X <= w + 2 * u; X += 0.5 * u) X === -2 * u ? g.moveTo(X, botAt(X)) : g.lineTo(X, botAt(X)); g.stroke();
+    }
+  } else {
+    const fo = g.createLinearGradient(0, bot - 3 * u, 0, bot + 0.5 * u);
+    fo.addColorStop(0, 'rgba(0,0,0,0)'); fo.addColorStop(1, '#000');
+    g.fillStyle = fo; g.fillRect(-2 * u, bot - 3 * u, w + 4 * u, 4 * u);
+  }
   g.restore();
+  // (the lane rises out of the slope where the drop starts and sinks back where it ends)
+  g.save(); if (NATURE.on) { zone(0.4 * u); g.clip(); }
   // the lane: groomed snow, lit across from the left, corduroy down its length
   const lg = g.createLinearGradient(L[Math.floor(K / 2)][0], 0, R[Math.floor(K / 2)][0], 0);
   lg.addColorStop(0, '#ffffff'); lg.addColorStop(1, '#f1f5f8');
@@ -934,6 +1069,7 @@ function paintRidge(g, r, u, w, pad) {
       g.fillStyle = 'rgba(250,251,252,.95)'; g.beginPath(); g.ellipse(x, y, e * (0.2 + 0.2 * h), 0.65 * u, 0, 0, 7); g.fill();
     }
   }
+  g.restore();
 }
 function ridgeSprite(u, r, w, dpr) {
   const pad = 1.5 * u, H = (r.y1 - r.y0) * u + 2 * pad;
@@ -958,7 +1094,9 @@ function paintWall(g, u, w, h, pad, n, run) {
   const body = g.createLinearGradient(0, y0, 0, y1 + 2 * u);
   body.addColorStop(0, 'rgba(78,104,140,.5)'); body.addColorStop(0.12, 'rgba(96,122,158,.38)'); body.addColorStop(0.6, 'rgba(126,150,180,.24)'); body.addColorStop(1, 'rgba(160,180,204,0)');
   g.fillStyle = body;
-  if (E) { g.beginPath(); g.moveTo(X0, lip(X0)); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x)); g.lineTo(X1, y1 + 2 * u); g.lineTo(X0, y1 + 2 * u); g.closePath(); g.fill(); }
+  // (round 2: its foot leans and wanders with the band's bottom edge, as the rules have it)
+  const foot = E ? x => E.bot(x) : () => y1;
+  if (E) { g.beginPath(); g.moveTo(X0, lip(X0)); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x)); for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, foot(x) + 1.2 * u); g.closePath(); g.fill(); }
   else g.fillRect(X0, y0, X1 - X0, h + 2 * u);
   // runnels: soft grooves down the fall line, each a shaded line beside a lit one
   g.lineCap = 'round';
@@ -982,7 +1120,7 @@ function paintWall(g, u, w, h, pad, n, run) {
   }
   // sluff fans at the foot, each with a few chunks
   for (let i = 0; i < Math.round(w / (6 * u)); i++) {
-    const x = (i + hash(n + i * 6.6)) * 6 * u, y = y1 - (0.5 + 1.5 * hash(n + i * 1.9)) * u, fw = (1.2 + 1.4 * hash(n + i * 3.3)) * u, fl = (1.6 + 1.4 * hash(n + i)) * u;
+    const x = (i + hash(n + i * 6.6)) * 6 * u, y = foot(x) - (0.5 + 1.5 * hash(n + i * 1.9)) * u, fw = (1.2 + 1.4 * hash(n + i * 3.3)) * u, fl = (1.6 + 1.4 * hash(n + i)) * u;
     // a low fan, narrow where the sluff came down, spread wide where it stopped
     const fan = (dx, dy, k) => { g.beginPath(); g.moveTo(x + dx - 0.3 * u, y + dy - fl * 1.3); g.lineTo(x + dx + 0.3 * u, y + dy - fl * 1.3); g.quadraticCurveTo(x + dx + fw * 2 * k, y + dy - 0.2 * u, x + dx + fw * 1.6 * k, y + dy + 0.3 * u); g.quadraticCurveTo(x + dx, y + dy + 0.9 * u * k, x + dx - fw * 1.6 * k, y + dy + 0.3 * u); g.quadraticCurveTo(x + dx - fw * 2 * k, y + dy - 0.2 * u, x + dx - 0.3 * u, y + dy - fl * 1.3); g.closePath(); };
     fan(0.3 * u, 0.35 * u, 1); g.fillStyle = 'rgba(96,122,158,.14)'; g.fill();
@@ -996,13 +1134,28 @@ function paintWall(g, u, w, h, pad, n, run) {
   for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, lip(x) + (0.9 + 0.6 * (0.5 + 0.5 * fbm(x / (2 * u), n + 7))) * u);
   g.closePath(); g.fillStyle = 'rgba(58,84,120,.38)'; g.fill();
   // the lip itself: torn white snow, lit along its top
+  if (E) {
+    // (round 2: the torn white lip hangs along the edge however it leans, no band above it)
+    for (const [d0, d1, col] of [[2.3, 1.5, 'rgba(255,255,255,.35)'], [1.5, 0.7, 'rgba(255,255,255,.8)'], [0.7, 0, '#f4f7fa']]) {
+      g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, lip(x) - d0 * u) : g.lineTo(x, lip(x) - d0 * u); for (let x = X1; x >= X0; x -= 0.5 * u) g.lineTo(x, lip(x) - d1 * u); g.closePath(); g.fillStyle = col; g.fill();
+    }
+  } else {
   g.beginPath(); g.moveTo(X0, y0 - 1.5 * u); for (let x = X0; x <= X1; x += 0.5 * u) g.lineTo(x, lip(x)); g.lineTo(X1, y0 - 1.5 * u); g.closePath();
   const lg = g.createLinearGradient(0, y0 - 1.5 * u, 0, y0 + 0.8 * u);
   lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.45, '#ffffff'); lg.addColorStop(1, '#eef3f8');
   g.fillStyle = lg; g.fill();
+  }
   g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) { const y = lip(x) - 0.15 * u; x === X0 ? g.moveTo(x, y) : g.lineTo(x, y); }
   g.strokeStyle = 'rgba(200,214,228,.8)'; g.lineWidth = 0.12 * u; g.stroke();
   // the runout, lit again
+  if (E) {
+    // (the face's shade eases out along its own foot, and the runout's light follows it)
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.lineJoin = 'round';
+    for (let k = 0; k < 6; k++) { g.strokeStyle = 'rgba(0,0,0,.26)'; g.lineWidth = (6 - k) * 0.8 * u; g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, foot(x) + 1.2 * u) : g.lineTo(x, foot(x) + 1.2 * u); g.stroke(); }
+    g.restore();
+    for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(255,255,252,.12)'; g.lineWidth = (3 - k) * 1.3 * u; g.beginPath(); for (let x = X0; x <= X1; x += 0.5 * u) x === X0 ? g.moveTo(x, foot(x) + 0.4 * u) : g.lineTo(x, foot(x) + 0.4 * u); g.stroke(); }
+    return;
+  }
   const ro = g.createLinearGradient(0, y1 - 3 * u, 0, y1 + 2 * u);
   ro.addColorStop(0, 'rgba(255,255,252,0)'); ro.addColorStop(0.6, 'rgba(255,255,252,.45)'); ro.addColorStop(1, 'rgba(255,255,252,0)');
   g.fillStyle = ro; g.fillRect(X0, y1 - 3 * u, X1 - X0, 5 * u);
@@ -1028,7 +1181,7 @@ function paintCamber(g, p, u, n, cx, cy, W, H) {
   const gr = g.createLinearGradient(cx - sd * rx, cy, cx + sd * rx, cy);
   // (firmer since Jack, Dec 15: things that push you sideways were hard to see)
   gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.35, 'rgba(226,236,244,.5)'); gr.addColorStop(0.7, 'rgba(140,168,200,.56)'); gr.addColorStop(1, 'rgba(106,136,174,.72)');
-  if (NATURE.on) smoothPath(g, rimPx(p, u, 1.1), cx, cy);
+  if (NATURE.on) smoothPath(g, rimPx(p, u, 1.3), cx, cy);
   else { g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx * 1.1, 0, 7); g.restore(); }
   g.fillStyle = gr; g.fill();
   // contours down the hill, bunching toward the low side
@@ -1049,8 +1202,43 @@ function paintCamber(g, p, u, n, cx, cy, W, H) {
     g.fillStyle = 'rgba(100,128,164,.3)'; g.beginPath(); g.ellipse(ex + rr * 0.4, ey + rr * 0.5, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
     g.fillStyle = '#fbfcfd'; g.beginPath(); g.ellipse(ex, ey, rr * 1.3, rr * 0.8, 0, 0, 7); g.fill();
   }
+  if (NATURE.on) {
+    // (Jack, round 1: "it's not obvious to me that these are sidehills"): earlier skiers' tracks
+    // come down the fall line and get pushed out sideways, smearing into a sideslip toward the
+    // low side and ending in a spray; and the slid snow lies heaped along the low side's foot
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const nt = 3 + Math.round(2 * hash(n + 9.9));
+    for (let k = 0; k < nt; k++) {
+      const xs = cx - sd * rx * (0.55 - 0.5 * k / nt) + (hash(n + k * 3.7) - 0.5) * rx * 0.25, ys = cy - ry * (0.95 - 0.15 * hash(n + k * 1.3)), L = ry * (1.5 + 0.3 * hash(n + k * 5.1));
+      const pts = [];
+      for (let q = 0; q <= 16; q++) { const f = q / 16; pts.push([xs + sd * rx * 0.75 * f ** 2.2 + Math.sin(f * 5 + k) * 0.3 * u, ys + L * f]); }
+      // the smear widens as the skis slip
+      for (let q = 8; q < pts.length; q++) {
+        const f = q / 16, wd = (f - 0.45) * 2.6 * u;
+        g.strokeStyle = `rgba(140,164,194,${(0.2 + 0.14 * f).toFixed(3)})`; g.lineWidth = wd; g.beginPath(); g.moveTo(...pts[q - 1]); g.lineTo(...pts[q]); g.stroke();
+      }
+      for (const o of [-0.32, 0.32]) {
+        g.strokeStyle = 'rgba(100,128,162,.6)'; g.lineWidth = 0.18 * u;
+        g.beginPath(); pts.forEach(([x, y], q) => { const f = q / 16, oo = o * u * (1 + f * 1.8); q ? g.lineTo(x + oo, y) : g.moveTo(x + oo, y); }); g.stroke();
+      }
+      const [ex, ey] = pts[pts.length - 1];
+      for (let j = 0; j < 7; j++) {
+        const r = (0.18 + 0.22 * hash(n + k * 11 + j)) * u, X = ex + sd * (0.4 + 1.8 * hash(n + k * 7 + j)) * u, Y = ey + (hash(n + k * 5 + j) - 0.6) * 1.6 * u;
+        g.fillStyle = 'rgba(100,128,164,.3)'; g.beginPath(); g.arc(X + r * 0.4, Y + r * 0.5, r, 0, 7); g.fill();
+        g.fillStyle = '#fbfcfd'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill();
+      }
+    }
+    // a soft berm of slid snow along the low side
+    for (let k = 0; k < 26; k++) {
+      if (hash(n + k * 4.4) < 0.3) continue;
+      const q = hash(n + k * 1.7), yy = cy + ry * (-0.85 + 1.7 * q), bow = 1 - (2 * q - 1) ** 2;
+      const xx = cx + sd * rx * (0.55 + 0.3 * bow + 0.12 * fbm(q * 4, n + 3)), r = (0.35 + 0.65 * hash(n + k * 2.9) ** 2) * u;
+      g.fillStyle = 'rgba(100,128,164,.18)'; g.beginPath(); g.ellipse(xx + sd * r * 0.5, yy + r * 0.45, r * 1.3, r, 0.3, 0, 7); g.fill();
+      g.fillStyle = 'rgba(252,253,255,.8)'; g.beginPath(); g.ellipse(xx, yy, r * 1.25, r * 0.95, 0.3, 0, 7); g.fill();
+    }
+  }
   // the edge sinks into the slope (its own outline, NATURE)
-  if (NATURE.on && softIn(g, p, u, cx, cy, W, H, 1.1, 0.55)) return;
+  if (NATURE.on && softIn(g, p, u, cx, cy, W, H, 1.3, 0.45)) return;
   g.save(); g.globalCompositeOperation = 'destination-in'; g.translate(cx, cy); g.scale(1, ry / rx);
   const fe = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.1);
   fe.addColorStop(0, '#000'); fe.addColorStop(0.6, '#000'); fe.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1058,7 +1246,7 @@ function paintCamber(g, p, u, n, cx, cy, W, H) {
   g.restore();
 }
 function camberSprite(u, p, dpr) {
-  const R = blobReach(p), n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, W = R.x * 2.3 * u + 2 * pad, H = R.y * 2.3 * u + 2 * pad;
+  const R = blobReach(p), n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, f = NATURE.on ? 2.75 : 2.3, W = R.x * f * u + 2 * pad, H = R.y * f * u + 2 * pad;
   const paint = sg => paintCamber(sg, p, u, n, W / 2, H / 2, W, H);
   return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
 }
@@ -1079,9 +1267,21 @@ function paintCornice(g, c, u, w, hgt, pad) {
   const lipAt = X => edge(X / u) + (0.8 + 0.7 * (0.5 + 0.5 * fbm(X / (2.2 * u), n))) * u;   // the scalloped underside, X in px
   const X0 = -2 * u, X1 = w + 2 * u;
   // the drop in shade, deepest under the lip
-  const dg = g.createLinearGradient(0, y, 0, y + hgt * 3.2);
-  dg.addColorStop(0, 'rgba(70,96,134,.62)'); dg.addColorStop(0.18, 'rgba(98,124,160,.46)'); dg.addColorStop(0.55, 'rgba(160,182,206,.28)'); dg.addColorStop(1, 'rgba(200,214,228,0)');
-  g.fillStyle = dg; g.beginPath(); g.moveTo(X0, edge(X0 / u)); for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u)); g.lineTo(X1, y + hgt * 3.2); g.lineTo(X0, y + hgt * 3.2); g.closePath(); g.fill();
+  if (NATURE.on) {
+    // (round 2: the shade hangs from the edge wherever it leans, fading out in its own soft line)
+    const STOPS = [[0, [70, 96, 134], 0.62], [0.18, [98, 124, 160], 0.46], [0.55, [160, 182, 206], 0.28], [1, [200, 214, 228], 0]], K = 14;
+    const at = f => { let i = 0; while (i < STOPS.length - 2 && f > STOPS[i + 1][0]) i++; const [fa, ca, aa] = STOPS[i], [fb, cb, ab] = STOPS[i + 1], q = (f - fa) / (fb - fa); return [mix(ca, cb, q), aa + (ab - aa) * q]; };
+    const tail = X => hgt * 3.2 * (0.8 + 0.4 * (0.5 + 0.5 * fbm(X / (9 * u), n + 13)));
+    for (let k = 0; k < K; k++) {
+      const f0 = k / K, f1 = (k + 1) / K, [c0, a0] = at((f0 + f1) / 2);
+      g.beginPath(); for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u) + tail(X) * f0); for (let X = X1; X >= X0; X -= 0.5 * u) g.lineTo(X, edge(X / u) + tail(X) * f1 + 0.3 * u);
+      g.closePath(); g.fillStyle = rgba(c0, a0.toFixed(3)); g.fill();
+    }
+  } else {
+    const dg = g.createLinearGradient(0, y, 0, y + hgt * 3.2);
+    dg.addColorStop(0, 'rgba(70,96,134,.62)'); dg.addColorStop(0.18, 'rgba(98,124,160,.46)'); dg.addColorStop(0.55, 'rgba(160,182,206,.28)'); dg.addColorStop(1, 'rgba(200,214,228,0)');
+    g.fillStyle = dg; g.beginPath(); g.moveTo(X0, edge(X0 / u)); for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u)); g.lineTo(X1, y + hgt * 3.2); g.lineTo(X0, y + hgt * 3.2); g.closePath(); g.fill();
+  }
   // the lip's cast shadow, with a soft scalloped edge
   g.beginPath(); g.moveTo(X0, edge(X0 / u));
   for (let X = X0; X <= X1; X += 0.5 * u) g.lineTo(X, edge(X / u));
@@ -1127,7 +1327,7 @@ function paintCornice(g, c, u, w, hgt, pad) {
   g.restore();
 }
 function corniceSprite(u, c, w, hgt, dpr) {
-  const pad = 4.2 * u, H = pad + hgt * 3.3 + (NATURE.on ? NATURE.lip * u : 0);
+  const pad = 4.2 * u, H = pad + hgt * 4 + (NATURE.on ? (NATURE.lip + ((NATURE.lean && NATURE.lean.cornice) || 0)) * u : 0);
   const paint = sg => paintCornice(sg, c, u, w, hgt, pad);
   return { pad, H, paint, c: sprite(c, `${w}|${u}|${dpr}|${Math.round(hgt)}`, w, H, dpr, paint) };
 }
@@ -1170,25 +1370,37 @@ function paintFlat(g, u, w, h, pad, n, run) {
     bend.addColorStop(0, 'rgba(150,172,198,0)'); bend.addColorStop(0.35, 'rgba(150,172,198,.28)'); bend.addColorStop(1, 'rgba(150,172,198,0)');
     g.fillStyle = bend; g.fillRect(X0, y0 - 2 * u, X1 - X0, 6 * u);
   }
-  // a few gentle level lines, broken
+  // a few gentle level lines, broken (round 2: lying along the flat, the way its edges lean)
   g.lineCap = 'round';
-  for (let y = y0 + 6 * u, i = 0; y < y1 - 3 * u; y += 8 * u, i++) {
+  const levelY = E ? (x, f) => E.top(x) + (E.bot(x) - E.top(x)) * f : (x, f) => y0 + h * f;
+  const nl = Math.max(1, Math.floor((h - 9 * u) / (8 * u)));
+  for (let i = 0; i < nl; i++) {
+    const f = (i + 1) / (nl + 1);
     for (const [dy, col, lw] of [[0, 'rgba(184,158,118,.22)', 0.26], [-0.22 * u, 'rgba(255,252,242,.8)', 0.12]]) {
       g.strokeStyle = col; g.lineWidth = lw * u; g.beginPath(); let on = false;
-      for (let x = X0; x <= X1; x += u) { if (fbm(x / (5 * u), n + i * 3) < -0.25) { on = false; continue; } const yy = y + dy + Math.sin(x / (9 * u) + n + i * 1.7) * 0.6 * u; on ? g.lineTo(x, yy) : g.moveTo(x, yy); on = true; }
+      for (let x = X0; x <= X1; x += u) { if (fbm(x / (5 * u), n + i * 3) < -0.25) { on = false; continue; } const yy = levelY(x, f) + dy + Math.sin(x / (9 * u) + n + i * 1.7) * 0.6 * u; on ? g.lineTo(x, yy) : g.moveTo(x, yy); on = true; }
       g.stroke();
     }
   }
-  // skate marks: earlier skiers pushing across, each stride a short slanted pair, left and right
-  const sets = Math.max(1, Math.round(w / (30 * u)));
+  // skate marks: earlier skiers skating across (Jack, round 1: "it's not obvious to me that these
+  // are flats ... nor what I should do"): the V of a skater's strides, each ski pushed out to
+  // its side in turn, clear and dark enough to read at a glance, top to bottom of the flat
+  // (round 2: two or three skaters, each on their own curving line down through the flat, not columns)
+  const sets = Math.max(2, Math.min(3, Math.round(w / (40 * u))));
   for (let k = 0; k < sets; k++) {
-    let x = (k + 0.3 + 0.4 * hash(n + k * 7)) * w / sets;
-    for (let y = y0 + 1.5 * u, j = 0; y < y1 - 1.5 * u; y += 2.6 * u, j++) {
-      const sd = j % 2 ? 1 : -1, l = 2.2 * u;
-      x += (hash(n + k * 13 + j) - 0.5) * 0.6 * u;
-      for (const [dx, col, lw] of [[0.12 * u, 'rgba(170,146,108,.3)', 0.22], [0, 'rgba(255,253,246,.85)', 0.1]]) {
+    const x0 = (k + 0.2 + 0.6 * hash(n + k * 7)) * w / sets, slope = (hash(n + k * 3.3) - 0.5) * 0.7, amp = (3 + 4 * hash(n + k * 5.9)) * u;
+    const t0 = E ? E.top(x0) : y0, t1 = E ? E.bot(x0) : y1;
+    const at = y => x0 + slope * (y - t0) + amp * fbm((y - t0) / (14 * u), n + k * 19);
+    const step = (2.5 + 0.5 * hash(n + k * 2.2)) * u;
+    for (let y = t0 + 0.8 * u, j = 0; y < t1 - 2.6 * u; y += step, j++) {
+      if (hash(n + k * 17 + j * 1.3) < 0.07) continue;
+      const x = at(y), dx = at(y + u) - x, len = Math.hypot(dx, u), tx = dx / len, ty = u / len;
+      const sd = j % 2 ? 1 : -1, l = 3.6 * u, nx = ty * sd, ny = -tx * sd;   // pushed out to its side
+      const ex = x + (tx * 0.85 + nx * 0.55) * l, ey = y + (ty * 0.85 + ny * 0.55) * l;
+      const cx = x + (tx * 0.55 + nx * 0.12) * l, cy = y + (ty * 0.55 + ny * 0.12) * l;
+      for (const [ox, oy, col, lw] of [[0.16 * u, 0.14 * u, 'rgba(140,112,74,.55)', 0.42], [0, 0, 'rgba(255,253,246,.95)', 0.16]]) {
         g.strokeStyle = col; g.lineWidth = lw * u;
-        g.beginPath(); g.moveTo(x + sd * 0.4 * u + dx, y); g.quadraticCurveTo(x + sd * 1.2 * u + dx, y + l * 0.5, x + sd * 2 * u + dx, y + l); g.stroke();
+        g.beginPath(); g.moveTo(x + nx * 0.3 * u + ox, y + ny * 0.3 * u + oy); g.quadraticCurveTo(cx + ox, cy + oy, ex + ox, ey + oy); g.stroke();
       }
     }
   }

@@ -241,7 +241,12 @@ test('open hill: a powder stash\'s gold gates add to the score', () => keep(M.VI
   assert.equal(M.openScore(S), was + 1);
 }));
 
-test('open hill: up top, a fir\'s well grabs your skis', () => {
+test('open hill: no tree wells (Jack, Dec 17: removed); switched on, a fir\'s well still grabs your skis', () => {
+  const S0 = M.newRun('open', 0, 5, { from: 200 }), f0 = S0.obs.find(o => o.kind === 'tree' && o.y > S0.y + 20 && M.wellOf(o));
+  S0.x = f0.x + f0.r + 1; S0.y = f0.y;
+  assert.notEqual(M.under(S0), 'well', 'off by default');
+  M.setWells({ on: true });
+  try {
   const S = M.newRun('open', 0, 5, { from: 200 });
   const firs = S.obs.filter(o => o.kind === 'tree' && o.y > S.y + 20), t = firs.find(M.wellOf);
   assert.ok(t);
@@ -256,6 +261,7 @@ test('open hill: up top, a fir\'s well grabs your skis', () => {
   const t2 = T.obs.find(o => M.wellOf(o) && o.y > T.y + 20);
   T.x = t2.x + t2.r + 1; T.y = t2.y;
   assert.notEqual(M.under(T), 'well', 'not lower down');
+  } finally { M.setWells({ on: false }); }
 });
 
 test('a ramp met just up from a fall throws her at the hill\'s pace (Jack, Dec 15: RISE_JUMP); off, from a standstill', () => {

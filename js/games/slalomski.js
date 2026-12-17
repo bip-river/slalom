@@ -7,7 +7,7 @@ import {
   GRACE, ICE, ICE_AIM, driftOf, JUMPS, MOGULS, PENALTY, POND, POND_AIM, POND_REF, SETTER, SKIER,
   POND_CARRY, SKIM, SLIDE_DECEL, SLUSH, SLUSH_AIM, SLUSH_CALM, SLUSH_FLOW, STUMBLE_COST, TIGHT, TUNE, WALL, WIDE,
   addGate, bankAt, bendOf, bridgeAt, buildAt, bumpAt, chancesLeft, creekY, grade, gustAt, heightAt,
-  WELLS, blobAt, blobReach, corniceY, ridgeTop, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
+  WELLS, blobAt, blobReach, corniceY, ridgeTop, ridgeBot, wellOf, wellsOn, inPatch, inZoneAt, landHow, lightOf2, logHit, lookFeed, onFlat, onPond, onSlush, onWall, passed, polesAt, pondAt, r1,
   RISE_JUMP, rOf, ridgeAt, timed
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
@@ -398,7 +398,7 @@ export function step(S, dt) {
   if (!(S.air > 0) && S.ridges && S.down === 0) {
     // off a ridge's lane is a fall; the skier is set back on it
     for (const r of S.ridges) {
-      if (S.y < ridgeTop(r, S.x) + 2 || S.y > r.y1 - 2) continue;
+      if (S.y < ridgeTop(r, S.x) + 2 || S.y > ridgeBot(r, S.x) - 2) continue;
       const { x: cx, left, right } = ridgeAt(r, S.y), half = S.x < cx ? left : right;
       if (r.edge && Math.abs(S.x - cx) > half - r.edge && Math.abs(S.x - cx) <= half) {
         // the crumbling edge: it drags at your skis, a warning before the drop

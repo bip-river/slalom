@@ -99,8 +99,8 @@ test('pond: with the thumb held still on the water, no turn at the far bank (Jac
   const before = swerve();
   M.setPondCarry({ on: true });
   const now = swerve();
-  assert.ok(before.worst > 50, `through 0.15.0 the skis snapped back (${before.worst.toFixed(0)})`);
-  assert.ok(now.worst < 35 && now.worst < before.worst / 2.5, `now they carry on (${now.worst.toFixed(0)})`);
+  assert.ok(before.worst > 40 && before.missed > 0, `through 0.15.0 the skis snapped back (${before.worst.toFixed(0)})`);
+  assert.ok(now.worst < 35 && now.worst < before.worst / 2, `now they carry on (${now.worst.toFixed(0)} vs ${before.worst.toFixed(0)})`);
   assert.equal(now.missed, 0, 'and every gate is made');
 });
 

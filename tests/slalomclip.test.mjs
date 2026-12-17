@@ -33,10 +33,10 @@ test('Strategy: three levels and the field guide, short tip heads', () => {
   }
 });
 
-test('field guide: 22 things, each on a course that exists, then the Open hill\'s 10 wild things', () => {
+test('field guide: 22 things, each on a course that exists, then the Open hill\'s 9 wild things (tree wells gone)', () => {
   const tips = guide.levels[3].tips;
-  assert.equal(tips.length, 32);
-  assert.equal(new Set(tips.map(t => t.head)).size, 32);
+  assert.equal(tips.length, 31);
+  assert.equal(new Set(tips.map(t => t.head)).size, 31);
   for (const t of tips.slice(22)) assert.equal(typeof t.node, 'function', t.head);
 });
 

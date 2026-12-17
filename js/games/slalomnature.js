@@ -26,9 +26,24 @@ export const NATURE = {
   on: true,
   blob: { lobes: 0.24, detail: 0.07, tilt: 0.5 },
   shore: { pond: 0.28, slush: 0.22, flat: 0.05, wall: 0.16 },
-  lip: 5, creek: 3.5,
+  lip: 5, creek: 8,
   ridge: { wob: 0.6, top: 9 },
-  moguls: { warp: 0.3, jitter: 0.2, size: 0.22, wide: 1.15, fade: 0.3 },
+  moguls: { warp: 0.3, jitter: 0.2, size: 0.22, wide: 1.15, fade: 0.45 },
+  // round 2 (Jack: "there are still straight lines drawn across the screen on the top and bottom.
+  // These should be drawn at different angles to the screen and the lines should vary
+  // naturally"): each edge across the hill leans, by up to this many units from one side of the
+  // hill to the other (each its own share of it, its own way, some bowed); like the bays, only
+  // ever inward, so nothing is where it wasn't
+  lean: { cornice: 16, ridge: 12, wall: 12, flat: 14, slush: 10, pond: 8 },
+  // a creek winds down along the low ground (Jack: "creeks should not always be basically a
+  // straight or wavy line from left to right"): it crosses the hill on a slant, up to this many
+  // units from one side to the other, either way (its bridges stay where they were)
+  creekLean: 26,
+  // ponds that stop short (Jack: "ponds may not always cover the full width"): this share of them
+  // ends in a rounded shore well clear of the line (the last pond on Pond Skim stays whole)
+  pondEnd: 0.5,
+  // deep snow more varied than the rest (Jack: "more irregularity and variation")
+  deep: 1.45,
 };
 export const NATURE_READ = JSON.parse(JSON.stringify(NATURE));
 export const NATURE_V1 = { ...JSON.parse(JSON.stringify(NATURE)), on: false };
@@ -83,9 +98,10 @@ function shapeOf(p) {
   // gentler lobes, the detail as big as on a small one, and never turned
   // (a sidehill's tilt is the hill's own lie: gentler, and never turned)
   const big = Math.min(p.ry, p.rx) > 18, narrow = p.at === 'fork' || p.kind === 'camber';
-  const lobes = B.lobes * (big ? 0.45 : narrow ? 0.35 : 1), detail = B.detail * (big ? 0.3 : 1);
+  const more = p.kind === 'deep' && !big ? NATURE.deep || 1 : 1;
+  const lobes = B.lobes * (big ? 0.45 : narrow ? 0.35 : 1) * Math.min(more, 1.3), detail = B.detail * (big ? 0.3 : 1) * more;
   const waves = [];
-  for (let k = 2; k <= 7; k++) waves.push([k, (k <= 3 ? lobes : detail * 3 / k) * (0.45 + 0.75 * hash(seed + k * 1.7)), hash(seed + k * 3.9) * 6.283]);
+  for (let k = 2; k <= (more > 1 ? 9 : 7); k++) waves.push([k, (k <= 3 ? lobes : detail * 3 / k) * (0.45 + 0.75 * hash(seed + k * 1.7)), hash(seed + k * 3.9) * 6.283]);
   // (one lobe pushed out further on most, as a drift's tail or a patch's spill)
   if (hash(seed + 0.4) < 0.7) waves.push([1, lobes * 0.5 * hash(seed + 0.9), hash(seed + 2.2) * 6.283]);
   const tilt = big || narrow ? 0 : (hash(seed + 5.5) - 0.5) * 2 * B.tilt;
@@ -98,7 +114,7 @@ function shapeOf(p) {
 // Set courses are fixed, and every one must stay clean on the hint line (Jack's rule), so a course
 // whose natural shapes made the hint line miss or brush a flag takes the shapes of another seed:
 // the first one, counted up from 0, that skis clean (found by tools/nature/fit.mjs).
-export const SHAPE_SEEDS = { 9: 2 };
+export const SHAPE_SEEDS = { 9: 2, 24: 1 };
 const isBlob = p => NATURE.on && BLOBS.has(p.kind);
 // how far out the rim is at angle a (round the patch's own axes), as a share of its ellipse
 export function blobR(p, a) {
@@ -138,16 +154,34 @@ export function edgeN(seed, x) {
   const v = 0.72 * fbm1(x / 24, seed, 2) + 0.28 * fbm1(x / 6.5, seed + 5, 2);
   return clamp(0.5 + 1.15 * v, 0, 1);
 }
+// how far an edge leans down the hill at x (0 .. its most), its own way and its own share
+const leanK = seed => 0.55 + 0.45 * hash(seed + 5.1);
+export const leanMax = (seed, amp) => (NATURE.on && amp ? amp * leanK(seed) : 0);
+export function leanAt(seed, amp, x) {
+  if (!NATURE.on || !amp) return 0;
+  const t = clamp(x / 100, 0, 1), p = 0.7 + 0.9 * hash(seed + 2.6), right = hash(seed + 9.3) < 0.5;
+  return amp * leanK(seed) * (right ? t : 1 - t) ** p;
+}
+const leanOf = kind => (NATURE.lean && NATURE.lean[kind]) || 0;
 const shoreAmp = (w, kind) => (NATURE.on && NATURE.shore[kind] ? NATURE.shore[kind] * (w.y1 - w.y0) : 0);
 const seedOf = w => w.y0 * 0.37 + (w.ph || 0) * 3.1 + (w.ns || 0) * 23.9;
-export const bandTop = (w, kind, x) => w.y0 + shoreAmp(w, kind) * edgeN(seedOf(w) + 1, x);
+export const bandTop = (w, kind, x) => w.y0 + shoreAmp(w, kind) * edgeN(seedOf(w) + 1, x) + leanAt(seedOf(w) + 1, leanOf(kind), x);
 // (a flat or the wall is a step in the hill: its bottom edge follows its top, so it's as long
 // to cross wherever you cross it; a pond or slush lies in a hollow, its far shore its own)
 const PARALLEL = new Set(['flat', 'wall']);
-export const bandBot = (w, kind, x) => w.y1 - shoreAmp(w, kind) * (PARALLEL.has(kind) ? 1 - edgeN(seedOf(w) + 1, x) : edgeN(seedOf(w) + 11, x));
+// (a leaning step keeps its length too: the bottom leans with the top)
+const parBot = (top, bot, kind, x) => bot.y1 - shoreAmp(top, kind) * (1 - edgeN(seedOf(top) + 1, x)) - (leanMax(seedOf(top) + 1, leanOf(kind)) - leanAt(seedOf(top) + 1, leanOf(kind), x));
+export const bandBot = (w, kind, x) => (PARALLEL.has(kind) ? parBot(w, w, kind, x) : w.y1 - shoreAmp(w, kind) * edgeN(seedOf(w) + 11, x) - leanAt(seedOf(w) + 11, leanOf(kind), x));
 // a run's bottom edge (first and last band of it; the same band for one on its own)
-export const runBot = (first, last, kind, x) => (PARALLEL.has(kind) ? last.y1 - shoreAmp(first, kind) * (1 - edgeN(seedOf(first) + 1, x)) : bandBot(last, kind, x));
-export const inBand = (w, kind, x, y) => y >= bandTop(w, kind, x) && y < bandBot(w, kind, x);
+export const runBot = (first, last, kind, x) => (PARALLEL.has(kind) ? parBot(first, last, kind, x) : bandBot(last, kind, x));
+// where a pond that stops short ends, at y: x at its rounded end (w.xa: water right of it; w.xb:
+// left of it), the end coming round in a bay-and-point shore
+export function pondEndX(w, y, top = w.y0, bot = w.y1) {
+  const h = Math.max(1, (bot - top) / 2), t = clamp((y - (top + bot) / 2) / h, -1, 1), round = h * 1.1 * (1 - Math.sqrt(1 - t * t)) + 3 * fbm1(y / 5, seedOf(w) + 21);
+  return w.xa != null ? w.xa + round : w.xb - round;
+}
+const inEnds = (w, x, y) => (w.xa == null && w.xb == null) || !NATURE.on || (w.xa != null ? x >= pondEndX(w, y) : x <= pondEndX(w, y));
+export const inBand = (w, kind, x, y) => y >= bandTop(w, kind, x) && y < bandBot(w, kind, x) && inEnds(w, x, y);
 // Bands back to back are one long one (the drawing paints them so): only the run's top edge and
 // its bottom edge wander. The band of `list` (sorted down the hill) that (x, y) is in, or null.
 export function inRun(list, kind, x, y) {
@@ -161,9 +195,9 @@ export function inRun(list, kind, x, y) {
 }
 
 // a cornice's edge at x (it only ever comes down the hill from where it was)
-export const corniceY = (c, x) => c.y + (NATURE.on ? NATURE.lip * edgeN(c.y * 0.53 + 3, x) : 0);
+export const corniceY = (c, x) => c.y + (NATURE.on ? NATURE.lip * edgeN(c.y * 0.53 + 3 + (c.ns || 0) * 23.9, x) + leanAt(c.y * 0.53 + 3 + (c.ns || 0) * 23.9, leanOf('cornice'), x) : 0);
 // a creek's extra meander at x (none where its narrow bridge is)
-export const creekBend = (c, x) => (NATURE.on ? NATURE.creek * (fbm1(x / 17, c.y * 0.29) - fbm1(c.x / 17, c.y * 0.29)) : 0);
+export const creekBend = (c, x) => (NATURE.on ? NATURE.creek * (fbm1(x / 30, c.y * 0.29 + (c.ns || 0) * 23.9) - fbm1(c.x / 30, c.y * 0.29 + (c.ns || 0) * 23.9)) + (NATURE.creekLean || 0) * (hash(c.y * 0.29 + 4.4 + (c.ns || 0) * 23.9) - 0.5) * 2 * (x - c.x) / 100 : 0);
 // a ridge lane's edges at y: how far each sits from its middle, given its half width there
 export function ridgeSides(r, y, half) {
   if (!NATURE.on || !NATURE.ridge.wob) return { l: half, r: half };
@@ -171,7 +205,9 @@ export function ridgeSides(r, y, half) {
   return { l: Math.max(2.6, half + W * fbm1(y / 8.5, r.y0 * 0.41 + 1)), r: Math.max(2.6, half + W * fbm1(y / 8.5, r.y0 * 0.41 + 7)) };
 }
 // where the drop below a ridge's lane starts at x: its top edge, in bays down the hill
-export const ridgeTop = (r, x) => r.y0 + (NATURE.on ? NATURE.ridge.top * edgeN(r.y0 * 0.61 + 2, x) : 0);
+export const ridgeTop = (r, x) => r.y0 + (NATURE.on ? NATURE.ridge.top * edgeN(r.y0 * 0.61 + 2 + (r.ns || 0) * 23.9, x) + leanAt(r.y0 * 0.61 + 2 + (r.ns || 0) * 23.9, leanOf('ridge'), x) : 0);
+// where the drop below a ridge's lane ends at x: its bottom edge, coming up the hill in bays
+export const ridgeBot = (r, x) => r.y1 - (NATURE.on ? 0.7 * NATURE.ridge.top * edgeN(r.y1 * 0.61 + 4 + (r.ns || 0) * 23.9, x) + leanAt(r.y1 * 0.61 + 4 + (r.ns || 0) * 23.9, leanOf('ridge'), x) : 0);
 
 // ---------- moguls ----------
 // How high the snow is at (x, y) on a natural mogul field: 0 in a trough, 1 on top of a mound.
@@ -225,10 +261,33 @@ export const GROOM = {
   // how many wind ridges (sastrugi) on natural snow, 0..1: kept sparse and faint so a squall's
   // moving streaks always read as wind, not ground
   marks: 0.5,
+  // a mixed run's piste isn't ruled straight down (Jack, round 1: "groomed pistes would not
+  // always be straight. They would follow the terrain and gates to some degree"): its middle
+  // follows the gates' line, smoothed over a couple of gates (follow: share of the way), and
+  // bends with the lie of the hill (bend, hill units)
+  follow: 0.6, bend: 7,
 };
 export const GROOM_READ = JSON.parse(JSON.stringify(GROOM));
 export const setGroom = o => Object.assign(GROOM, o);
 const LEVEL = { groomed: 1, mixed: 0.5, natural: 0 };
+// the middle of a mixed run's piste at hill distance y (see GROOM.follow)
+const MIDS = new WeakMap();
+const gateX = (gs, y) => {
+  if (!gs.length) return 50;
+  if (y <= gs[0].y) return gs[0].x;
+  for (let i = 1; i < gs.length; i++) if (gs[i].y >= y) { const a = gs[i - 1], b = gs[i], t = (y - a.y) / ((b.y - a.y) || 1); return a.x + (b.x - a.x) * t; }
+  return gs[gs.length - 1].x;
+};
+export function pisteMid(S, y) {
+  const gs = S.gates || [], k = Math.round(y / 3), last = gs.length ? gs[gs.length - 1].y : -1e9;
+  let m = MIDS.get(S); if (!m || m.f !== GROOM.follow || m.b !== GROOM.bend) MIDS.set(S, m = { f: GROOM.follow, b: GROOM.bend, at: new Map() });
+  if (m.at.has(k)) return m.at.get(k);
+  let sum = 0, n = 0;
+  for (let d = -60; d <= 60; d += 15) { const w = 1 - Math.abs(d) / 75; sum += gateX(gs, k * 3 + d) * w; n += w; }
+  const v = clamp(50 + GROOM.follow * (sum / n - 50) + GROOM.bend * fbm1(k * 3 / 150, 41.3), 36, 64);
+  if (k * 3 + 60 < last) m.at.set(k, v);
+  return v;
+}
 // how groomed the snow is at hill distance y on this run: 1 groomed, 0.5 mixed, 0 natural
 // (on the Open hill it changes over 40 units round the gate where the next kind starts)
 export function groomAt(S, y, like = 1) {

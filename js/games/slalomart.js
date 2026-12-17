@@ -21,7 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, groomAt, likeOf, NATURE, GROOM } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -321,6 +321,35 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
     const x = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, y = sy(hy);
     const len = (5 + 11 * k) * u * (0.7 + 0.6 * hash(i + 7)), a = k * Math.sin(Math.PI * ph);
     const wob = (q) => Math.sin(q * 6 + t * 5 + i) * 0.5 * u;
+    if (NATURE.on) {
+      // (Jack, round 1: "do squalls not swirl a little bit and have blowing snow and powder?"):
+      // each ribbon snakes with the gusting air, and some curl up into a little eddy at the tail
+      const curl = hash(i * 4.3 + b.y0) < 0.3 ? (hash(i + 2.2) < 0.5 ? 1 : -1) * (2.2 + 1.6 * hash(i * 1.7)) : 0, m = curl ? 14 : 8;
+      const pts = []; let px = x, py = y, hd = 0;
+      for (let j = 0; j <= m; j++) {
+        const q = j / m; pts.push([px, py]);
+        hd = 0.32 * Math.sin(q * 4.5 + t * 3.1 + i * 1.3) + (curl && q > 0.45 ? curl * (q - 0.45) * 2.2 : 0);
+        const st = len / m * (curl && q > 0.45 ? 0.7 : 1);
+        px -= b.dir * Math.cos(hd) * st; py += Math.sin(hd) * st * (curl ? 1 : 0.8);
+      }
+      for (const [col, dy, lw, al] of lit ? [['255,255,255', 0, 0.42, 0.95]] : [['96,124,152', 0.45, 0.5, GUST_LOOK.shadow], ['255,255,255', 0, 0.42, 0.95]]) {
+        for (let j = 1; j < pts.length; j++) {
+          const f = 1 - (j / pts.length) * 0.85;
+          g.strokeStyle = `rgba(${col},${(a * al * f).toFixed(3)})`; g.lineWidth = lw * u * (0.4 + 0.6 * f);
+          g.beginPath(); g.moveTo(pts[j - 1][0], pts[j - 1][1] + dy * u); g.lineTo(pts[j][0], pts[j][1] + dy * u); g.stroke();
+        }
+      }
+      // powder lifted off the snow ahead of it: a soft puff and its loose grains
+      if (hash(i * 9.1 + b.y0) < 0.45) {
+        const pr = (1.2 + 1.8 * hash(i * 2.9)) * u, px0 = x + b.dir * pr * 0.6, py0 = y - 0.3 * u;
+        const pg = g.createRadialGradient(px0, py0, 0, px0, py0, pr * 1.6);
+        pg.addColorStop(0, `rgba(250,252,255,${(0.5 * a).toFixed(3)})`); pg.addColorStop(1, 'rgba(250,252,255,0)');
+        g.fillStyle = pg; g.beginPath(); g.ellipse(px0, py0, pr * 1.6, pr * 0.9, 0, 0, 7); g.fill();
+      }
+      g.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
+      for (let j = 0; j < 4; j++) { const d = (0.6 + 2.2 * hash(i * 7 + j)) * u, fy = y + Math.sin(t * 7 + i + j * 2) * 1.1 * u - j * 0.25 * u; g.beginPath(); g.arc(x + b.dir * d * (j + 1) * 0.8, fy, (0.12 + 0.12 * hash(i + j)) * u, 0, 7); g.fill(); }
+      continue;
+    }
     // a ribbon of blown snow: a faint grey-blue shadow under it, bright at its head, thinning
     // and fading toward its tail, with loose flakes tumbling ahead of it
     for (let j = 0; j < 2; j++) {
@@ -332,6 +361,24 @@ function gustDrift(g, u, w, S, b, sy, lit = false) {
     }
     g.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
     for (let j = 0; j < 3; j++) { const d = (0.6 + 1.6 * hash(i * 7 + j)) * u, fy = y + Math.sin(t * 7 + i + j * 2) * 0.7 * u; g.beginPath(); g.arc(x + b.dir * d * (j + 1), fy, (0.14 + 0.1 * hash(i + j)) * u, 0, 7); g.fill(); }
+  }
+  if (!NATURE.on || pk <= 0.05) return;
+  // eddies: little whirls of snow spun off the gust, turning as they ride across with it
+  const ne = Math.max(1, Math.round((b.y1 - b.y0) / 16));
+  for (let e = 0; e < ne; e++) {
+    const hy = b.y0 + (b.y1 - b.y0) * (0.2 + 0.6 * hash(e * 5.3 + b.y0 * 0.7)), k = Math.abs(gustAt(S, hy)) / (GUST.push || 1);
+    if (k < 0.2) continue;
+    const sp = 0.12 + 0.08 * hash(e + 3.3), ph = (hash(e * 2.7 + b.y0) + t * sp) % 1, ex = b.dir > 0 ? -0.1 * w + ph * 1.2 * w : 1.1 * w - ph * 1.2 * w, ey = sy(hy);
+    const R = (2.6 + 2.4 * hash(e * 1.9)) * u, spin = t * (2.4 + hash(e) * 1.6) * (hash(e * 3.1) < 0.5 ? 1 : -1), fa = k * Math.sin(Math.PI * ph);
+    for (let arm = 0; arm < 3; arm++) {
+      const a0 = spin + arm * 2.094;
+      for (const [col, dy, lw, al] of lit ? [['255,255,255', 0, 0.34, 0.8]] : [['96,124,152', 0.35, 0.4, GUST_LOOK.shadow * 0.8], ['255,255,255', 0, 0.34, 0.8]]) {
+        g.strokeStyle = `rgba(${col},${(fa * al).toFixed(3)})`; g.lineWidth = lw * u;
+        g.beginPath();
+        for (let q = 0; q <= 10; q++) { const th = a0 + q * 0.32, r = R * (0.25 + 0.75 * q / 10); const X = ex + Math.cos(th) * r, Y = ey + dy * u + Math.sin(th) * r * 0.55; q ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+        g.stroke();
+      }
+    }
   }
 }
 
@@ -666,7 +713,14 @@ function seeHazards(d, S, sx, sy, u, w, top, bottom) {
     if (!near(q.y - q.ry, q.y + q.ry)) continue;
     // (a sidehill tips you sideways, so it shows as clearly as ice; the big drift under a cornice, softly)
     const a = (q.kind === 'ice' || q.kind === 'camber' ? N.ice : ['deep', 'moguls', 'berm'].includes(q.kind) ? N.soft : 0) * (q.rx > 30 ? 0.55 : 1);
-    oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
+    if (NATURE.on && a > 0) {
+      // (round 2: the light finds the patch's own outline, softly, not an oval round it)
+      for (let k = 0; k < 6; k++) {
+        const B = blobPts(q, 40, 1.22 - k * 0.07);
+        d.beginPath(); B.forEach(([x, y], i) => (i ? d.lineTo(sx(q.x + x), sy(q.y + y)) : d.moveTo(sx(q.x + x), sy(q.y + y)))); d.closePath();
+        d.fillStyle = `rgba(0,0,0,${(a / 6).toFixed(3)})`; d.fill();
+      }
+    } else oval(sx(q.x), sy(q.y), (q.rx + 2) * u, (q.ry + 2) * u, a, 0.35);
   }
   for (const t of S.obs || []) if (t.kind === 'rock' || t.kind === 'log') { if (near(t.y - 4, t.y + 4)) oval(sx(t.x), sy(t.y), (t.r * 0.85 + 0.6) * u, (t.r * 0.7 + 0.5) * u, N.rock, 0.4); }
   // an awake grizzly: her crouch is the warning, so it must show in the dark too
@@ -675,10 +729,10 @@ function seeHazards(d, S, sx, sy, u, w, top, bottom) {
     if (near(r.y - 6, r.y + 6)) oval(sx(r.x), sy(r.y), (r.half + 3) * u, 6 * u, N.land, 0.5);
     const z = r.zone; if (z && near(z.y - z.ry, z.y + z.ry)) oval(sx(z.x), sy(z.y), (z.rx + 2) * u, (z.ry + 2) * u, N.land, 0.4);
   }
-  for (const c of S.cornices || []) if (near(c.y - 4, c.y + 4)) line([[0, sy(c.y)], [w, sy(c.y)]], 3 * u, N.edge);
+  for (const c of S.cornices || []) if (near(c.y - 4, c.y + 24)) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(corniceY(c, x))]); line(pts, 3 * u, N.edge); }
   for (const c of S.crests || []) if (near(c.y - 6, c.y + 6)) oval(sx(c.x), sy(c.y), 16 * u, 4 * u, N.edge, 0.5);
   for (const r of S.ridges || []) if (near(Math.min(r.y0, r.y1) - 4, Math.max(r.y0, r.y1) + 4)) line([[sx(r.x0), sy(r.y0)], [sx(r.x1), sy(r.y1)]], (r.half * 2 + 3) * u, N.edge * 0.8);
-  for (const c of S.creeks || []) if (near(c.y - 8, c.y + 8)) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(creekY(c, x))]); line(pts, 3.4 * u, N.edge); }
+  for (const c of S.creeks || []) if (near(c.y - 8 - (NATURE.on ? NATURE.creekLean || 0 : 0), c.y + 8 + (NATURE.on ? NATURE.creekLean || 0 : 0))) { const pts = []; for (let x = -2; x <= WIDE_ + 2; x += 3) pts.push([sx(x), sy(creekY(c, x))]); line(pts, 3.4 * u, N.edge); }
   for (const b of S.gusts || []) if (near(b.y0, b.y1)) {
     const pk = Math.min(1, Math.abs(gustAt(S, (b.y0 + b.y1) / 2)) / (GUST.push || 1)), y0 = sy(b.y0), y1 = sy(b.y1);
     if (pk <= 0.05) continue;
@@ -857,7 +911,7 @@ export function drawScene(g, view, S, o) {
   };
   // groomed, natural, or a groomed piste down the middle (GROOM, slalomnature.js)
   const like = S.mode === 'daily' && S.day ? likeOf(S.day) : 1;
-  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5);
+  N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5, y => pisteMid(S, y));
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
@@ -893,7 +947,8 @@ export function drawScene(g, view, S, o) {
   for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawSlush(g, u, view.w, sy(r.y0), sy(r.y1), r, dpr);
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {
-    if (c.y + c.amp * 2 + 4 < top || c.y - c.amp * 2 - 6 > bottom) continue;
+    const cr = c.amp * 2 + (NATURE.on ? NATURE.creek * 2 + (NATURE.creekLean || 0) : 0);   // (NATURE: it winds and slants further)
+    if (c.y + cr + 4 < top || c.y - cr - 6 > bottom) continue;
     T.drawCreek(g, u, c, sx, sy, view.w, x => creekY(c, x), S.time || 0, dpr);
   }
   for (const r of S.ramps || []) {
@@ -993,7 +1048,7 @@ export function drawScene(g, view, S, o) {
   // cornices are ground: drawn under everything standing on the snow, so a skier flying
   // off one is drawn over it (Jack, 2026-12-11: the skier went under the cliff)
   for (const c of S.cornices || []) {
-    if (c.y < top - 4 || c.y > bottom + 6) continue;
+    if (c.y < top - 30 || c.y > bottom + 6) continue;   // (its shade hangs well below a leaning edge)
     T.drawCornice(g, u, c, sx, sy, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr);
   }
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 24) C.ground(g, u, c, sx, sy, w);
@@ -1016,7 +1071,7 @@ export function drawScene(g, view, S, o) {
   for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
   if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
-  for (const c of S.cornices || []) if (c.y > top - 4 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
+  for (const c of S.cornices || []) if (c.y > top - 24 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
   // an Open hill lift's two stations, where its riders get on and off
   for (const l of S.lifts || []) for (const end of ['top', 'bottom']) if (l[end] != null && l[end] > top - 24 && l[end] < bottom + 22) things.push({ y: l[end], station: end, l });

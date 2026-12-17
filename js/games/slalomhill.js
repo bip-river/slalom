@@ -797,7 +797,9 @@ export const setOpenClimb = o => Object.assign(OPEN_CLIMB, o);
 // trunk is a soft hollow; ski within `ring` of its trunk and you sink in: slow (`slow` of your
 // speed at most) and slow to turn (`grip`). Only on the Open hill, from gate `from`.
 // share: how many firs have one (Jack, round 3: "rarer still"; it was every fir).
-export const WELLS = { on: true, from: 160, ring: 2.4, slow: 0.72, grip: 0.75, share: 0.3 };
+// Off (Jack, 2026-12-17: "tree wells don't seem to add anything to gameplay. Remove them.");
+// the rules and drawing stay behind on: true for a test only.
+export const WELLS = { on: false, from: 160, ring: 2.4, slow: 0.72, grip: 0.75, share: 0.3 };
 export const setWells = o => Object.assign(WELLS, o);
 export const wellOf = t => t.kind === 'tree' && (WELLS.share >= 1 || hash01(t.x * 0.37 + t.y * 0.013 + 5.1) < WELLS.share);
 export const wellsOn = (S, n) => WELLS.on && S.mode === 'open' && n >= WELLS.from;
@@ -1239,7 +1241,8 @@ export function addGate(S) {
     const c = at(26 / (gate.y - G.y)), air = 0.55 * CORNICE.size, far = 1.3;
     const corn = { y: r1(c.y), air: r1(air * 100) / 100, size: CORNICE.size, clear: r1(c.y + g.speed * air * far + 10) };
     // the drift under the lip, where flyers come down
-    const y0 = c.y + 8, y1 = corn.clear - 4, cy = r1((y0 + y1) / 2), ry = r1((y1 - y0) / 2);
+    // (NATURE: below its edge's lowest point, however it leans, so it's never up on the slope)
+    const y0 = c.y + 8 + (NATURE.on ? NATURE.lip * 0.6 + ((NATURE.lean && NATURE.lean.cornice) || 0) : 0), y1 = Math.max(y0 + 8, corn.clear - 4), cy = r1((y0 + y1) / 2), ry = r1((y1 - y0) / 2);
     S.patches.push({ kind: 'deep', x: 50, y: cy, rx: 62, ry, lip: true });
     S.cornices.push(corn);
   } else if (what === 'ridge') {
@@ -1250,7 +1253,15 @@ export function addGate(S) {
   } else if (what === 'pond') {
     // meltwater across the whole hill, between the last gate and this one, banks either side
     const dy = gate.y - G.y, a = G.y + dy * (1 - POND.len) * 0.55, b = gate.y - dy * (1 - POND.len) * 0.45;
-    S.ponds.push({ y0: r1(a), y1: r1(b), ph: r1(6.28 * hash01(a)), ...(G.skewed ? { skew: 1 } : {}) });
+    const pond = { y0: r1(a), y1: r1(b), ph: r1(6.28 * hash01(a)), ...(G.skewed ? { skew: 1 } : {}) };
+    // (NATURE.pondEnd: some stop short, their end well clear of the way from gate to gate, on
+    // the side with more room)
+    if (NATURE.on && hash01(a * 0.71 + 5.3) < (NATURE.pondEnd || 0)) {
+      const gw = (G.w || gate.w) / 2, lo = Math.min(G.x, gate.x) - gw, hi = Math.max(G.x, gate.x) + gw, m = 14 + 10 * hash01(a + 8.1);
+      if (lo > WIDE - hi && lo - m > 14) pond.xa = r1(lo - m);
+      else if (hi + m < WIDE - 14) pond.xb = r1(hi + m);
+    }
+    S.ponds.push(pond);
     G.skewed = false;
   } else if (what === 'slush') {
     // wet snow from the last gate down to this one
@@ -1599,7 +1610,7 @@ export function lookFeed(S) {
 export const newCourse = n => {
   const S = newRun('course', n, 7919 * n + 101);
   // (a course whose natural shapes are another seed's, to ski clean on the hint line: SHAPE_SEEDS)
-  if (SHAPE_SEEDS[n]) for (const k of ['patches', 'ponds', 'slush', 'flats', 'walls']) for (const p of S[k] || []) p.ns = SHAPE_SEEDS[n];
+  if (SHAPE_SEEDS[n]) for (const k of ['patches', 'ponds', 'slush', 'flats', 'walls', 'cornices', 'ridges', 'creeks']) for (const p of S[k] || []) p.ns = SHAPE_SEEDS[n];
   return S;
 };
 

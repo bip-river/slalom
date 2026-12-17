@@ -18,7 +18,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 // lit: by dark, how lit a spot of the hill is (0 to 1), so glints show only where light falls.
 // groom: how groomed the snow is down the hill, y -> 0 (natural) .. 0.5 (a groomed piste down the
 // middle, GROOM.piste) .. 1 (wall to wall), or null for groomed everywhere (slalomnature.js)
-export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = null, piste = [18, 82], marks = 0.5) {
+export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = null, piste = [18, 82], marks = 0.5, mid = null) {
   const { w, h } = view, G = GROUND;
   const snow = g.createLinearGradient(0, 0, w, h);
   snow.addColorStop(0, '#fbfaf5'); snow.addColorStop(1, '#e6ecf1');
@@ -41,9 +41,9 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = n
   const gv = groom ? [groom(top), groom((top + bottom) / 2), groom(bottom)] : [1, 1, 1];
   const all = gv.every(v => v >= 0.999), none = gv.every(v => v <= 0.001);
   const edgeAt = (y, side) => {
-    const v = groom ? groom(y) : 1, half = v >= 0.5 ? 32 + (v - 0.5) * 2 * 22 : v * 2 * 32, mid = (piste[0] + piste[1]) / 2;
+    const v = groom ? groom(y) : 1, half = v >= 0.5 ? 32 + (v - 0.5) * 2 * 22 : v * 2 * 32, m = mid ? mid(y) : (piste[0] + piste[1]) / 2;
     const wob = 0.8 * Math.sin(y * 0.05 + side * 2.1) + 0.4 * Math.sin(y * 0.17 + side);
-    return side < 0 ? mid - half * ((piste[1] - piste[0]) / 64) + wob : mid + half * ((piste[1] - piste[0]) / 64) + wob;
+    return side < 0 ? m - half * ((piste[1] - piste[0]) / 64) + wob : m + half * ((piste[1] - piste[0]) / 64) + wob;
   };
   const pisteShape = () => {
     g.beginPath();
@@ -54,7 +54,7 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = n
   if (!none) {
     g.save();
     if (!all) { pisteShape(); g.clip(); }
-    groomed(g, w, h, top, bottom, sx, sy, u);
+    groomed(g, w, h, top, bottom, sx, sy, u, all || !mid ? null : y => mid(y) - (piste[0] + piste[1]) / 2);
     g.restore();
   }
   if (!all) {
@@ -78,8 +78,9 @@ export function ground(g, view, top, bottom, sx, sy, u, t, lit = null, groom = n
 
 // corduroy: fine ridges down the fall line, in lanes as wide as the groomer, each lane a
 // little offset and its own tint, with a soft seam where two passes meet; and a few clumps
-function groomed(g, w, h, top, bottom, sx, sy, u) {
+function groomed(g, w, h, top, bottom, sx, sy, u, shift = null) {
   const lane = 24;
+  if (shift) return bentCorduroy(g, top, bottom, sx, sy, u, shift, lane);
   for (let L = 0; L * lane < 100; L++) {
     const x0 = L * lane + (hash(L) - 0.5) * 2, off = hash(L + 0.4) * 1.3;
     g.fillStyle = L % 2 ? 'rgba(150,172,195,.035)' : 'rgba(255,255,255,.1)';
@@ -97,6 +98,29 @@ function groomed(g, w, h, top, bottom, sx, sy, u) {
     const x = sx(hash(k * 2.3) * 100), y = sy(k * 5 + hash(k * 3.1) * 5), r = (0.18 + 0.2 * hash(k * 4.7)) * u;
     g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();   // (few: about ten a screen)
+  }
+}
+
+// the corduroy of a piste that bends (a mixed run's, GROOM.follow): the same lanes and lines,
+// each following the piste's middle as it moves across the hill
+function bentCorduroy(g, top, bottom, sx, sy, u, shift, lane) {
+  const ys = []; for (let y = top - 6; y <= bottom + 6; y += 4) ys.push(y);
+  const dx = ys.map(shift);
+  const line = x => { g.moveTo(sx(x + dx[0]), sy(ys[0])); for (let i = 1; i < ys.length; i++) g.lineTo(sx(x + dx[i]), sy(ys[i])); };
+  for (let L = -1; L * lane < 110; L++) {
+    const x0 = L * lane + (hash(L) - 0.5) * 2, off = hash(L + 0.4) * 1.3;
+    g.fillStyle = L % 2 ? 'rgba(150,172,195,.035)' : 'rgba(255,255,255,.1)';
+    g.beginPath(); line(x0); for (let i = ys.length - 1; i >= 0; i--) g.lineTo(sx(x0 + lane + dx[i]), sy(ys[i])); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(150,172,195,.085)'; g.lineWidth = 0.2 * u;
+    g.beginPath(); for (let x = x0 + off; x < x0 + lane - 0.4; x += 1.3) line(x); g.stroke();
+    g.strokeStyle = 'rgba(140,160,185,.12)'; g.lineWidth = 0.45 * u;
+    g.beginPath(); line(x0); g.stroke();
+  }
+  for (let k = Math.floor(top / 5) - 1; k <= Math.floor(bottom / 5) + 1; k++) {
+    if (hash(k * 1.7 + 0.3) > 0.3) continue;
+    const y = k * 5 + hash(k * 3.1) * 5, x = sx(hash(k * 2.3) * 100 + shift(y)), Y = sy(y), r = (0.18 + 0.2 * hash(k * 4.7)) * u;
+    g.fillStyle = 'rgba(130,156,186,.28)'; g.beginPath(); g.ellipse(x + r * 0.5, Y + r * 0.55, r * 1.3, r * 0.8, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(x, Y, r * 1.2, r * 0.8, 0, 0, 7); g.fill();
   }
 }
 
