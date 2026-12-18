@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. Change AUDIO only when the recordings change.
 
-const VERSION = '0.27.1';
+const VERSION = '0.28.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.music-1';
 const WAIT_MS = 2500;
@@ -36,8 +36,11 @@ const FILES = [
   'assets/sounds/sfx/carveice.mp3',
   'assets/sounds/sfx/carveslush.mp3',
   'assets/sounds/sfx/carvewater.mp3',
+  'assets/sounds/sfx/cheer.mp3',
   'assets/sounds/sfx/clatter1.mp3',
   'assets/sounds/sfx/clatter2.mp3',
+  'assets/sounds/sfx/cowbell.mp3',
+  'assets/sounds/sfx/crowd.mp3',
   'assets/sounds/sfx/edge.mp3',
   'assets/sounds/sfx/fall.mp3',
   'assets/sounds/sfx/finish.mp3',
@@ -50,6 +53,7 @@ const FILES = [
   'assets/sounds/sfx/log2.mp3',
   'assets/sounds/sfx/miss.mp3',
   'assets/sounds/sfx/needles.mp3',
+  'assets/sounds/sfx/ohh.mp3',
   'assets/sounds/sfx/plop1.mp3',
   'assets/sounds/sfx/plop2.mp3',
   'assets/sounds/sfx/plunge1.mp3',
@@ -57,6 +61,7 @@ const FILES = [
   'assets/sounds/sfx/poletick.mp3',
   'assets/sounds/sfx/rock1.mp3',
   'assets/sounds/sfx/rock2.mp3',
+  'assets/sounds/sfx/rush.mp3',
   'assets/sounds/sfx/scrape.mp3',
   'assets/sounds/sfx/shake.mp3',
   'assets/sounds/sfx/skid.mp3',
@@ -138,6 +143,8 @@ const FILES = [
   'js/games/slalomnature.js',
   'js/games/slalompaper.js',
   'js/games/slalompractice.js',
+  'js/games/slalomreal.js',
+  'js/games/slalomrealart.js',
   'js/games/slalomscore.js',
   'js/games/slalomsfx.js',
   'js/games/slalomsharp.js',

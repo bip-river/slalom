@@ -13,6 +13,7 @@ import {
 import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
 import { foxClear, visitStep } from './slalomvisits.js';
+import { pitchTop, scrubOf, skidStep } from './slalomreal.js';
 import { IMPACT, fallFrom, hitAnimal, hitThing, meet, severity, STUFF, wobStep } from './slalomimpact.js';
 
 // A course's time with its penalties, to a hundredth.
@@ -221,6 +222,10 @@ function stepOn(S, dt) {
     // as on snow (1: as through 0.9.0; 0: not at all, as in the air)
     const glide = SKIM.grip < 1 && S.ponds && S.ponds.length && onPond(S);
     S.vx += clamp(want - S.vx, -carve * (glide ? SKIM.grip : 1), carve * (glide ? SKIM.grip : 1));
+    // a turn asked harder than the skis can carve skids, and sheds speed (REAL.skid; not on ice,
+    // which skids its own way, nor in deep snow or on water)
+    if (on !== 'ice' && on !== 'deep' && on !== 'well' && !glide) skidStep(S, Math.abs(want - vx0), carve / dt, dt, ev);
+    else if (S.pivot) S.pivot = 0;
     // (POND_CARRY: the thumb's aim drifts with the skis on the water, so a still thumb is no turn at the far bank)
     if (glide && POND_CARRY.on) { const m = S.vx * (1 - SKIM.grip) * dt; S.tx = clamp(S.tx + m, EDGE, WIDE - EDGE); S.carry = (S.carry || 0) + m; }
     // on ice the body keeps sliding the old way when the skis turn (ICE.drift)
@@ -319,8 +324,8 @@ function stepOn(S, dt) {
     } else if (S.mrow != null) { S.mrow = null; S.flow = 0; }
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
     // on a wall: faster, and a sideways skid sheds more speed
-    const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : TUNE.scrub;
-    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : on === 'well' ? WELLS.slow : 1) * (1 + (S.sling || 0)) * (S.lifeTop || 1);
+    const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : scrubOf(S, TUNE.scrub);
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : on === 'well' ? WELLS.slow : 1) * (1 + (S.sling || 0)) * (S.lifeTop || 1) * (steep > 1 ? 1 : pitchTop(S, g.t, onSlush(S)));   // (REAL.pitch: the hill's own steeps and rollovers)
     if (onFlat(S)) {
       // skating: a quick flick of the thumb, the other way from the last one, pushes you on
       const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });
