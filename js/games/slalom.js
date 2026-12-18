@@ -59,6 +59,7 @@ import {
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
   BANK_COUNT, challengeSlips, ticksOn
 } from './slalomscore.js';
+import { LINE, SPLITS, beatsLine, closeWords, keepStretches, lineBeaten, lineOf, lineShows, lineTime, markBeaten, runStretches, splitsOf, stretchGate, stretchTimes, warmLine } from './slalomline.js';
 import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
 export * from './slalomhill.js';
@@ -67,6 +68,7 @@ export * from './slalomscore.js';
 export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
+export * from './slalomline.js';
 export * from './slalomimpact.js';
 export * from './slalomreal.js';
 export { BEND_LOOK } from './slalomart.js';
@@ -101,6 +103,14 @@ export function goButton(node) {
 }
 
 // TIDY.ladder 'next': only your run and the next medal you don't hold (or, holding them all, the top one)
+// The fastest line as a rung above Diamond (slalomline.js), once Diamond is yours there.
+function withLine(S, L, have, beaten) {
+  const t = L.you.time, lt = lineTime(S), next = have >= topMedal() && !beaten;
+  const need = !next ? '' : (S.missed || S.falls) && t <= lt ? 'The same, with every gate and no falls' : t > lt ? `${(Math.max(0.01, Math.round((t - lt) * 100) / 100)).toFixed(2)} s faster` : '';
+  L.rungs.unshift({ m: 5, name: LINE.name, time: lt, held: beaten, next, need, note: '' });
+  let at = L.rungs.findIndex(q => q.time >= t);
+  L.you.at = at < 0 ? L.rungs.length : at;
+}
 function nextRungs(L) {
   let k = L.rungs.findIndex(q => q.next);
   if (k < 0) k = 0;
@@ -905,6 +915,10 @@ export default class Slalom {
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
     const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
     const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
+    // the skill ceiling (slalomline.js): your best run as it was before this one, for the
+    // stretches; whether the fastest line was beaten before
+    const bestTape = S.mode === 'course' && !S.practice ? store.get(ghostKeyOf(S)) : null;
+    const hadMedal = timed(S) ? statsOf(S.mode, S.course).medal || 0 : 0;
     const rec = this.record(S);
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
@@ -930,7 +944,8 @@ export default class Slalom {
       };
       const after = nextCourse(S.course);
       plan(S.course);
-      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); }
+      if (LINE.on) warmLine(S);
+      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); if (LINE.on && (statsOf('course', after).medal || 0) >= 3) warmLine({ mode: 'course', course: after }); }
     }
     // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
     this.endTimer = setTimeout(() => {
@@ -948,7 +963,24 @@ export default class Slalom {
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
-        { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        const tNow = total(S), showLine = lineShows(S, have), wasBeaten = showLine && lineBeaten(S);
+        const beatNow = showLine && !wasBeaten && beatsLine(S, tNow);
+        if (beatNow) markBeaten(S);
+        { const L = ladderOf(S, rec.stats); if (showLine) withLine(S, L, have, wasBeaten || beatNow); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        // how close you came (CLOSE), once the course's Diamond is yours
+        { const w = closeWords(S, tNow, have); if (w) bits.push(el('p', { class: 'sl-close', text: w })); }
+        // where the time went (SPLITS): each stretch against your best run as it was before this one
+        if (SPLITS.on && S.mode === 'course' && this.tape && this.tape.x.length) {
+          const mine = runStretches(S, this.tape), best = keepStretches(S, mine);
+          const vs = SPLITS.vs === 'line' && showLine ? lineOf(S) : bestTape && Array.isArray(bestTape.x) ? bestTape : null;
+          // (a kept run carries its own stretches, penalties in; an older one is read from its tape)
+          const theirs = vs ? (Array.isArray(vs.st) && vs.st.length === mine.length ? vs.st : vs.line ? stretchTimes(S, vs) : null) : null;
+          const sp = theirs ? splitsOf(S, mine, theirs, SPLITS.sum ? best : null) : null;
+          if (sp) {
+            const startAt = i => { for (const sc of document.querySelectorAll('.scrim')) sc.remove(); this.practiceAt = Math.max(1, stretchGate(S, i) - 1); this.newRun(); };
+            bits.push(CARD.splits(sp, vs.line ? LINE.name.toLowerCase() : 'your best', fmtRun, SPLITS.tap ? startAt : null));
+          }
+        }
         const at = atOf(rec.medal > 0 ? have : 0);
         // TIDY.marks 'fresh': a goal shows here only the run you win it
         const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
@@ -956,12 +988,13 @@ export default class Slalom {
         // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
         // the challenge's count ("Next: ride every bank. You rode 16 of 22.") sits up here, above
         // Practice, not at the foot of the card, where a short screen cut it off (2026-12-18)
-        const nextLine = nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
+        // (past Diamond the ladder's fastest line is what's next, so "you've won everything" is not said)
+        const nextLine = showLine && !(wasBeaten || beatNow) && /won everything|Everything here/.test(nextGoal(S, rec.stats, true)) ? '' : nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
         if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
         if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
-          title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
+          title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
           text: [rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
@@ -1040,9 +1073,9 @@ export default class Slalom {
       if (this.tape && this.tape.x.length) {
         const kept = store.get(ghostKeyOf(S));
         if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
-          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
+          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), st: runStretches(S, this.tape), x: this.tape.x, y: this.tape.y };
           store.set(ghostKeyOf(S), run);   // (no room: store.set says false, and the run still counts)
-          if (!this.ghost || !this.ghost.pace) this.ghost = run;
+          if (!this.ghost || (!this.ghost.pace && !this.ghost.line)) this.ghost = run;
         }
       }
     } else if (S.mode === 'open') {
@@ -1088,7 +1121,9 @@ export default class Slalom {
     const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course).bestTime;
     if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = last.vs; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
-    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
+    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); return; }
+    // past Diamond, Medal pace races the fastest line until you beat it (LINE.pace)
+    if (LINE.on && LINE.pace && lineShows(S, won) && !lineBeaten(S)) { const g = lineOf(S); if (g) { this.ghost = g; this.ghostVs = 'the ' + LINE.name.toLowerCase(); } }
   }
 
   // Where the kept run was at this moment of its own clock, with its tail and how strongly
@@ -1432,6 +1467,8 @@ export default class Slalom {
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],
+          // (the skill ceiling: once any Diamond is won, how many fastest lines you've beaten)
+          ...(LINE.on && count(4) > 0 ? [[LINE.name + 's beaten', `${courses.filter((s, i) => lineBeaten({ mode: 'course', course: i + 1 })).length} of ${courses.length}`]] : []),
           ['Finishes', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
           ['Every gate, no falls', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
         ] },
