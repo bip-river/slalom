@@ -69,18 +69,19 @@ export function drawPanel(g, u, color, side, fade, t = 0, n = 0, tilt = null, fl
 
 // A1: the hill's own steeps and easings, seen: the snow a shade bluer where it drops away and
 // warmer where it eases (only as strong as the speed it gives or takes). Drawn over the ground.
-export const PITCH_LOOK = { steep: 0.17, ease: 0.14, step: 3 };
+export const PITCH_LOOK = { steep: 0.17, ease: 0.14, step: 2 };
 export function drawPitch(g, w, h, S, top, bottom, sy, at) {
+  // (in flat bands of solid colour, a few points tall, and none where the hill is even: a
+  // gradient over the whole screen cost a phone's software raster several ms a frame)
   const L = PITCH_LOOK;
-  let any = false;
-  const gr = g.createLinearGradient(0, 0, 0, h);
-  for (let y = Math.floor(top / L.step) * L.step; y <= bottom + L.step; y += L.step) {
-    const p = at(y), f = Math.min(1, Math.max(0, sy(y) / h));
-    if (Math.abs(p) > 0.02) any = true;
-    gr.addColorStop(f, p > 0 ? `rgba(70,100,145,${(L.steep * p).toFixed(3)})` : `rgba(255,236,200,${(-L.ease * p).toFixed(3)})`);
+  for (let y = Math.floor(top / L.step) * L.step; y <= bottom; y += L.step) {
+    const p = (at(y) + at(y + L.step)) / 2, al = p > 0 ? L.steep * p : -L.ease * p;
+    if (al < 0.012) continue;
+    const y0 = Math.max(0, Math.round(sy(y))), y1 = Math.min(h, Math.round(sy(y + L.step)));
+    if (y1 <= y0) continue;
+    g.fillStyle = p > 0 ? `rgba(70,100,145,${al.toFixed(3)})` : `rgba(255,236,200,${al.toFixed(3)})`;
+    g.fillRect(0, y0, w, y1 - y0);
   }
-  if (!any) return;
-  g.fillStyle = gr; g.fillRect(0, 0, w, h);
 }
 
 // B1: the start of a race course: a start house over the top of the ramp, its banner, a timing
