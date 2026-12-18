@@ -64,7 +64,7 @@ alongside the native one.
 - **Links out of the app:** none today. Keep it that way, or open them in the system browser.
 
 ## 7. The store listing and the account
-- **Icon:** a placeholder for now. Jack picked a design round later (Dec 14).
+- **Icon:** "Carve" (Jack's pick, Dec 18): two ski tracks on racing red. `tools/icon/make.mjs` draws it; `tools/icon/appstore/README.md` has the Icon Composer steps (layer, colours, dark and tinted).
 - **Credits:** `credits.html` lists every recording and font with its licence. The listing can link to it once it is served from the company site. The in-app About › Credits says the same.
 - **Privacy:** Slalom collects nothing and sends nothing; everything stays on the phone. The App Store privacy label is "Data Not Collected".
 - **Support and marketing URLs:** need the company website, which the organisation enrolment needs anyway.
