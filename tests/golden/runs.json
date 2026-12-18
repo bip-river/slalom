@@ -1176,7 +1176,7 @@
   28.17
  ],
  "course 14 hint": {
-  "layout": "f2409151",
+  "layout": "2e87bded",
   "ended": true,
   "frames": 1641,
   "time": 27.35,
@@ -1196,7 +1196,7 @@
   "path": "5af413b5"
  },
  "course 14 human": {
-  "layout": "f2409151",
+  "layout": "2e87bded",
   "ended": true,
   "frames": 1633,
   "time": 27.217,
@@ -1217,7 +1217,7 @@
   "path": "0b5b80d1"
  },
  "course 14 sloppy": {
-  "layout": "f2409151",
+  "layout": "2e87bded",
   "ended": true,
   "frames": 1880,
   "time": 31.333,
@@ -1240,7 +1240,7 @@
   "path": "9bfa28c8"
  },
  "course 14 still": {
-  "layout": "f2409151",
+  "layout": "2e87bded",
   "ended": true,
   "frames": 3923,
   "time": 65.383,

@@ -421,8 +421,9 @@ html.td-sheet-solid .scrim.felt { background: #0f1a2b; }
   html.td-primary-red .btn.primary { background: #c8322a; border-color: #c8322a; color: #fff; }
   html.td-info-flat .sl-rung.you { background: #ffffff1a; color: #e9eef2; }
   html.td-seg-knob .sheet-seg button[aria-pressed="true"], html.td-seg-knob .set-speed button[aria-checked="true"] { background: #4a5d72; color: #fff; }
-  .sl-goal-v { color: #e9eef2; }
 }
+/* (the start card stays light in the phone's dark mode, so its goal keeps the card's navy ink;
+   a dark-mode rule here once made it near-white on white. Dark only at night, with the card.) */
 html.sl-night .sl-goal-v { color: inherit; }
 
 /* PICK (slalompractice.js): the practice picker with pictures of the moment (Dec 17) */
