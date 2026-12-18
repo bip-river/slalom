@@ -44,11 +44,11 @@ export const LINE_BASES = ['line', 'tight', ...STILLS.map((_, i) => i)];
 const fresh = S => newCourse(S.course);
 // Skis policy p ({ b: base, off: [nudge per gate] }) down course S.course. keep: record the run
 // as a ghost tape (x, y every GHOST_STEP). Returns { time, clean, x, y }.
-export function lineRun(S, p, keep = false) {
+export function lineRun(S, p, keep = false, quick = QLINE.on && QLINE.line) {
   const T = fresh(S), base = LINE_BASES[p.b] ?? 'line', off = p.off || [], xs = [], ys = [];
   T.noDodge = true;
   // (hidden quick lines: the fastest line rides them once they are on: QLINE)
-  if (QLINE.on && QLINE.line) { T.quick = stripsOf(S.course); if (!T.quick.length) delete T.quick; }
+  if (quick) { T.quick = stripsOf(S.course); if (!T.quick.length) delete T.quick; }
   if (base === 'tight') T.tight = true;
   else if (base !== 'line') T.stillHow = STILLS[base];
   for (let i = 0; i < 60 * 300 && !T.ended; i++) {
@@ -72,7 +72,9 @@ function* lineSteps(S) {
   const p = LINES[S.course];
   let g = null;
   if (p && S.mode === 'course') {
-    const r = lineRun(S, p, true);
+    // (riding the quick lines, if that skis clean and quicker; else the line as found)
+    let r = lineRun(S, p, true, false);
+    if (QLINE.on && QLINE.line) { const q = lineRun(S, p, true, true); if (q.clean && q.time < r.time) r = q; }
     if (r.clean) g = { time: r.time, x: r.x, y: r.y, line: true };
   }
   lines.set(key, g);
