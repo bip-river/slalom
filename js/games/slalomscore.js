@@ -12,6 +12,7 @@ import {
   weekdayName
 } from './slalomhill.js';
 import { follow, steer, step, total, under } from './slalomski.js';
+import { job, need } from './slalomwork.js';
 
 // ---------- scoring (element 20; Jack's picks) ----------
 // (Jack's picks, 2026-12-12, all on.) There are four medals: Diamond past gold. The finish card
@@ -123,14 +124,28 @@ export function openGoals(level) {
 export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.id === id); return !!g && g.ok(S, S.tally || { berms: [] }, level); };
 
 // The time the line above takes on a course: the yardstick for its medals.
+// (performance, 2026-12-18: finding par and the fastest line skis the course eight times over,
+// up to half a second on a phone, and it was done the moment a medal time was first wanted: at
+// the finish line, or as Next opened a course. Now each is also a job worked a little at a time
+// between frames (warmMedals, slalomwork.js), started while you ski and while a finish card is
+// up, so the times are ready before they're wanted. Asked for sooner, they're found at once, as
+// before; the answers are the same either way.)
 const pars = new Map();
+const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
+const PIECE = 240;    // steps of the skier between pauses, worked between frames
+const freshOf = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course));
+function* parSteps(S) {
+  const key = parKey(S);
+  if (pars.has(key)) return pars.get(key);
+  const T = freshOf(S);
+  for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
+  pars.set(key, total(T));
+  return pars.get(key);
+}
+const finish = it => { let r; do r = it.next(); while (!r.done); return r.value; };
 export function par(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
-  if (!pars.has(key)) {
-    const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
-    for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
-    pars.set(key, total(T));
-  }
+  const key = parKey(S);
+  if (!pars.has(key)) finish(parSteps(S));
   return pars.get(key);
 }
 // A thumb that holds still and moves only when the next gate's window no longer holds its line,
@@ -159,19 +174,31 @@ export function stillAim(S) {
 // The fastest line the game finds (for Diamond): the same skier, taking each gate at
 // its edge, the string pulled tight. Only a clean run counts; else the line's own time.
 const fasts = new Map();
-export function fastest(S) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
-  if (!fasts.has(key)) {
-    let best = par(S);
-    for (const how of ['tight', ...STILLS]) {
-      const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course);
-      if (how === 'tight') T.tight = true; else T.stillHow = how;
-      for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); }
-      if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
-    }
-    fasts.set(key, best);
+const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
+function* fastSteps(S) {
+  const key = fastKey(S);
+  if (fasts.has(key)) return fasts.get(key);
+  let best = yield* parSteps(S);
+  for (const how of ['tight', ...STILLS]) {
+    const T = freshOf(S);
+    if (how === 'tight') T.tight = true; else T.stillHow = how;
+    for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
+    if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
   }
+  fasts.set(key, best);
+  return best;
+}
+export function fastest(S) {
+  const key = fastKey(S);
+  if (!fasts.has(key)) { need('medals:' + key); if (!fasts.has(key)) finish(fastSteps(S)); }
   return fasts.get(key);
+}
+// Asks for a course's medal times to be found between frames (pri: lower comes first).
+// S: a run, or just { mode, course, day } for one not built yet.
+export function warmMedals(S, pri = 1e7) {
+  if (!S || !((S.mode === 'course' && S.course >= 1 && S.course <= lastCourse()) || (S.mode === 'daily' && S.day > 0))) return;
+  const key = fastKey(S);
+  if (!fasts.has(key)) { const T = { mode: S.mode, course: S.course, day: S.day }; job('medals:' + key, () => fastSteps(T), pri); }
 }
 export const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const MARGIN = [0, 8, 3.5, 1];             // seconds over par that still earn bronze, silver, gold
