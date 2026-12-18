@@ -75,8 +75,9 @@ const passedBy = (S, y) => y < S.y;
 // mostly luck at a thumb's scale (a found clean line, followed with a very steady thumb, won 1 run
 // in 30). Now a hit counts only with the skis pointing nearly straight down the hill (sideways
 // speed under `straight`), as real mogul skiers turn in the troughs rather than point it, and
-// `allow` such hits are allowed. Measured: careful turners pass 56 of 60 runs, and the hint line
-// passes. V1 = every head-on hit counts and none is allowed.
+// `allow` such hits are allowed. Measured on 0.28.0's moguls (60 runs each, thumb a quarter second
+// late): a steady copy of the hint line 54 pass (6 before), a wobbly one 57 (14), one that keeps
+// turning 60 (40); the hint line passes. V1 = every head-on hit counts and none is allowed.
 export const MOGUL_HIT = { straight: 10, allow: 1 };
 export const MOGUL_HIT_V1 = { straight: Infinity, allow: 0 };
 export const setMogulHit = o => Object.assign(MOGUL_HIT, o);

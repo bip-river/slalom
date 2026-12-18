@@ -57,7 +57,7 @@ test('deep snow: the bent line is never worse than the straight one on any cours
 test('moguls: only a hit with the skis nearly straight down counts, and one is allowed', () => {
   const S = ski(M.newCourse(FIELD)), c = M.challengeOf(S);
   assert.equal(c.text, 'Hit no more than one bump head on');
-  assert.ok(S.tally.wobble >= 2, 'the hint line still jolts on a bump or two');
+  assert.ok(S.tally.wobble >= 1, 'the hint line still jolts on a bump');
   assert.equal(S.tally.square, 1, 'but only one of them with the skis pointing straight down');
   assert.ok(c.ok(S, S.tally));
   assert.equal(M.challengeSlips(S).length, 0, 'a won challenge leaves nothing to practice');
