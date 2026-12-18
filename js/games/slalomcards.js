@@ -494,8 +494,33 @@ export function ladder(rungs, you, fmt) {
   };
   rungs.forEach((q, i) => {
     if (you && you.at === i) box.append(row('you', 0, 'Your run', you.note, you.time));
-    box.append(row((q.held ? 'held' : '') + (q.next ? ' next' : ''), q.m, MEDALS[q.m] + (q.held ? ' ✓' : ''), q.next ? q.need : q.note, q.time));
+    box.append(row((q.held ? 'held' : '') + (q.next ? ' next' : ''), q.m, (q.name || MEDALS[q.m]) + (q.held ? ' ✓' : ''), q.next ? q.need : q.note, q.time));
   });
   if (you && you.at >= rungs.length) box.append(row('you', 0, 'Your run', you.note, you.time));
+  return box;
+}
+
+// Where the time went (SPLITS, slalomline.js; Jack, 2026-12-18): the run as a bar of stretches,
+// top of the course on the left, each with how much faster (blue) or slower (grey) it was than
+// the run it's held against; the stretch that lost most is ringed red, and a tap on it starts
+// Practice there. Under it, "Best possible": your best stretches added up. sp: splitsOf();
+// vs: what it's held against, in words; onTap(i) or null.
+export function splits(sp, vs, fmt, onTap) {
+  const box = el('div', 'sl-splits');
+  box.append(el('div', 'sl-sp-head', `Each part against ${vs}`));
+  const bar = el('div', 'sl-sp-bar');
+  sp.parts.forEach((q, i) => {
+    const d = q.d, cls = 'sl-sp-part' + (d == null ? '' : d < -0.004 ? ' up' : d > 0.004 ? ' down' : '') + (q.worst ? ' worst' : '');
+    const words = d == null ? '' : Math.abs(d) < 0.005 ? '0.00' : (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2);
+    const part = el(q.worst && onTap ? 'button' : 'div', cls);
+    if (q.worst && onTap) { part.type = 'button'; part.setAttribute('aria-label', `Practice this part, ${words} seconds`); }
+    part.append(el('b', null, words));
+    if (q.worst && onTap) { part.append(el('small', null, 'Practice ›')); part.addEventListener('click', () => onTap(i)); }
+    bar.append(part);
+  });
+  box.append(bar);
+  const ends = el('div', 'sl-sp-ends'); ends.append(el('span', null, 'Start'), el('span', null, 'Finish'));
+  box.append(ends);
+  if (sp.sum != null) box.append(el('div', 'sl-sp-sum', `Best possible: ${fmt(sp.sum)}`));
   return box;
 }

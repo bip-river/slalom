@@ -94,3 +94,12 @@ test('the remix says what changed in plain words', () => {
   assert.match(M.remixWords(1), /^Mirrored, .*tighter gates.*faster\.$/);
   assert.equal(M.again(M.newCourse(5, true)).remix, true, 'Retry builds the remix again');
 });
+
+test('a remix has no fastest line (its lines are the course\'s): no rung, no pace, no "off the line"', () => {
+  M.setRemix({ ...M.REMIX_V1, on: true });
+  const S = M.newCourse(14, true);
+  assert.equal(M.lineOf(S), null);
+  assert.equal(M.lineShows(S, 4), false);
+  assert.equal(M.closeWords(S, 40, 4), '');
+  assert.ok(M.lineOf(M.newCourse(14)), 'the course keeps its line');
+});

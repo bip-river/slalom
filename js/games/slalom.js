@@ -40,7 +40,7 @@ import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
-  BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
+  BANKS, BANKS_MORE, CHANCES, DAILY, DLEN, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
   dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, FREE_RIDE, REMIX, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
@@ -59,6 +59,7 @@ import {
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
   BANK_COUNT, challengeSlips, ticksOn, remixOpen, remixWords, remixName
 } from './slalomscore.js';
+import { LINE, SPLITS, beatsLine, closeWords, keepStretches, lineBeaten, lineOf, lineShows, lineTime, markBeaten, runStretches, splitsOf, stretchGate, stretchTimes, warmLine } from './slalomline.js';
 import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
 export * from './slalomhill.js';
@@ -67,6 +68,7 @@ export * from './slalomscore.js';
 export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
+export * from './slalomline.js';
 export * from './slalomimpact.js';
 export * from './slalomreal.js';
 export { BEND_LOOK } from './slalomart.js';
@@ -101,6 +103,14 @@ export function goButton(node) {
 }
 
 // TIDY.ladder 'next': only your run and the next medal you don't hold (or, holding them all, the top one)
+// The fastest line as a rung above Diamond (slalomline.js), once Diamond is yours there.
+function withLine(S, L, have, beaten) {
+  const t = L.you.time, lt = lineTime(S), next = have >= topMedal() && !beaten;
+  const need = !next ? '' : (S.missed || S.falls) && t <= lt ? 'The same, with every gate and no falls' : t > lt ? `${(Math.max(0.01, Math.round((t - lt) * 100) / 100)).toFixed(2)} s faster` : '';
+  L.rungs.unshift({ m: 5, name: LINE.name, time: lt, held: beaten, next, need, note: '' });
+  let at = L.rungs.findIndex(q => q.time >= t);
+  L.you.at = at < 0 ? L.rungs.length : at;
+}
 function nextRungs(L) {
   let k = L.rungs.findIndex(q => q.next);
   if (k < 0) k = 0;
@@ -206,7 +216,7 @@ export default class Slalom {
       'Spring: Opens with bronze on every Blue course too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' +
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
-      'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
+      (DLEN.on ? 'Today’s course: One more course, new every day: shortest and easiest on Monday, longest and hardest on Sunday. Its new things come one at a time, then all together.' : 'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.') + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
       `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its card on the trail map, its start card or in the menu: no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. ' + (HINTS.button === 'hold' ? 'Hint stops the run and draws the way a good run takes through the next gates, in beads that bunch up where it slows, with a word on what’s coming. Tap the snow to go on. In Settings, Hint line can show it by itself: after a slip (a missed gate or a fall) or always.' + (HINTS.card ? ' It also shows through the first gates as each run starts.' : '') + (HINTS.diamond ? ' Diamond needs a run without Hint and with Hint line not set to Always.' : '') + ' ' : 'Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. ') + 'The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
@@ -931,6 +941,10 @@ export default class Slalom {
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
     const before = timed(S) ? statsOf(S.mode, S.course, S.remix).bestTime : null;   // your best before this run
     const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course, S.remix)) : [];
+    // the skill ceiling (slalomline.js): your best run as it was before this one, for the
+    // stretches; whether the fastest line was beaten before
+    const bestTape = S.mode === 'course' && !S.practice ? store.get(ghostKeyOf(S)) : null;
+    const hadMedal = timed(S) ? statsOf(S.mode, S.course, S.remix).medal || 0 : 0;
     const remixWas = S.mode === 'course' && !S.remix && !S.practice ? remixOpen(S.course) : true;
     const rec = this.record(S);
     // REMIX: the run that opens a course's remix says so, once, with a button to it
@@ -959,7 +973,8 @@ export default class Slalom {
       };
       const after = nextCourse(S.course);
       plan(S.course);
-      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); }
+      if (LINE.on) warmLine(S);
+      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); if (LINE.on && (statsOf('course', after).medal || 0) >= 3) warmLine({ mode: 'course', course: after }); }
     }
     // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
     this.endTimer = setTimeout(() => {
@@ -977,7 +992,24 @@ export default class Slalom {
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
-        { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        const tNow = total(S), showLine = lineShows(S, have), wasBeaten = showLine && lineBeaten(S);
+        const beatNow = showLine && !wasBeaten && beatsLine(S, tNow);
+        if (beatNow) markBeaten(S);
+        { const L = ladderOf(S, rec.stats); if (showLine) withLine(S, L, have, wasBeaten || beatNow); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        // how close you came (CLOSE), once the course's Diamond is yours
+        { const w = closeWords(S, tNow, have); if (w) bits.push(el('p', { class: 'sl-close', text: w })); }
+        // where the time went (SPLITS): each stretch against your best run as it was before this one
+        if (SPLITS.on && S.mode === 'course' && this.tape && this.tape.x.length) {
+          const mine = runStretches(S, this.tape), best = keepStretches(S, mine);
+          const vs = SPLITS.vs === 'line' && showLine ? lineOf(S) : bestTape && Array.isArray(bestTape.x) ? bestTape : null;
+          // (a kept run carries its own stretches, penalties in; an older one is read from its tape)
+          const theirs = vs ? (Array.isArray(vs.st) && vs.st.length === mine.length ? vs.st : vs.line ? stretchTimes(S, vs) : null) : null;
+          const sp = theirs ? splitsOf(S, mine, theirs, SPLITS.sum ? best : null) : null;
+          if (sp) {
+            const startAt = i => { for (const sc of document.querySelectorAll('.scrim')) sc.remove(); this.practiceAt = Math.max(1, stretchGate(S, i) - 1); this.newRun(); };
+            bits.push(CARD.splits(sp, vs.line ? LINE.name.toLowerCase() : 'your best', fmtRun, SPLITS.tap ? startAt : null));
+          }
+        }
         const at = atOf(rec.medal > 0 ? have : 0);
         // TIDY.marks 'fresh': a goal shows here only the run you win it
         const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
@@ -985,12 +1017,13 @@ export default class Slalom {
         // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
         // the challenge's count ("Next: ride every bank. You rode 16 of 22.") sits up here, above
         // Practice, not at the foot of the card, where a short screen cut it off (2026-12-18)
-        const nextLine = nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
+        // (past Diamond the ladder's fastest line is what's next, so "you've won everything" is not said)
+        const nextLine = showLine && !(wasBeaten || beatNow) && /won everything|Everything here/.test(nextGoal(S, rec.stats, true)) ? '' : nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
         if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
         if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
-          title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
+          title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
           text: [rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', remixNew, stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
@@ -1070,9 +1103,9 @@ export default class Slalom {
       if (this.tape && this.tape.x.length) {
         const kept = store.get(ghostKeyOf(S));
         if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
-          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
+          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), st: runStretches(S, this.tape), x: this.tape.x, y: this.tape.y };
           store.set(ghostKeyOf(S), run);   // (no room: store.set says false, and the run still counts)
-          if (!this.ghost || !this.ghost.pace) this.ghost = run;
+          if (!this.ghost || (!this.ghost.pace && !this.ghost.line)) this.ghost = run;
         }
       }
     } else if (S.mode === 'open') {
@@ -1118,7 +1151,9 @@ export default class Slalom {
     const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course, S.remix).bestTime;
     if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = last.vs; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
-    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
+    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); return; }
+    // past Diamond, Medal pace races the fastest line until you beat it (LINE.pace)
+    if (LINE.on && LINE.pace && lineShows(S, won) && !lineBeaten(S)) { const g = lineOf(S); if (g) { this.ghost = g; this.ghostVs = 'the ' + LINE.name.toLowerCase(); } }
   }
 
   // Where the kept run was at this moment of its own clock, with its tail and how strongly
@@ -1345,7 +1380,7 @@ export default class Slalom {
       title: s.name,
       node: box, nodeFirst: true,
       // (the Open hill's words and best are in its box, and change with Scored | Free ride)
-      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : null,
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, ${DLEN.on ? 'shortest and easiest on Monday, longest and hardest' : 'easiest on Monday and hardest'} on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : null,
       center: true,
       rows: mode === 'open' ? null : [['Best', best || 'Not yet skied']],
       actions: [
@@ -1471,6 +1506,8 @@ export default class Slalom {
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],
+          // (the skill ceiling: once any Diamond is won, how many fastest lines you've beaten)
+          ...(LINE.on && count(4) > 0 ? [[LINE.name + 's beaten', `${courses.filter((s, i) => lineBeaten({ mode: 'course', course: i + 1 })).length} of ${courses.length}`]] : []),
           ['Finishes', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
           ['Every gate, no falls', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
         ] },

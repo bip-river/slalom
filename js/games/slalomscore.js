@@ -7,7 +7,7 @@ import { REAL, PITCH_SEEDS } from './slalomreal.js';
 import { fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import {
-  BANKS, BANKS_MORE, BERM, CHANCES, REMIX, CTUNE, DAILY, FLATS, GHOST_V, ICE, ICY, LANDED, PENALTY, POND, RUNS, SETTER, SIGS,
+  BANKS, BANKS_MORE, BERM, CHANCES, REMIX, CTUNE, DAILY, DLEN, FLATS, GHOST_V, ICE, ICY, LANDED, PENALTY, POND, RUNS, SETTER, SIGS,
   SKIM, SLUSH, TIGHT, WALL, WIDE, allRuns, chancesLeft, coursesOf, dayOf, grade, inPatch, lastCourse,
   layoutTag, likeOf, newCourse, newDaily, onFlat, openScore, passed, runOf, sigOf, specOf, timed,
   weekdayName, REMIX_AT, remixLight, remixHarder
@@ -262,7 +262,7 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 const pars = new Map();
 // a remix's medal times and ghosts are its own, and follow its dials
 export const remixTag = S => (S && S.remix ? 'r' + JSON.stringify([REMIX.mirror, REMIX.layout, REMIX.wide, REMIX.fast, REMIX.by, REMIX.cap, REMIX.light, REMIX.byRun]) : '');
-const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
+const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 const PIECE = 240;    // steps of the skier between pauses, worked between frames
 // The same run again from the start (a remix stays a remix).
 export const again = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course, !!S.remix));
@@ -308,7 +308,7 @@ export function stillAim(S) {
 // The fastest line the game finds (for Diamond): the same skier, taking each gate at
 // its edge, the string pulled tight. Only a clean run counts; else the line's own time.
 const fasts = new Map();
-const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
+const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 function* fastSteps(S) {
   const key = fastKey(S);
   if (fasts.has(key)) return fasts.get(key);
@@ -342,9 +342,12 @@ const GENTLE = [0, 14, 7, 2.5];
 const marginOf = (S, m) => {
   if (S.mode === 'course' && S.course <= 2 && !S.remix) return GENTLE[m];   // (a remix is never gentle)
   // (Today's course on a weekend wins gold as close to par as the Black and Double black courses do)
+  if (S.mode === 'daily' && DLEN.on && DLEN.grow) return dailyMargin(S, m) * Math.max(1, 1 + DLEN.grow * (par(S) / DLEN.ref - 1));
   if (m === 3 && S.mode === 'daily' && S.gold != null) return S.gold;
   return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
 };
+// (a longer Today's course gives its medals room in step with its length: DLEN.grow)
+const dailyMargin = (S, m) => (m === 3 && S.gold != null ? S.gold : MARGIN[m]);
 export const topMedal = () => 4;
 const diamondAt = S => {
   const gold = par(S) + marginOf(S, 3), f = fastest(S), half = gold - SETTER.dpos * (gold - f);
@@ -780,7 +783,7 @@ export const paceMode = () => {
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
 export function paceGhost(S, m = 3) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + remixTag(S) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid]);
   if (!paces.has(key)) {
     const T = again(S), xs = [], ys = [];
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }
