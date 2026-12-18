@@ -196,7 +196,7 @@ const dirty = S => !!(S.missed || S.falls);
 // skipping a gate far off the fast line never buys gold. gates: the first medal that needs them all.
 export const CLEAN = { gates: 3 };
 export const missedOut = (S, m) => m >= CLEAN.gates && S.missed > 0;
-export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S))) && !missedOut(S, m)).find(m => time <= medalTime(S, m)) || 0);
+export const medal = (S, time) => (time == null ? 0 : [4, 3, 2, 1].filter(m => m <= topMedal() && !(m === 4 && (dirty(S) || slowed(S) || helped(S))) && !missedOut(S, m)).find(m => time <= medalTime(S, m)) || 0);
 
 // How far along the run is, for the music: down the course, or toward forty gates.
 export const progress = S => clamp(timed(S) ? S.y / S.finish : openScore(S) / 40, 0, 1);
@@ -537,6 +537,25 @@ export const TRIES = { count: 3, alpha: 0.3 };
 export const ASSIST = { speeds: [1, 0.9, 0.8, 0.7] };
 export const assistSpeed = () => { const v = +store.get('opt:slalom:speed', 1); return ASSIST.speeds.includes(v) ? v : 1; };
 export const slowed = S => (S.assist || 1) < 1;
+// HINTS (Jack, 2026-12-18: "too difficult to click the hint button and maintain control during
+// active play"). The line used to come only from the Hint button in the bottom bar, so asking for it
+// meant lifting the steering thumb at speed, and its words came as a 20-35 word toast nobody can
+// read on the move. Now:
+//   line: the Settings pick (Play > Hint line), stored at opt:slalom:hint: 'off' (only when you
+//     ask), 'slip' (on by itself for the next gates after a missed gate or a fall) or 'always'.
+//   button: 'hold' (Hint holds the run: the line and its words show, tap the snow to go on) or
+//     'line' (as through 0.23.0: the line plus a toast while you keep skiing).
+//   card: true shows the line through the first gates on the start card and the 3-2-1 (and the
+//     start of a practice), unless the pick is 'off'.
+//   diamond: true means a run with the line always on, or Hint pressed, can't win Diamond (like
+//     Game speed under 100%). The line that comes by itself after a slip or at the start never
+//     counts: a slip already keeps Diamond out of reach.
+export const HINTS_V1 = { line: 'off', button: 'line', card: false, diamond: false };
+export const HINTS = { line: 'slip', button: 'hold', card: true, diamond: false };
+export const setHints = o => Object.assign(HINTS, o);
+export const HINT_LINES = ['off', 'slip', 'always'];
+export const hintLine = () => { const v = store.get('opt:slalom:hint', HINTS.line); return HINT_LINES.includes(v) ? v : HINTS.line; };
+export const helped = S => !!(HINTS.diamond && S && S.helped);
 // VIEW (racing games show more road the faster you go): near the course's top speed the skier
 // rides higher on the screen, so more slope shows ahead. ahead: how much higher, as a share of
 // the screen (.06 = about 8% more slope ahead); from: the share of top speed where it starts;

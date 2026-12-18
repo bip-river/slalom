@@ -77,6 +77,7 @@ export const WORDS = {
   openFirst: ['Your first run here', 'Your first run here'],
   chances: [n => `${n} chances: a missed gate or a fall uses one.`, n => `You get ${n} chances. Each missed gate or fall uses one.`],
   sank: ['Too slow, so you sank.', 'You sank: too slow onto the water.'],
+  hintNote: ['The way through the next gates. Hint holds the run and tells you more.', 'Shows you the way through the next gates. Tap Hint to stop and read more.'],
   speedNote: ['Slower, from your next run. Diamond needs 100%.', 'Slow the game down, from your next run. Diamond needs 100%.'],
 };
 export function say(key, ...args) {
