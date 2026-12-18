@@ -250,7 +250,7 @@
 .sl-ldisc.m2 { background: radial-gradient(circle at 35% 30%, #f3f5f7, #9aa3ab); }
 .sl-ldisc.m3 { background: radial-gradient(circle at 35% 30%, #f6dd94, #c39a3e); }
 .sl-ldisc.m4 { background: radial-gradient(circle at 35% 30%, #ffffff, #7fcbe3); }
-@media (prefers-color-scheme: dark) { .sl-ladder { background: #ffffff12; } .sl-rung.you { background: #f7f9fb; color: #16263a; } }
+@media (prefers-color-scheme: dark) { .sl-ladder { background: #ffffff12; } .sl-rung.you { background: #f7f9fb; color: #16263a; } .sl-rung.next small { color: #ff7a6e; } }
 
 /* Finish card (FINISH.bar): a ✕ in the corner, Retry and Next side by side kept in sight at the
    foot of the card while the rest scrolls. */

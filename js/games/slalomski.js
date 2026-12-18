@@ -36,7 +36,7 @@ export function laneX(S, y) {
   return clearX(S, y);
 }
 // The player steering (thumb, keys or Hint's autopilot) ends the moment's hold after getting up.
-export function steer(S, tx) { S.hold = false; S.tx = clamp(tx, EDGE, WIDE - EDGE); }
+export function steer(S, tx) { S.hold = false; S.lead = 0; S.tx = clamp(tx, EDGE, WIDE - EDGE); }
 
 // What the skier is on: 'deep', 'ice', 'moguls', 'berm' or null. A berm is only its outer half.
 export function under(S) {
@@ -204,6 +204,8 @@ function stepOn(S, dt) {
     // steering never skis a course for you (Jack, 2026-12-11).
     if (S.hold && S.time < S.hold) S.tx = clamp(laneX(S, S.y + 3), EDGE, WIDE - EDGE);
     else S.hold = false;
+    // a practice start: for its first moment she holds the hint line, until the thumb moves (PRACTICE_START)
+    if (S.lead) { if (S.time < S.lead && !(S.down > 0)) S.tx = clamp(follow(S), EDGE, WIDE - EDGE); else S.lead = 0; }
     const on = under(S);
     const want = clamp((S.tx - S.x) * TUNE.follow, -TUNE.maxv, TUNE.maxv);
     const d = on === 'moguls' ? dip(S) : 1;
