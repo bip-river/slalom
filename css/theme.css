@@ -337,6 +337,15 @@ html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
 .rt-banner .sl-free.sl-from { width: min(100%, 330px); margin-top: 0; }
 .rt-banner .sl-free.sl-from button { min-height: 36px; padding: 2px 4px; font-size: 14px; line-height: 1.05; white-space: normal; overflow-wrap: normal; }   /* (a long name, "Double black", goes on two lines inside its button, never past it) */
 .rt-banner .sl-start .sl-free + .sl-chips, .rt-banner .sl-start .sl-from + .sl-chips { margin-top: 10px; }
+/* The trail map's Open hill card has the same pieces (Jack, 2026-12-18), sized as on the start
+   card; its colors follow the card, which follows the phone's mode like every dialog. */
+.sl-mapopen .sl-free { width: min(100%, 260px); margin: 2px auto 0; }
+.sl-mapopen .sl-free button { white-space: nowrap; }
+.sl-mapopen .sl-open-words { margin: 6px 0 0; text-align: center; }
+.sl-mapopen .sl-from-label { margin: 8px 0 4px; font: 600 12px/1 Jost, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.sl-mapopen .sl-free.sl-from { width: min(100%, 330px); margin-top: 0; gap: 2px; }
+.sl-mapopen .sl-free.sl-from button { flex: 1 1 auto; min-height: 36px; padding: 2px 3px; font-size: clamp(11px, 3.6vw, 14px); line-height: 1.05; white-space: normal; overflow-wrap: normal; }
+.sl-mapopen .sl-from + .sl-chips { margin-top: 10px; }
 
 /* (Jack, 2026-12-15: in the guide, the ✕ scrolled away under the level tabs, the title nearly
    touched "‹ Menu" and the tabs were jammed.) The page's top bar stays above everything as you

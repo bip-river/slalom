@@ -181,7 +181,7 @@ export default class Slalom {
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
-      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
+      `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its card on the trail map, its start card or in the menu: no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. ' + (HINTS.button === 'hold' ? 'Hint stops the run and draws the way a good run takes through the next gates, in beads that bunch up where it slows, with a word on what’s coming. Tap the snow to go on. In Settings, Hint line can show it by itself: after a slip (a missed gate or a fall) or always.' + (HINTS.card ? ' It also shows through the first gates as each run starts.' : '') + (HINTS.diamond ? ' Diamond needs a run without Hint and with Hint line not set to Always.' : '') + ' ' : 'Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. ') + 'The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
@@ -395,31 +395,55 @@ export default class Slalom {
     return row;
   }
   // The Open hill's start card: Scored | Free ride; for a Scored run, where to start (once your
-  // best reaches deeper) and its three goals as chips.
-  openCard() {
+  // best reaches deeper) and its three goals as chips. v: what's picked (the run's own, by
+  // default); act: what a tap does. The trail map's card shows the same pieces (mapOpenBox).
+  openCard(v = null, act = null) {
     const S = this.S, box = el('div', { class: 'sl-start' });
-    box.append(this.freeSwitch().firstChild);
-    if (S.free) {
+    v = v || { free: !!S.free, from: S.from || 0, cap: S.cap || FREE.cap };
+    act = act || { free: f => this.setFree(f), start: n => this.setStart(n), pace: n => this.setFreePace(n) };
+    box.append(this.freeSwitch(v.free, act.free).firstChild);
+    if (v.words) box.append(el('p', { class: 'sl-open-words', text: v.words }));
+    if (v.free) {
       // FREE: the pace it holds at
       box.append(el('div', { class: 'sl-from-label', text: FREE_CLIMB.on ? 'Climbs to' : 'Pace' }));
-      box.append(this.segRow('sl-free sl-from', 'Pace', FREE.paces.map(([n, name]) => [n, name, (S.cap || FREE.cap) === n]), n => this.setFreePace(n)));
+      box.append(this.segRow('sl-free sl-from', 'Pace', FREE.paces.map(([n, name]) => [n, name, v.cap === n]), act.pace));
       return box;
     }
     const st = stats.get('slalom-open'), starts = openStarts(st.bestScore);
     if (starts.length > 1) {
       box.append(el('div', { class: 'sl-from-label', text: 'Start at' }));
-      box.append(this.segRow('sl-free sl-from', 'Start at', starts.map(([n, name]) => [n, name, (S.from || 0) === n]), n => this.setStart(n)));
+      box.append(this.segRow('sl-free sl-from', 'Start at', starts.map(([n, name]) => [n, name, v.from === n]), act.start));
     }
     const L = st.goalLevel || 0, done = st.goalDone || [];
     box.append(CARD.chips(openGoals(L).map(g => ({ text: g.text, done: done.includes(g.id) }))));
     return box;
   }
+  // The trail map's Open hill card: Scored | Free ride and the rest, picked right there, so Go
+  // starts what you picked (Jack, 2026-12-18: from the map, the pick could only be reached by
+  // starting a run and tapping Retry). Taps here only keep the pick; the run behind the map
+  // (perhaps a Free ride under way) is left alone until Go.
+  mapOpenBox() {
+    const box = el('div', { class: 'sl-start sl-mapcard sl-mapopen' });
+    const show = () => {
+      const free = freeOn();
+      const best = stats.get('slalom-open').bestScore;
+      box.replaceChildren(...this.openCard(
+        { free, from: this.openFrom(), cap: freePace(), words: free ? 'It never ends. No chances, no score.' : `It never ends. ${CHANCES} chances: your score is the gates you make.${best ? ` Best: ${fmtNum(best)} gates.` : ''}` },
+        {
+          free: f => { store.set('opt:slalom:free', !!f); show(); },
+          start: n => { store.set('opt:slalom:openFrom', n | 0); show(); },
+          pace: n => { store.set(freeKey(), n | 0); show(); },
+        }).childNodes);
+    };
+    show();
+    return box;
+  }
   // FREE: Scored | Free ride, on the Open hill's start card (taps here don't start the run).
-  freeSwitch() {
+  freeSwitch(on = !!this.S.free, pick = f => this.setFree(f)) {
     const row = el('div', { class: 'sl-free set-speed', role: 'radiogroup', 'aria-label': 'Open hill' });
     for (const [free, name] of [[false, 'Scored'], [true, 'Free ride']]) {
-      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!this.S.free === free), text: name });
-      b.addEventListener('click', e => { e.stopPropagation(); this.setFree(free); });
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(on === free), text: name });
+      b.addEventListener('click', e => { e.stopPropagation(); pick(free); });
       row.append(b);
     }
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
@@ -1204,7 +1228,7 @@ export default class Slalom {
     // the course's card: its picture, best and goals, and Go (which skips the start card: you've just seen it)
     const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
     const st = mode === 'open' ? stats.get('slalom-open') : statsOf(mode, n);
-    const box = el('div', { class: 'sl-start sl-mapcard' });
+    const box = mode === 'open' ? this.mapOpenBox() : el('div', { class: 'sl-start sl-mapcard' });
     if (S) {
       const fresh = structuredClone(S), h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
       box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: mode === 'course' ? sigOf(n) : null, short: (st.won || 0) > 0 }));
@@ -1214,9 +1238,10 @@ export default class Slalom {
     this.shell.dialog({
       title: s.name,
       node: box, nodeFirst: true,
-      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : `It starts easy, climbs to Double black and never ends. ${CHANCES} chances.`,
+      // (the Open hill's words and best are in its box, and change with Scored | Free ride)
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : null,
       center: true,
-      rows: [['Best', best || 'Not yet skied']],
+      rows: mode === 'open' ? null : [['Best', best || 'Not yet skied']],
       actions: [
         { label: 'Close' },
         { label: 'Go', primary: true, onTap: () => { go(); if (this.S && !this.S.started) this.go(); } },
