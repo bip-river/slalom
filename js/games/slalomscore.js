@@ -592,6 +592,15 @@ export function paceGhost(S, m = 3) {
 // the finish card offers a gate to start from; the hint line skis you there unseen, then you take
 // over at its speed after a 3-2-1. Nothing counts: no medal, no times, no ghost, no stats. Retry
 // repeats the practice until Full run (or another course).
+// PRACTICE_START (Jack, 2026-12-18: "difficult to turn the skier towards the next gate in time"):
+// practice drops her in at full speed just past a gate, about a second above the next one, so a
+// thumb half a second late missed that gate 27% of the time (measured on courses 1 to 24). lead:
+// seconds she holds the hint line on her own after GO, until your thumb moves (a moment only, like
+// getting up after a fall, so not steering never skis a course for you). roll: share of her speed
+// she starts with (1 = full speed, as skied there). PRACTICE_START_V1 is as through 0.21.0.
+export const PRACTICE_START = { lead: 1.2, roll: 1 };
+export const PRACTICE_START_V1 = { lead: 0, roll: 1 };
+export const setPracticeStart = o => Object.assign(PRACTICE_START, o);
 export function practiceRun(S0, k) {
   const T = S0.mode === 'daily' ? newDaily(S0.day) : newCourse(S0.course);
   k = clamp(k | 0, 1, T.gates.length);
@@ -607,6 +616,8 @@ export function practiceRun(S0, k) {
   back(T);
   Object.assign(T, { time: 0, made: k - 1, missed: 0, falls: 0, streak: 0, bestStreak: 0, touched: 0, bonus: 0, flow: 0, started: false, ended: false, practice: k });
   delete T.tally;
+  if (PRACTICE_START.lead > 0) T.lead = PRACTICE_START.lead;
+  if (PRACTICE_START.roll < 1) T.speed *= PRACTICE_START.roll;
   return T;
 }
 // Where players practice, named the way they think of it (Jack, 2026-12-14 7:54 PM MT, my read D):

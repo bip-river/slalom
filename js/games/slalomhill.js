@@ -1606,9 +1606,15 @@ export function lookFeed(S) {
   while (S.gen.y < S.y + LOOK.rush && n++ < 400) lookChunk(S, true);
   if (!S.started) while (S.gen.y < S.y + LOOK.ahead && n++ < 400) lookChunk(S, true);
 }
+// Things taken off a set course by hand, by course: { kind, x, y } as laid (matched within half a
+// unit). Hairpin Alley (14): the rock just right of gate 35's top flag (Jack, 2026-12-18, circled
+// in his screenshot). Everything else on the course stays exactly where it was.
+export const CLEARED = { 14: [{ kind: 'rock', x: 63.8, y: 1490.2 }] };
 // A set course is the same every time: its seed is its number.
 export const newCourse = n => {
   const S = newRun('course', n, 7919 * n + 101);
+  const off = CLEARED[n];
+  if (off) S.obs = S.obs.filter(o => !off.some(c => c.kind === o.kind && Math.abs(c.x - o.x) < 0.5 && Math.abs(c.y - o.y) < 0.5));
   // (a course whose natural shapes are another seed's, to ski clean on the hint line: SHAPE_SEEDS)
   if (SHAPE_SEEDS[n]) for (const k of ['patches', 'ponds', 'slush', 'flats', 'walls', 'cornices', 'ridges', 'creeks']) for (const p of S[k] || []) p.ns = SHAPE_SEEDS[n];
   return S;
