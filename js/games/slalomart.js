@@ -13,6 +13,7 @@ import * as LF from './slalomlift.js';
 import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
+import { job, need, pending, nearTo } from './slalomwork.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
 export { GROUND, setGround } from './slalomsnow.js';
@@ -467,35 +468,58 @@ function bermWall(g, u, p) {
   g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
 }
 
-function bermLit(g, u, p) {
-  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, side = p.side, pad = 6;
-  const W = Math.ceil((p.rx + pad) * 2 * u * k), H = Math.ceil((p.ry + pad) * 2 * u * k);
-  const chop = BANKS_MORE.chop < 1, look = `lit,${BANKS.band},${BANKS.lip},${BANKS.bend},${chop},${BANK_LOOK.tall},${BANK_LOOK.sun},${BANK_LOOK.shadow}`;
-  let c = walls.get(p);
-  if (!c || c.W !== W || c.H !== H || c.look !== look) {
-    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
-    const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
-    const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, seed = p.y * 0.37 + p.x * 0.11, Ht = BANK_LOOK.tall;
-    // the rim wanders a little (value noise round the outline), so it is no drawn ellipse
-    const wob = (x, y) => 0.035 * Math.sin(y * 0.45 + seed) + 0.02 * Math.sin(y * 1.1 + seed * 1.7);
-    // how high the snow stands at (x, y), in hill units
-    const Z = (x, y) => {
-      const out = x * side, v = y / p.ry, along = 1 - v * v;
-      if (along <= 0 || out < -2.5) return 0;
-      const e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y), tq = Math.min(1, along / 0.7), taper = tq * tq * (3 - 2 * tq);
-      if (e <= 1) { const E = p.rx * Math.sqrt(along), z0 = -2 + BANKS.bend * E, h = Math.max(0, Math.min(1, (out - z0) / (E - z0 || 1))); return Ht * taper * (h ** 1.25) * (1 - Math.max(0, (e - 0.9) / 0.1) * 0.12); }
-      const f = Math.max(0, 1 - (e - 1) / 0.2);                  // behind the lip it rolls over and falls away
-      return out > 0 ? Ht * taper * 0.88 * f * f * (3 - 2 * f) : 0;
-    };
-    const L = [-0.55, -0.83, BANK_LOOK.sun], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, tanE = lz / Math.hypot(lx, ly);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const x = i * s - p.rx - pad, y = j * s - p.ry - pad, out = x * side, z = Z(x, y);
+// (performance, 2026-12-18: one wall took about a second to work out on a phone, and the Mogul
+// Field has 22 of them, each stopping the run as it came into view. Now the snow's height is
+// worked out once per pixel into a grid, and the slope and the shadow are read from that grid
+// rather than worked out again a dozen times a pixel; the wall is kept at up to twice the
+// screen's points (it is soft light, and three times cost more than twice for no difference you
+// can see); it is kept by its shape, so the start card's picture, a retry and the run share one;
+// and it is painted a few rows at a time between frames, ahead of the skier (slalomwork.js).)
+const LIT = new Map(), LIT_KEEP = 28;
+const litK = k => Math.min(2, k);
+const litKey = (p, W, H, look) => `${p.side}|${p.rx}|${p.ry}|${(p.y * 0.37 + p.x * 0.11).toFixed(4)}|${W}|${H}|${look}`;
+const litLook = () => `lit,${BANKS.band},${BANKS.lip},${BANKS.bend},${BANKS_MORE.chop < 1},${BANK_LOOK.tall},${BANK_LOOK.sun},${BANK_LOOK.shadow}`;
+const litSize = (p, u, k) => { const pad = 6; return [Math.ceil((p.rx + pad) * 2 * u * litK(k)), Math.ceil((p.ry + pad) * 2 * u * litK(k))]; };
+function* paintLit(p, W, H, look, key) {
+  const side = p.side, pad = 6, chop = BANKS_MORE.chop < 1;
+  const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data, s = (p.rx + pad) * 2 / W;
+  const q0 = { x: 0, y: 0, rx: p.rx, ry: p.ry, side }, seed = p.y * 0.37 + p.x * 0.11, Ht = BANK_LOOK.tall;
+  // the rim wanders a little (value noise round the outline), so it is no drawn ellipse
+  const wob = (x, y) => 0.035 * Math.sin(y * 0.45 + seed) + 0.02 * Math.sin(y * 1.1 + seed * 1.7);
+  // how high the snow stands at (x, y), in hill units
+  const Z = (x, y) => {
+    const out = x * side, v = y / p.ry, along = 1 - v * v;
+    if (along <= 0 || out < -2.5) return 0;
+    const e = Math.sqrt((x / p.rx) ** 2 + v * v) + wob(x, y), tq = Math.min(1, along / 0.7), taper = tq * tq * (3 - 2 * tq);
+    if (e <= 1) { const E = p.rx * Math.sqrt(along), z0 = -2 + BANKS.bend * E, h = Math.max(0, Math.min(1, (out - z0) / (E - z0 || 1))); return Ht * taper * (h ** 1.25) * (1 - Math.max(0, (e - 0.9) / 0.1) * 0.12); }
+    const f = Math.max(0, 1 - (e - 1) / 0.2);                  // behind the lip it rolls over and falls away
+    return out > 0 ? Ht * taper * 0.88 * f * f * (3 - 2 * f) : 0;
+  };
+  // the height of every pixel's middle, with a border of one round the edge (for the slope)
+  const GW = W + 2, GH = H + 2, Zg = new Float32Array(GW * GH);
+  for (let j = 0; j < GH; j++) {
+    for (let i = 0; i < GW; i++) Zg[j * GW + i] = Z((i - 1) * s - p.rx - pad, (j - 1) * s - p.ry - pad);
+    if (j % 24 === 23) yield;
+  }
+  // the height anywhere, from the grid (between pixels, blended); outside it the snow is flat
+  const Zat = (x, y) => {
+    const fi = (x + p.rx + pad) / s + 1, fj = (y + p.ry + pad) / s + 1, i = Math.floor(fi), j = Math.floor(fj);
+    if (i < 0 || j < 0 || i >= GW - 1 || j >= GH - 1) return 0;
+    const a = fi - i, b = fj - j, o = j * GW + i;
+    return (Zg[o] * (1 - a) + Zg[o + 1] * a) * (1 - b) + (Zg[o + GW] * (1 - a) + Zg[o + GW + 1] * a) * b;
+  };
+  const L = [-0.55, -0.83, BANK_LOOK.sun], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, tanE = lz / Math.hypot(lx, ly);
+  const ux = lx / Math.hypot(lx, ly), uy = ly / Math.hypot(lx, ly), reach = Ht / tanE + 0.5;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const x = i * s - p.rx - pad, y = j * s - p.ry - pad, out = x * side, z = Zg[(j + 1) * GW + i + 1];
       let r = 0, gg = 0, b = 0, a = 0;
       // the shadow it throws: walk toward the sun; if the wall stands above the sun's line, shade
       let shade = 0;
-      for (let t = 0.4; t < Ht / tanE + 0.5; t += 0.4) { const h2 = Z(x - lx / Math.hypot(lx, ly) * t, y - ly / Math.hypot(lx, ly) * t); if (h2 > z + t * tanE) { shade = Math.min(1, (h2 - z - t * tanE) / 0.5); break; } }
+      for (let t = 0.4; t < reach; t += 0.4) { const h2 = Zat(x - ux * t, y - uy * t); if (h2 > z + t * tanE) { shade = Math.min(1, (h2 - z - t * tanE) / 0.5); break; } }
       if (z > 0.005) {
-        const e2 = 0.06, dx = (Z(x + e2, y) - Z(x - e2, y)) / (2 * e2), dy = (Z(x, y + e2) - Z(x, y - e2)) / (2 * e2), nl = Math.hypot(dx, dy, 1);
+        const o = (j + 1) * GW + i + 1, dx = (Zg[o + 1] - Zg[o - 1]) / (2 * s), dy = (Zg[o + GW] - Zg[o - GW]) / (2 * s), nl = Math.hypot(dx, dy, 1);
         const lit = (-dx * lx - dy * ly + lz) / nl - lz;       // + turned to the sun, - away
         if (lit >= 0) { r = 244 + 11 * Math.min(1, lit * 2.2); gg = 247 + 8 * Math.min(1, lit * 2.2); b = 250 + 3 * Math.min(1, lit * 2.2); }
         else { const q = Math.min(1, -lit * 1.6); r = 240 - 150 * q; gg = 244 - 124 * q; b = 249 - 88 * q; }
@@ -535,8 +559,28 @@ function bermLit(g, u, p) {
       const gn = (hash(i * 0.731 + j * 1.913) - 0.5) * 6; r += gn; gg += gn; b += gn * 0.6;
       const o = (j * W + i) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
     }
-    cg.putImageData(img, 0, 0);
-    walls.set(p, c = { W, H, cv, look });
+    if (j % 10 === 9) yield;
+  }
+  cg.putImageData(img, 0, 0);
+  if (LIT.size >= LIT_KEEP) LIT.delete(LIT.keys().next().value);
+  LIT.set(key, { W, H, cv });
+}
+// Asks for a wall to be painted between frames, for a screen of this unit and scale (k: the
+// screen's pixels per point). pri: how far down the hill it is needed.
+export function warmBerm(p, u, k, pri = p.y) {
+  if (!BANK_LOOK.on || (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined')) return;
+  const [W, H] = litSize(p, u, k), look = litLook(), key = litKey(p, W, H, look);
+  if (!LIT.has(key)) job('berm:' + key, () => paintLit(p, W, H, look, key), pri);
+}
+function bermLit(g, u, p) {
+  const T = g.getTransform && g.getTransform(), k = (T && T.a) || 1, pad = 6;
+  const [W, H] = litSize(p, u, k), look = litLook(), key = litKey(p, W, H, look);
+  let c = LIT.get(key);
+  if (!c) {
+    if (pending('berm:' + key)) need('berm:' + key);
+    else for (const _ of paintLit(p, W, H, look, key));   // (all at once)
+    c = LIT.get(key);
+    if (!c) return;
   }
   g.drawImage(c.cv, -(p.rx + pad) * u, -(p.ry + pad) * u, (p.rx + pad) * 2 * u, (p.ry + pad) * 2 * u);
 }
@@ -730,7 +774,7 @@ function kicker(g, u, r) {
 // sun at dawn and dusk, the lamp at night); a golden dawn with the sun where the shadows say it
 // is. reach: how far the beam throws. lantern: how wide each lantern's pool of light is.
 // dark: how dark night is.
-export const LIGHT = { reach: 1, lantern: 1.2, dark: 1 };
+export const LIGHT = { reach: 1, lantern: 1.2, dark: 1, res: 1 };   // res: the dark's own pixels a point (see lights())
 export const setLight = o => Object.assign(LIGHT, o);
 // How dark it is here, 0 (day) to 1 (night). Dusk is 0 in the shading but counts as half dark.
 const darkOf = (S, o) => S.light === 'cycle' ? Math.max(0, ((S.dark || 0) - 0.5) * 2) : S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
@@ -879,10 +923,14 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const lampOnly = S.sig === 'lamp';
   if (!shade && typeof document !== 'undefined') shade = document.createElement('canvas');
   if (!shade) return;
-  if (shade.width !== Math.round(w * dpr) || shade.height !== Math.round(h * dpr)) { shade.width = Math.round(w * dpr); shade.height = Math.round(h * dpr); }
+  // (performance, 2026-12-18) the dark is all soft light and shadow, so it's painted at
+  // LIGHT.res pixels a point, not the screen's 2 or 3, and stretched over the slope: a ninth of
+  // the painting on a 3× phone, and no edge in it sharp enough to tell
+  const res = Math.min(dpr, LIGHT.res || dpr), SW = Math.round(w * res), SH = Math.round(h * res);
+  if (shade.width !== SW || shade.height !== SH) { shade.width = SW; shade.height = SH; }
   const d = shade.getContext('2d');
-  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, shade.width, shade.height);
-  d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, SW, SH);
+  d.setTransform(res, 0, 0, res, 0, 0);
   const sky = d.createLinearGradient(0, 0, 0, h);
   const c = (a, b) => a.map((v, i) => i < 3 ? Math.round(mix(v, b[i])) : mix(v, b[i]).toFixed(3)).join(',');
   const dk = a => Math.min(0.96, a * LIGHT.dark);
@@ -913,7 +961,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     else hole(sx(p.x), sy(p.y), p.r * u, p.a * mix(0.75, 1));
   }
   d.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0, Math.round(w * dpr), Math.round(h * dpr)); g.restore();
   if (NIGHT_SEE.on && !lampOnly) nightGlints(g, S, sx, sy, u, w, top, bottom, fade * Math.max(0.35, k));
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade;
   for (const p of more) if (p.glow) {
@@ -953,21 +1001,43 @@ function wellsFade(S) {
 // the ghost ({ v: seconds, fade }) or null.
 // The painted water of a course is painted once, ahead of time, between frames (see slalomterrain).
 const WARMED = new WeakMap();
-function warmWater(S, view, sr) {
+function warmWater(S, view, sr, wr = [], fr = []) {
   const { w, dpr, unit: u } = view, sig = `${w}|${u}|${dpr}`;
   if (WARMED.get(S) === sig) return;
   WARMED.set(S, sig);
-  const jobs = [];
-  for (const p of S.patches || []) if (p.kind === 'ice') jobs.push(() => T.prep.ice(u, p, dpr));
-  for (const p of S.patches || []) if (p.kind === 'moguls') jobs.push(() => T.prep.moguls(u, p, dpr, MOGULS, WIDE_));
-  for (const p of S.patches || []) if (p.kind === 'camber') jobs.push(() => T.prep.camber(u, p, dpr));
-  for (const p of S.patches || []) if (p.kind === 'deep') jobs.push(() => T.prep.deep(u, p, dpr));
-  for (const r of S.ridges || []) jobs.push(() => T.prep.ridge(u, r, w, dpr));
-  for (const c of S.cornices || []) jobs.push(() => T.prep.cornice(u, c, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr));
-  for (const r of sr) jobs.push(() => T.prep.slush(u, w, (r.y1 - r.y0) * u, r, dpr));
-  for (const c of S.creeks || []) jobs.push(() => T.prep.creek(u, c, w, x => creekY(c, x), dpr));
-  for (const q of S.ponds || []) jobs.push(() => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
-  T.warm(jobs);
+  // each a job between frames (slalomwork.js), the nearest the top of the course first
+  const add = (what, y, fn) => job(`paint:${what}:${y.toFixed(2)}:${sig}`, () => T.prepJob(fn), y);
+  for (const p of S.patches || []) if (p.kind === 'ice') add('ice' + p.x, p.y - p.ry, () => T.prep.ice(u, p, dpr));
+  // (a mogul field's light first, a few rows at a time; then its painting)
+  for (const p of S.patches || []) if (p.kind === 'moguls') job(`paint:moguls${p.x}:${(p.y - p.ry).toFixed(2)}:${sig}`, function* () { const sh = T.prep.mogulShade(p, MOGULS, WIDE_); if (sh) yield* sh; yield* T.prepJob(() => T.prep.moguls(u, p, dpr, MOGULS, WIDE_)); }, p.y - p.ry);
+  for (const p of S.patches || []) if (p.kind === 'camber') add('camber' + p.x, p.y - p.ry, () => T.prep.camber(u, p, dpr));
+  for (const p of S.patches || []) if (p.kind === 'deep') add('deep' + p.x, p.y - p.ry, () => T.prep.deep(u, p, dpr));
+  for (const r of S.ridges || []) add('ridge' + r.x0, r.y0, () => T.prep.ridge(u, r, w, dpr));
+  for (const c of S.cornices || []) add('cornice', c.y, () => T.prep.cornice(u, c, w, 5 * E.EDGES.wall * (c.size || 1) * u, dpr));
+  for (const r of sr) add('slush', r.y0, () => T.prep.slush(u, w, (r.y1 - r.y0) * u, r, dpr));
+  for (const c of S.creeks || []) add('creek' + c.x, c.y, () => T.prep.creek(u, c, w, x => creekY(c, x), dpr));
+  for (const q of S.ponds || []) add('pond', q.y0, () => T.prep.pond(u, w, (q.y1 - q.y0) * u, q, dpr));
+  for (const r of wr) add('wall', r.y0, () => T.prep.wall(u, w, (r.y1 - r.y0) * u, r.y0, dpr, r));
+  for (const r of fr) add('flat', r.y0, () => T.prep.flat(u, w, (r.y1 - r.y0) * u, r.y0, dpr, r));
+}
+// Paints a course's slow things between frames before it is shown (a finish card's Retry and
+// Next): its water and ground features, and the relief and banks round each stretch in spans
+// ([[y0, y1], ...], hill units). view: the game's screen.
+const runsOf = list => { const out = []; for (const q of (list || []).slice().sort((p, q) => p.y0 - q.y0)) { const l = out[out.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else out.push({ ...q, first: q, last: q }); } return out; };
+export function warmCourse(S, view, spans = []) {
+  if (!S || !view || !view.w) return;
+  warmWater(S, view, runsOf(S.slush), runsOf(S.walls), runsOf(S.flats));
+  for (const [y0, y1] of spans) {
+    N.warmRelief(y0, y1);
+    for (const p of S.patches || []) if (p.kind === 'berm' && p.y + p.ry > y0 && p.y - p.ry < y1) warmBerm(p, view.unit, view.dpr, p.y - p.ry);
+  }
+}
+// The slow-to-paint things just below the screen: the hill's relief, and banked walls.
+function warmAhead(S, u, dpr, top, bottom) {
+  const scr = bottom - top, ahead = bottom + scr * 1.5;
+  nearTo(ahead, bottom + scr * 0.5);
+  N.warmRelief(bottom, ahead);
+  for (const p of S.patches || []) if (p.kind === 'berm' && p.y + p.ry > top && p.y - p.ry < ahead + scr) warmBerm(p, u, dpr, p.y - p.ry);
 }
 export function drawScene(g, view, S, o) {
   const { w, h, dpr, unit: u } = view;
@@ -997,6 +1067,8 @@ export function drawScene(g, view, S, o) {
   // groomed, natural, or a groomed piste down the middle (GROOM, slalomnature.js)
   const like = S.mode === 'daily' && S.day ? likeOf(S.day) : 1;
   N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5, y => pisteMid(S, y));
+  // what comes into view in the next screen or two, painted between frames (slalomwork.js)
+  warmAhead(S, u, dpr, top, bottom);
 
   // what lies flat on the slope: deep snow, ice, ramps
   for (const p of S.patches || []) {
@@ -1028,7 +1100,7 @@ export function drawScene(g, view, S, o) {
   for (const r of fr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawFlat(g, u, view.w, sy(r.y0), sy(r.y1), r.y0, dpr, r);
   const ss = (S.slush || []).slice().sort((p, q) => p.y0 - q.y0), sr = [];
   for (const q of ss) { const l = sr[sr.length - 1]; if (l && q.y0 <= l.y1 + 0.5) { l.y1 = Math.max(l.y1, q.y1); l.last = q; } else sr.push({ ...q, first: q, last: q }); }
-  warmWater(S, view, sr);
+  warmWater(S, view, sr, runs, fr);
   for (const r of sr) if (r.y1 > top - 2 && r.y0 < bottom + 4) T.drawSlush(g, u, view.w, sy(r.y0), sy(r.y1), r, dpr);
   if (S.skates && S.skates.length) skateTracks(g, u, S, sx, sy);
   for (const c of S.creeks || []) {

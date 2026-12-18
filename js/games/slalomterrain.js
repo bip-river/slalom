@@ -33,23 +33,84 @@ const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 
 // A cached painting: key -> canvas. Repainted when the screen's size or scale changes.
-const SPRITES = new WeakMap(), NAMED = new Map();
-function sprite(owner, sig, wpx, hpx, dpr, paint) {
+// (performance, 2026-12-18: a feature was kept by the object itself, and every Retry, Next or
+// start card builds the course afresh, with new objects, so each repainted everything. Now a
+// feature is kept by what it is (its numbers, read once when first seen), so the same ice on the
+// same course is painted once a session; the oldest go when they pass KEEP_PX pixels in all.
+// And a painting is finished when it is made, not left for the first frame that shows it: the
+// browser may only note the strokes and do the work the first time it is copied, which stopped
+// the run as the feature came into view.)
+// A big painting is painted in bands, a few between frames (prepJob), so even the Frozen Lake
+// never stops the run; a frame that needs one before it is done finishes it at once.
+// A feature's painting (u given) is kept by its size on the hill rather than on one screen: the
+// start card's picture and the run share one, painted for the phone's own screen.
+const NAMED = new Map(), FP = new WeakMap(), BUSY = new Map(), KEEP_PX = 16e6, BAND_PX = 400 * 400;
+let keptPx = 0, collect = null;
+const fingerprint = o => {
+  let f = FP.get(o);
+  if (f === undefined) { try { f = JSON.stringify(o); } catch { f = null; } FP.set(o, f); }
+  return f;
+};
+// Copying one pixel of a painting out makes the browser do the painting it has put off.
+let flushC = null;
+function finish(c, y) {
+  if (!flushC) flushC = scratch(1, 1);
+  if (flushC) flushC.getContext('2d').drawImage(c, 0, y, 1, 1, 0, 0, 1, 1);
+}
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const screenDpr = () => Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+function sprite(owner, sig, wpx, hpx, dpr, paint, u = 0) {
   sig = `${sig}|n${GEN.n}`;
-  const store = typeof owner === 'object' ? SPRITES : NAMED;
-  let s = store.get(owner);
-  if (s && s.sig === sig) return s.c;
-  if (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined') return null;     // (tests in Node: painted straight on)
+  const key = (typeof owner === 'object' ? fingerprint(owner) ?? owner : owner);
   // a big one (the Frozen Lake) is kept at a lower resolution: it's soft, and memory is short on a phone
-  const k = Math.min(dpr, Math.sqrt(3e6 / Math.max(1, wpx * hpx)));
+  const want = u ? Math.max(dpr, screenDpr()) : dpr, k = Math.min(want, Math.sqrt(3e6 / Math.max(1, wpx * hpx)));
+  const fits = s => s.sig === sig && (!u || (s.dens >= k * u * 0.85 && s.dens <= k * u * 1.8));
+  let s = NAMED.get(key);
+  if (s && fits(s)) { NAMED.delete(key); NAMED.set(key, s); return s.c; }    // (most recently used last)
+  const busy = BUSY.get(key);
+  if (busy && fits(busy)) {
+    if (collect) return null;                           // (already being painted between frames)
+    while (!busy.it.next().done);
+    return NAMED.get(key).c;
+  }
+  if (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined') return null;     // (tests in Node: painted straight on)
   const W = Math.max(1, Math.ceil(wpx * k)), H = Math.max(1, Math.ceil(hpx * k));
   const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
-  const g = c.getContext('2d');
-  g.setTransform(k, 0, 0, k, 0, 0);
-  paint(g);
-  if (store === NAMED && NAMED.size > 24) NAMED.delete(NAMED.keys().next().value);
-  store.set(owner, { sig, c });
+  const job = { sig, dens: k * u, it: null };
+  job.it = (function* () {
+    const g = c.getContext('2d'), rows = Math.max(64, Math.floor(BAND_PX / W));
+    // (a band costs the drawing's own steps again each time: where those cost more than the
+    // painting itself, as the moguls' do, the rest is done in one more go)
+    for (let y = 0, b = 0; y < H; b++) {
+      const t0 = now(), all = b > 0 && job.slow, h = all ? H - y : Math.min(rows, H - y);
+      g.save();
+      if (h < H) { g.beginPath(); g.rect(0, y, W, h); g.clip(); }
+      g.setTransform(k, 0, 0, k, 0, 0);
+      paint(g);
+      g.restore();
+      const t1 = now();
+      finish(c, Math.min(H - 1, y));          // (this band painted now, not at its first showing)
+      if (b === 0) job.slow = t1 - t0 > 2 * (now() - t1);
+      y += h;
+      if (y < H) yield;
+    }
+    BUSY.delete(key);
+    const old = NAMED.get(key);
+    if (old) { keptPx -= old.px; NAMED.delete(key); }
+    NAMED.set(key, { ...job, c, px: W * H, it: null });
+    keptPx += W * H;
+    for (const [k2, o] of NAMED) { if (keptPx <= KEEP_PX || k2 === key) break; keptPx -= o.px; NAMED.delete(k2); }
+  })();
+  BUSY.set(key, job);
+  if (collect) { collect.push(job.it); return null; }
+  while (!job.it.next().done);
   return c;
+}
+// Runs a prep (below) as a job that paints a band at a time (slalomwork.js).
+export function prepJob(fn) {
+  const its = collect = [];
+  try { fn(); } finally { collect = null; }
+  return (function* () { for (const it of its) yield* it; })();
 }
 // A scratch canvas, or null where there is none (tests in Node)
 function scratch(w, h) {
@@ -454,7 +515,7 @@ function paintIce(g, p, u, n, cx, cy) {
 function iceSprite(u, p, dpr) {
   const R = blobReach(p), n = p.x * 7.1 + p.y * 0.73, pad = (NATURE.on ? 5 : 3) * u, f = NATURE.on ? 1.4 : 1.12, W = (R.x * 2 * f) * u + 2 * pad, H = (R.y * 2 * f) * u + 2 * pad;
   const paint = sg => paintIce(sg, p, u, n, W / 2, H / 2);
-  return { n, W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
+  return { n, W, H, paint, c: sprite(p, 'ice', W, H, dpr, paint, u) };
 }
 export function drawIce(g, u, p, sx, sy, t, dpr = 1) {
   const { n, W, H, paint, c } = iceSprite(u, p, dpr), X = sx(p.x), Y = sy(p.y);
@@ -781,46 +842,81 @@ function paintMoguls(g, p, u, M, wide, cx, cy) {
 // own size and sits a little off its place, wider across than long; the troughs are packed a
 // shade cooler and the downhill faces, where skiers check, a little glassy; and the mounds
 // shrink into the slope toward the field's edge, so there is no edge at all.
-function paintMogulsNat(g, p, u, M, wide, cx, cy, W, H) {
+// (performance, 2026-12-18: the field's light and its spray are worked out on the hill, not the
+// screen, so they are kept per field (SHADES) and shared by every size and every band of its
+// painting; and worked out a few rows at a time between frames (shadeSteps): a long field is
+// millions of samples.)
+const SHADES = new Map();
+const shadeKey = (p, M, wide) => `${p.x}|${p.y}|${p.rx}|${p.ry}|${p.ns || 0}|${M.size}|${M.build}|${wide}|${GEN.n}`;
+function* shadeSteps(p, M, wide) {
+  const key = shadeKey(p, M, wide);
+  if (SHADES.has(key)) return SHADES.get(key);
   const res = 4, B = M.size;   // shading samples per hill unit (smooth: it's scaled up softly)
-  const gw = Math.ceil(W / u * res) + 2, gh = Math.ceil(H / u * res) + 2;
+  const R = blobReach(p), Wu = R.x * 2.14 + 8, Hu = R.y * 2.14 + 8;     // (the sprite's size in hill units, as mogulSprite's)
+  const gw = Math.ceil(Wu * res) + 2, gh = Math.ceil(Hu * res) + 2;
   const c = scratch(gw, gh);
-  if (!c) return;
-  const x0 = p.x - cx / u, y0 = p.y - cy / u, hs = new Float32Array(gw * gh), fades = new Float32Array(gw * gh);
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const x = x0 + (i - 1) / res, y = y0 + (j - 1) / res, { q } = blobAt(p, x, y);
-    if (q > 1) continue;
-    const build = 1 - (M.build || 0) * (1 - Math.max(0, Math.min(1, (y - (p.y - p.ry)) / (2 * p.ry)))), f = mogulFade(p, x, y);
-    hs[j * gw + i] = bumpNat(x, y, B, wide) * build * f; fades[j * gw + i] = Math.min(1, (1 - q) / 0.12);
+  if (!c) return null;
+  const x0 = p.x - Wu / 2, y0 = p.y - Hu / 2, hs = new Float32Array(gw * gh), fades = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) {
+    for (let i = 0; i < gw; i++) {
+      const x = x0 + (i - 1) / res, y = y0 + (j - 1) / res, { q } = blobAt(p, x, y);
+      if (q > 1) continue;
+      const build = 1 - (M.build || 0) * (1 - Math.max(0, Math.min(1, (y - (p.y - p.ry)) / (2 * p.ry)))), f = mogulFade(p, x, y);
+      hs[j * gw + i] = bumpNat(x, y, B, wide) * build * f; fades[j * gw + i] = Math.min(1, (1 - q) / 0.12);
+    }
+    if (j % 8 === 7) yield;
   }
   const m = c.getContext('2d'), img = m.createImageData(gw, gh), d = img.data;
   const L = [-0.55, -0.66, 0.5], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, A = 3.2;
-  for (let j = 1; j < gh - 1; j++) for (let i = 1; i < gw - 1; i++) {
-    const k = j * gw + i, fd = fades[k];
-    if (!fd) continue;
-    const hx = (hs[k + 1] - hs[k - 1]) * res / 2 * A, hy = (hs[k + gw] - hs[k - gw]) * res / 2 * A;
-    const nl = Math.hypot(hx, hy, 1), lit = (-hx * lx - hy * ly + lz) / nl - lz, h = hs[k];
-    let r, gg, b, a;
-    if (lit > 0) { r = 255; gg = 255; b = 255; a = Math.min(0.9, lit * 3); }
-    else { r = 84; gg = 112; b = 152; a = Math.min(0.5, -lit * 1.6); }
-    // the troughs packed a little cooler, the checked downhill faces a little glassy
-    const trough = (1 - h) * 0.07, glass = hy < 0 ? Math.min(0.14, -hy * 0.18) : 0;
-    const extra = trough + glass;
-    if (extra > 0 && lit <= 0.02) { const t = extra / (a + extra); r = r * (1 - t) + 150 * t; gg = gg * (1 - t) + 178 * t; b = b * (1 - t) + 206 * t; a += extra; }
-    d[k * 4] = r; d[k * 4 + 1] = gg; d[k * 4 + 2] = b; d[k * 4 + 3] = Math.round(255 * Math.min(1, a) * fd);
+  for (let j = 1; j < gh - 1; j++) {
+    for (let i = 1; i < gw - 1; i++) {
+      const k = j * gw + i, fd = fades[k];
+      if (!fd) continue;
+      const hx = (hs[k + 1] - hs[k - 1]) * res / 2 * A, hy = (hs[k + gw] - hs[k - gw]) * res / 2 * A;
+      const nl = Math.hypot(hx, hy, 1), lit = (-hx * lx - hy * ly + lz) / nl - lz, h = hs[k];
+      let r, gg, b, a;
+      if (lit > 0) { r = 255; gg = 255; b = 255; a = Math.min(0.9, lit * 3); }
+      else { r = 84; gg = 112; b = 152; a = Math.min(0.5, -lit * 1.6); }
+      // the troughs packed a little cooler, the checked downhill faces a little glassy
+      const trough = (1 - h) * 0.07, glass = hy < 0 ? Math.min(0.14, -hy * 0.18) : 0;
+      const extra = trough + glass;
+      if (extra > 0 && lit <= 0.02) { const t = extra / (a + extra); r = r * (1 - t) + 150 * t; gg = gg * (1 - t) + 178 * t; b = b * (1 - t) + 206 * t; a += extra; }
+      d[k * 4] = r; d[k * 4 + 1] = gg; d[k * 4 + 2] = b; d[k * 4 + 3] = Math.round(255 * Math.min(1, a) * fd);
+    }
+    if (j % 64 === 63) yield;
   }
   m.putImageData(img, 0, 0);
-  g.save(); g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
-  g.drawImage(c, 1, 1, gw - 2, gh - 2, 0, 0, (gw - 2) / res * u, (gh - 2) / res * u);
-  g.restore();
-  // a little spray thrown below the steepest faces, and the field's glints
-  const n = p.x * 3.7 + p.y * 0.91, area = p.rx * p.ry;
+  // a little spray thrown below the steepest faces: where each lies on the hill
+  const n = p.x * 3.7 + p.y * 0.91, area = p.rx * p.ry, spray = [];
   for (let i = 0; i < area / 9; i++) {
     const x = p.x + (hash(n + i * 1.3) - 0.5) * p.rx * 1.8, y = p.y + (hash(n + i * 2.9) - 0.5) * p.ry * 1.8;
     if (blobAt(p, x, y).q > 0.85) continue;
     const e = 0.4, hy = bumpNat(x, y + e, B, wide) - bumpNat(x, y - e, B, wide);
     if (hy > -0.25) continue;
-    const X = cx + (x - p.x) * u, Y = cy + (y - p.y + 1.2) * u, rr = (0.14 + 0.16 * hash(n + i)) * u;
+    spray.push([x, y, 0.14 + 0.16 * hash(n + i)]);
+    if (i % 200 === 199) yield;
+  }
+  const s = { c, gw, gh, res, spray };
+  if (SHADES.size > 6) SHADES.delete(SHADES.keys().next().value);
+  SHADES.set(key, s);
+  return s;
+}
+function shadeOf(p, M, wide) {
+  const key = shadeKey(p, M, wide);
+  if (SHADES.has(key)) return SHADES.get(key);
+  const it = shadeSteps(p, M, wide);
+  let r; do r = it.next(); while (!r.done);
+  return r.value;
+}
+function paintMogulsNat(g, p, u, M, wide, cx, cy, W, H) {
+  const sh = shadeOf(p, M, wide);
+  if (!sh) return;
+  const { c, gw, gh, res } = sh;
+  g.save(); g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 1, 1, gw - 2, gh - 2, 0, 0, (gw - 2) / res * u, (gh - 2) / res * u);
+  g.restore();
+  for (const [x, y, rs] of sh.spray) {
+    const X = cx + (x - p.x) * u, Y = cy + (y - p.y + 1.2) * u, rr = rs * u;
     g.fillStyle = 'rgba(96,124,160,.28)'; g.beginPath(); g.ellipse(X + rr * 0.4, Y + rr * 0.5, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
     g.fillStyle = 'rgba(252,253,254,.95)'; g.beginPath(); g.ellipse(X, Y, rr * 1.2, rr * 0.8, 0, 0, 7); g.fill();
   }
@@ -829,7 +925,7 @@ function mogulSprite(u, p, dpr, M, wide) {
   const R = NATURE.on ? blobReach(p) : { x: p.rx, y: p.ry };
   const pad = 4 * u, W = R.x * 2.14 * u + 2 * pad, H = R.y * 2.14 * u + 2 * pad;
   const paint = sg => (NATURE.on ? paintMogulsNat(sg, p, u, M, wide, W / 2, H / 2, W, H) : paintMoguls(sg, p, u, M, wide, W / 2, H / 2));
-  return { W, H, paint, c: sprite(p, `${u}|${dpr}|${M.size}|${M.build}`, W, H, dpr, paint) };
+  return { W, H, paint, c: sprite(p, `moguls|${M.size}|${M.build}`, W, H, dpr, paint, u) };
 }
 export function drawMoguls(g, u, p, sx, sy, dpr, M, wide) {
   const { W, H, paint, c } = mogulSprite(u, p, dpr, M, wide);
@@ -912,7 +1008,7 @@ function paintDeep(g, p, u, n, cx, cy) {
 function deepSprite(u, p, dpr) {
   const R = blobReach(p), n = p.x * 5.3 + p.y * 0.67, pad = (NATURE.on ? 5 : 3) * u, f = NATURE.on ? 2.7 : 2.3, W = R.x * f * u + 2 * pad, H = R.y * f * u + 2 * pad;
   const paint = sg => paintDeep(sg, p, u, n, W / 2, H / 2);
-  return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
+  return { W, H, paint, c: sprite(p, 'deep', W, H, dpr, paint, u) };
 }
 export function drawDeep(g, u, p, sx, sy, dpr) {
   const { W, H, paint, c } = deepSprite(u, p, dpr);
@@ -1248,7 +1344,7 @@ function paintCamber(g, p, u, n, cx, cy, W, H) {
 function camberSprite(u, p, dpr) {
   const R = blobReach(p), n = p.x * 4.1 + p.y * 0.59, pad = 2 * u, f = NATURE.on ? 2.75 : 2.3, W = R.x * f * u + 2 * pad, H = R.y * f * u + 2 * pad;
   const paint = sg => paintCamber(sg, p, u, n, W / 2, H / 2, W, H);
-  return { W, H, paint, c: sprite(p, `${u}|${dpr}`, W, H, dpr, paint) };
+  return { W, H, paint, c: sprite(p, 'camber', W, H, dpr, paint, u) };
 }
 export function drawCamber(g, u, p, sx, sy, dpr) {
   const { W, H, paint, c } = camberSprite(u, p, dpr);
@@ -1430,21 +1526,15 @@ export function drawFlat(g, u, w, y0px, y1px, y0, dpr, run = null) {
   blit(g, c, 0, y0px - pad, w, h + 2 * pad, paint);
 }
 
-// Paint a course's water ahead of time, a piece at a time between frames, so nothing stalls the
-// run when it comes into view. jobs: functions that each paint one piece (into the cache).
-let queue = [], timer = 0;
-export function warm(jobs) {
-  queue = jobs.slice();
-  if (timer || typeof setTimeout !== 'function' || (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined')) return;
-  const step = () => { timer = 0; const job = queue.shift(); if (job) { job(); timer = setTimeout(step, 30); } };
-  timer = setTimeout(step, 30);
-}
+// Paint a course's water ahead of time: each of these paints one piece into the cache (slalomart's
+// warmWater makes each a job between frames, slalomwork.js).
 export const prep = {
   pond: (u, w, h, pond, dpr) => pondSprite(u, w, h, pond, dpr),
   ice: (u, p, dpr) => iceSprite(u, p, dpr),
   slush: (u, w, h, r, dpr) => slushSprite(u, w, h, r, dpr),
   creek: (u, c, w, yAt, dpr) => creekSprite(u, c, w, yAt, dpr),
   moguls: (u, p, dpr, M, wide) => mogulSprite(u, p, dpr, M, wide),
+  mogulShade: (p, M, wide) => (NATURE.on ? shadeSteps(p, M, wide) : null),
   deep: (u, p, dpr) => deepSprite(u, p, dpr),
   ridge: (u, r, w, dpr) => ridgeSprite(u, r, w, dpr),
   wall: (u, w, h, y0, dpr, run) => wallSprite(u, w, h, y0, dpr, run),

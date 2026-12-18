@@ -8,7 +8,7 @@
 // The recordings (audio/) are kept apart: each is stored the first time the app asks for it,
 // and they stay through new releases. Change AUDIO only when the recordings change.
 
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const CACHE = 'slalom-' + VERSION;
 const AUDIO = 'slalom.audio.music-1';
 const WAIT_MS = 2500;
@@ -140,6 +140,7 @@ const FILES = [
   'js/games/slalompractice.js',
   'js/games/slalomscore.js',
   'js/games/slalomsfx.js',
+  'js/games/slalomsharp.js',
   'js/games/slalomski.js',
   'js/games/slalomskier.js',
   'js/games/slalomsnow.js',
@@ -152,6 +153,7 @@ const FILES = [
   'js/games/slalomwild.js',
   'js/games/slalomwildart.js',
   'js/games/slalomwildsound.js',
+  'js/games/slalomwork.js',
   'js/guides/index.js',
   'js/guides/slalom.js',
   'js/main.js',

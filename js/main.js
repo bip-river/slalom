@@ -17,9 +17,10 @@ import { SETS } from './core/musicsets.js';
 import { openSettings, SET_ART } from './core/settings.js';
 import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
+import { lowered, SHARP } from './games/slalomsharp.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.25.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');
@@ -588,7 +589,7 @@ function details() {
       ['Visible area', vv ? size(vv.width, vv.height) : '–'],
       ['Screen', size(screen.width, screen.height)],
       ['Edges T / R / B / L', edges],
-      ['Pixel ratio', window.devicePixelRatio || 1],
+      ['Pixel ratio', `${window.devicePixelRatio || 1}${lowered() ? `, slope drawn at ${SHARP.low}× (runs came late)` : ''}`],
       ...(meter.on || meter.last ? [['Last run, frames', frameWords(meter.last)]] : []),
     ],
     fine: navigator.userAgent,

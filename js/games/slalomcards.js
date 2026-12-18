@@ -5,6 +5,7 @@ import { say } from './slalomtidy.js';
 import { follow, steer, step, thingY, humanRun, MEDALS, WIDE, CEREMONY_AT, atOf } from './slalom.js';
 import { drawScene } from './slalomart.js';
 import { reducedMotion } from '../core/util.js';
+import { job, need, pending } from './slalomwork.js';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -67,10 +68,30 @@ export const SHOTS = {
 export const stepDy = (q, S) => (typeof q[0] === 'function' ? q[0](S) : q[0]);
 export const SHOT = { hold: 2.1, end: 0.8, stepRate: 0.65, short: [-30, 50], real: 4.2, slowWall: 5.2, shortWall: 2.6, rate: [0.25, 0.6], around: [-12, 36] };
 let shotFor = sig => SHOTS[sig] || { mode: 'real', zoom: 1 };
-export const setShotFor = f => { shotFor = f; };
+export const setShotFor = f => { shotFor = f; plansV++; };
 
 // The shot's plan for a course: where it starts and ends, the human's thumb, frame by frame.
+// (performance, 2026-12-18: planning skis the course to the moment and then skis the moment
+// several times over, up to a second on a phone for a long course, and it was done as the start
+// card opened, so Next froze. Now plans are kept, and the game plans the next course's shot
+// between frames while the finish card is up (planAhead), so the card opens at once.)
+const PLANS = new Map();
+let plansV = 0;
+const planKey = (S0, sig, short) => `${S0.mode}|${S0.course}|${S0.day}|${S0.seed}|${(S0.y || 0).toFixed(3)}|${S0.practice ? 1 : 0}|${S0.assist ?? ''}|${sig}|${short ? 1 : 0}|${plansV}`;
 export function planShot(S0, sig, short = false) {
+  const key = planKey(S0, sig, short);
+  if (!PLANS.has(key)) {
+    if (pending('shot:' + key)) need('shot:' + key);
+    if (!PLANS.has(key)) { const it = planSteps(S0, sig, short, key); while (!it.next().done); }
+  }
+  return PLANS.get(key);
+}
+// Plans a shot between frames (make: builds the course as the card will).
+export function planAhead(make, sig, short = false) {
+  const S0 = make(), key = planKey(S0, sig, short);
+  if (!PLANS.has(key)) job('shot:' + key, () => planSteps(S0, sig, short, key), 3e7);
+}
+function* planSteps(S0, sig, short, key) {
   const sh = shotFor(sig);
   const at = (sh.at && sh.at(S0)) ?? thingY(S0) ?? gateAt(S0, 1) - 30;
   const gs = S0.gates;
@@ -81,15 +102,18 @@ export function planShot(S0, sig, short = false) {
   if (short && sh.mode === 'real') { y0 = Math.max(0, (gs[i - 1] ? gs[i - 1].y : 0) - 10); y1 = gs[i].y + 12; }   // one gate's turn
   else if (short) { y0 = Math.max(0, at + SHOT.short[0]); y1 = Math.min(y1, at + SHOT.short[1]); }
   const S = S0;
-  for (let k = 0; k < 60 * 90 && !S.ended && S.y < y0; k++) { steer(S, follow(S)); step(S, 1 / 60); }
+  for (let k = 0; k < 60 * 90 && !S.ended && S.y < y0; k++) { steer(S, follow(S)); step(S, 1 / 60); if (k % 240 === 239) yield; }
+  yield;
   const start = structuredClone(S);
   let run = humanRun(start, y1);
   // at real speed, too short to read: run on to one more gate (up to two)
   for (let more = 1; !short && sh.mode === 'real' && run.n < SHOT.real * 60 && more <= 2; more++) {
     const gy = gs[i + (sh.after ?? 1) + more];
     if (!gy) break;
+    yield;
     y1 = gy.y + 12; run = humanRun(start, y1);
   }
+  yield;
   // slow motion: as slow as it takes for the whole shot to last about SHOT.slowWall seconds
   let slow = sh.slow && [Math.min(sh.slow[0], SHOT.around[0]), Math.max(sh.slow[1], SHOT.around[1]), sh.slow[2]];
   if (sh.mode === 'slow' && slow) {
@@ -101,7 +125,8 @@ export function planShot(S0, sig, short = false) {
   }
   // the short version keeps its slow motion, and a stepped shot plays through without stopping
   const quick = short && sh.mode === 'steps' ? { ...sh, mode: 'slow', slow: [-1e3, 1e3, SHOT.stepRate], words: sh.steps.map(q => q[1]).join(' ') } : { ...sh, slow };
-  return { sh: quick, at, y0, y1, start, run };
+  if (PLANS.size > 12) PLANS.delete(PLANS.keys().next().value);
+  PLANS.set(key, { sh: quick, at, y0, y1, start, run });
 }
 
 export function vignette(make, opts = {}) {
