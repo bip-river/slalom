@@ -53,7 +53,8 @@ export const HEART_V1 = {
   // 'come' (it comes and sits by her till she's up) | 'wait' (it waits where it is); at the
   // season's end (the finale) ending 'pair' (its mate comes out of the trees and they go off
   // together: next season a kit finds her again) | 'stays'.
-  pal: { on: false, look: 'arctic', coat: 'turns', size: 1.3, kit: 0.68, grow: true, at: 'beside', falls: 'come', ending: 'pair', trust: null, from: 'mix', pace: 1, setbacks: true, clues: true, story: true },
+  pal: { on: false, look: 'arctic', coat: 'turns', size: 1.3, kit: 0.68, grow: true, at: 'beside', falls: 'come', ending: 'pair', trust: null, from: 'mix', pace: 1, setbacks: true, clues: true, story: true,
+    first: 3, appear: [0.35, 0.5, 0.65, 0.85, 1], unseen: 0.4, steps: [0.25, 0.5, 0.7, 0.9], moment: null },
   // rival (round 2): a person, another skier in a teal jacket, skis the pace you chase.
   rival: { on: false, jacket: '#2f7a78' },
 };
@@ -409,16 +410,24 @@ export function leadFox(S, p) {
 //   from: what earns its trust: 'calm' (finishing without falling, no hard skids near it) |
 //         'skill' (medals) | 'showing' (any finished run) | 'mix' (calm and showing; medals add)
 export const STAGES = ['wary', 'curious', 'testing', 'trusting', 'companion'];
-export const stageOf = t => (t < 0.2 ? 0 : t < 0.4 ? 1 : t < 0.6 ? 2 : t < 0.85 ? 3 : 4);
+//   first: runs before any sign of it; appear: the share of runs it turns up on, each stage;
+//   unseen: the share of a run's trust it still earns when it wasn't seen (it was watching from
+//   the trees); steps: the trust where each stage begins; moment: (the picks page) this moment now
+export const stageOf = t => { const s = HEART.pal.steps || [0.25, 0.5, 0.7, 0.9]; return t < s[0] ? 0 : t < s[1] ? 1 : t < s[2] ? 2 : t < s[3] ? 3 : 4; };
 const PALS = new WeakMap();
 export const palOf = S => PALS.get(S) || null;
 const TRUST_KEY = 'heart:trust';
+// what it knows of her this season: trust, runs, runs it was seen, the signs shown, the last moment
+export function palMem() {
+  const m = store.get(TRUST_KEY, null);
+  return m && m.season === seasonN() ? { t: clamp(+m.t || 0, 0, 1), runs: m.runs || 0, seen: m.seen || 0, signs: m.signs || [], last: m.last || null }
+    : { t: 0, runs: 0, seen: 0, signs: [], last: null };   // (a new season: a new young fox)
+}
 export function trustNow() {
   if (HEART.pal.trust != null) return clamp(+HEART.pal.trust, 0, 1);
-  const m = store.get(TRUST_KEY, null);
-  return m && m.season === seasonN() ? clamp(+m.t || 0, 0, 1) : 0;   // (a new season: a new young fox)
+  return palMem().t;
 }
-const trustSet = t => store.set(TRUST_KEY, { t: clamp(t, 0, 1), season: seasonN() });
+const memSet = m => store.set(TRUST_KEY, { ...m, t: clamp(m.t, 0, 1), season: seasonN() });
 // how much one finished run earns (medal: 0 none to 4 Diamond; falls: how many)
 export function trustGain(o) {
   const calm = o.finished ? (o.falls ? 0.006 : 0.03) : 0, show = o.finished ? 0.018 : 0, skill = o.finished ? 0.006 + 0.008 * (o.medal || 0) : 0;
@@ -443,37 +452,165 @@ function sized(f, k) {
 const moveAll = (f, dx, dy) => { for (const q of [...f.spine, ...f.tail]) { q.x += dx; q.y += dy; } f.x += dx; f.y += dy; };
 const itemOf = f => ({ kind: 'fox', body: f, dust: [], view: { top: f.y - 40, bottom: f.y + 130 }, x: f.x, y: f.y, y0: f.y, y1: f.y, heart: true });
 const sync = it => { it.x = it.body.x; it.y = it.body.y; it.y0 = it.y1 = it.body.y; it.view = { top: it.body.y - 60, bottom: it.body.y + 130 }; };
+// Size and coat step with each stage, so a glance tells how far along it is (wary: small and
+// grey-brown; then bigger and whiter each stage; her companion: full grown, white).
+export const STAGE_GROW = [0, 0.28, 0.55, 0.8, 1];
+export const STAGE_WHITE = [0, 0.3, 0.6, 0.9, 1];
 function palBody(x, y, heading, mode, act, trust) {
-  const A = HEART.pal, grow = A.grow ? clamp(trust / 0.85, 0, 1) : 1;
+  const A = HEART.pal, st = stageOf(trust), grow = A.grow ? STAGE_GROW[st] : 1;
   const k = A.size * (A.kit + (1 - A.kit) * grow);
   const f = quadOf(A.look === 'arctic' ? 'fox' : kind(), x, y, heading);
-  if (A.look === 'arctic') f.K = coatOf(A.coat === 'white' ? 1 : clamp((trust - 0.1) / 0.65, 0, 1));
+  if (A.look === 'arctic') f.K = coatOf(A.coat === 'white' ? 1 : STAGE_WHITE[st]);
   Object.assign(f, { mode, act, side: 1, modeT: 0, alpha: 0, surge: 0, surgeTo: 0, surgeAt: 0, sniff: 0 });
   return sized(f, k);
 }
+// Which runs it turns up on, and what it's doing. Till it's her companion it has a life of its
+// own: most runs it isn't there at all, and when it is, it's one short moment, different each time.
+// Before she's ever seen it: a few runs of nothing, then fresh tracks across the course, then a
+// white shape at the tree line that slips away.
+export const MOMENTS = [
+  ['tracks', 'glimpse', 'mouse', 'cross', 'sleep'],   // wary
+  ['perch', 'peek', 'mouse', 'finish'],               // curious
+  ['run', 'perch', 'start'],                          // testing
+  ['start', 'join', 'hare'],                          // trusting
+  ['start'],                                          // her companion
+];
+function momentOf(st, m, A, fixed) {
+  if (A.moment) return A.moment;
+  if (!fixed && m.runs < (A.first || 0)) return null;
+  if (Math.random() >= (A.appear || [1])[st] ?? 1) return null;
+  if (!fixed && st === 0 && !m.seen) { if (!m.signs.includes('tracks')) return 'tracks'; if (!m.signs.includes('glimpse')) return 'glimpse'; }
+  const pool = MOMENTS[st].filter(k => k !== m.last);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+// fresh tracks across the course at a height, from one side of the trees to the other
+function tracksAcross(S, y) {
+  const out = [], dir = Math.random() < 0.5 ? 1 : -1, ph = Math.random() * 6;
+  for (let i = 0; i < 60; i++) {
+    const k = i / 59, x = dir > 0 ? -2 + 104 * k : 102 - 104 * k, yy = y + 9 * k + 2.2 * Math.sin(k * 5 + ph);
+    out.push({ x: x + (i % 2 ? 0.45 : -0.45), y: yy, a: 0.6 });
+  }
+  return out;
+}
+// a tree near her line ahead, to sit by (for a peek round it)
+function treeBy(S, y0, y1) {
+  for (const t of S.obs || []) {
+    if (t.y < y0 || t.y > y1 || t.kind === 'rock') continue;
+    const d = t.x - lineX(S, t.y);
+    if (Math.abs(d) > 10 && Math.abs(d) < 26 && t.x > 8 && t.x < 92) return t;
+  }
+  return null;
+}
 // Sets out her fox for this run, by how much it trusts her.
 export function palPlan(S) {
-  if (!HEART.pal.on || S.mode !== 'course' || S.practice) return null;
+  const A = HEART.pal;
+  if (!A.on || S.mode !== 'course' || S.practice) return null;
   if ((S.gusts || []).length) return null;   // (in the squall it's gone; on the next run it's back)
-  const trust = trustNow(), st = stageOf(trust), side = S.x < 50 ? 1 : -1;
+  const m = palMem(), trust = trustNow(), st = stageOf(trust), side = S.x < 50 ? 1 : -1;
   const V = S.visits || (S.visits = { next: {}, want: [], items: [] });
-  let f;
-  if (st <= 1) {
-    // not at the start: it's out on the hill, about its own business, a way down the course
-    const n = S.gates.length, k = clamp(Math.round((st ? 0.2 : 0.3) * (n - 1)), 1, n - 1);
-    const p = spotOff(S, (S.gates[k].y + S.gates[k - 1].y) / 2, st ? 18 : 24);
-    f = palBody(p.x, p.y, Math.PI + p.side * 0.5, 'spot', st ? 'sit' : 'mouse', trust); f.side = p.side;
-  } else {
+  const n = S.gates.length, gy = k => S.gates[clamp(Math.round(k * (n - 1)), 0, n - 1)].y;
+  let mo = momentOf(st, m, A, A.trust != null);
+  const P = { f: null, trust, st, mo, side, t: 0, item: null, falls: 0, scared: false, near: 0, saw: false, cm: mo };
+  const at = (x, y, h, mode, act) => palBody(x, y, h, mode, act, trust);
+  const up = sd => Math.atan2(-sd * 8, -30);   // (facing up the hill, toward her line)
+  let f = null, tree;
+  if (mo === 'peek' && !(tree = treeBy(S, gy(0.25), gy(0.7)))) mo = P.mo = P.cm = 'perch';
+  if (mo === 'tracks') P.tracks = tracksAcross(S, gy(rand(0.3, 0.6)));
+  else if (mo === 'glimpse') {
+    const p = spotOff(S, gy(rand(0.35, 0.65)), 30);
+    f = at(p.x, p.y, up(p.side), 'glimpse', 'sit'); f.side = p.side; f.sitting = 0.5; f.alpha = 1;
+  } else if (mo === 'mouse') {
+    const p = spotOff(S, gy(rand(0.25, 0.55)), st ? 24 : 28);
+    f = at(p.x, p.y, Math.PI + p.side * 0.5, 'spot', 'mouse'); f.side = p.side;
+  } else if (mo === 'cross') {
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    f = at(dir > 0 ? -4 : 104, gy(rand(0.3, 0.6)), Math.atan2(dir, 0.15), 'crosswait', 'trot'); f.side = dir;
+  } else if (mo === 'sleep') {
+    const p = spotOff(S, gy(rand(0.3, 0.6)), 22);
+    f = at(p.x, p.y, rand(0, TAU), 'sleep', 'sit'); f.side = p.side; f.sitting = 0.95; f.graze = 0.8; f.alpha = 1;
+  } else if (mo === 'perch') {
+    f = at(50, S.y + PERCH_AHEAD, Math.PI, 'perch', 'sit');
+    P.perchMax = st === 1 ? 1 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 3);
+  } else if (mo === 'peek') {
+    const sd = Math.sign(tree.x - lineX(S, tree.y)) || 1, x = tree.x - sd * ((tree.r || 2) + 1.6), y = tree.y + 1.2;
+    f = at(x, y, up(sd), 'peek', 'sit'); f.side = sd; f.sitting = 0.9; f.alpha = 1;
+  } else if (mo === 'finish') {
+    const sd = lineX(S, S.finish) < 50 ? 1 : -1;
+    f = at(clamp(lineX(S, S.finish) + sd * 30, 6, 94), S.finish + 7, Math.PI - sd * 0.8, 'away', 'sit'); f.side = sd; f.sitting = 0.9;
+  } else if (mo === 'run' || mo === 'join') {
+    // out of sight in the trees till she comes by, then out to run with her
+    const p = spotOff(S, gy(rand(0.15, 0.4)), mo === 'run' ? 30 : 26);
+    f = at(p.x, p.y, up(p.side), 'wait', 'sit'); f.side = p.side; f.sitting = 0.9;
+  } else if (mo === 'start' || mo === 'hare') {
     // by the start house, as far off her as it's comfortable
     const off = [0, 0, 16, 8.5, 5.5][st];
-    f = palBody(S.x + side * off, S.y + 2.5, Math.PI - side * 0.6, 'start', 'sit', trust);
+    f = at(S.x + side * off, S.y + 2.5, Math.PI - side * 0.6, 'start', 'sit');
     f.side = side; f.sitting = 0.9; f.alpha = 1;
+    if (mo === 'hare') P.hareAt = rand(7, 15);
   }
-  const P = { f, trust, st, side: f.side, t: 0, item: itemOf(f), falls: 0, scared: false, near: 0, saw: false };
-  V.items.push(P.item);
+  if (f) {
+    P.f = f; P.side = f.side; P.item = itemOf(f); V.items.push(P.item);
+    if (mo === 'perch') { P.perchN = 0; perchAt(S, P, f.y); }
+  }
   PALS.set(S, P);
-  if (HEART.pal.clues) P.cl = cluesOf(S, V);
+  if (A.clues) P.cl = cluesOf(S, V);
   return P;
+}
+// Sitting ahead, watching her by: it never runs with her. It turns up ahead, sitting off to her
+// side, and its head follows her as she goes by; then it lopes off into the trees and may turn up
+// again further down (a few times at most), a little nearer her each time. When she falls near it,
+// it freezes, creeps a few steps in, and backs off when she gets up.
+const PERCH_AHEAD = 185;   // (out of sight below the screen: it's there when she comes over the rise)
+const perchOff = P => clamp(22 - 6 * clamp((P.trust - 0.2) / 0.3, 0, 1) - 2.5 * P.perchN, 12, 22);
+function perchAt(S, P, y) {
+  const f = P.f, p = spotOff(S, y, perchOff(P));
+  f.heading = Math.atan2(-p.side * 12, -30);   // facing up the hill, toward her line
+  moveAll(f, p.x - f.x, p.y - f.y); sized(f, 1);
+  Object.assign(f, { side: p.side, speed: 0, sitting: 0.9, graze: 0, alpha: 0, mode: 'perch', modeT: 0 });
+  P.side = p.side; P.cm = 'perch'; P.cT = 0; P.watch = 0.7 + Math.random() * 0.6;
+}
+function curiousStep(S, P, dt, dS, down) {
+  const f = P.f;
+  f.modeT = P.cT;
+  const near = down && dS < 45 && f.alpha > 0.5 && (P.cm === 'perch' || P.cm === 'lope');
+  if (near) cmTo(P, 'freeze');
+  if (P.cm === 'perch') {
+    f.mode = 'perch'; f.sitting = Math.min(0.9, f.sitting + dt * 2); f.graze = 0;
+    quadStep(f, dt, f.heading, 0, 2);
+    if (dS < 80) look(f, S.x, S.y, 1.6);
+    f.alpha = Math.min(1, f.alpha + dt * 2);
+    // she's gone by: it watches her go a moment, then it's off
+    if (S.y > f.y + 5) { P.watch -= dt; if (P.watch <= 0) cmTo(P, 'lope'); }
+  } else if (P.cm === 'lope') {
+    // out and on down the hill along its side, into the trees
+    f.mode = 'lope'; f.sitting = Math.max(0, f.sitting - dt * 4);
+    quadStep(f, dt, Math.atan2(P.side, 0.8), Math.min(34, 10 + P.cT * 22), 3);
+    if (P.cT > 1.6) f.alpha = Math.max(0, f.alpha - dt * 1.6);
+    if (f.alpha <= 0 || f.x < -6 || f.x > 106 || f.y < S.y - 60) {
+      f.alpha = 0; cmTo(P, 'gone');
+      if (P.perchN + 1 >= (P.perchMax || 1)) f.gone = true;   // (that's all of it, this run)
+    }
+  } else if (P.cm === 'gone') {
+    // out of sight, ahead of her: the next place it sits and waits
+    const y = S.y + PERCH_AHEAD + Math.random() * 30;
+    if (P.cT > 0.6 && y < S.finish - 30) { P.perchN++; perchAt(S, P, y); }
+  } else if (P.cm === 'freeze') {
+    // stock-still, standing, ears on her
+    f.mode = 'freeze'; f.sitting = Math.max(0, f.sitting - dt * 4); f.graze = 0;
+    quadStep(f, dt, f.heading, Math.max(0, f.speed * (1 - dt * 6)), 2); look(f, S.x, S.y, 1.6);
+    if (!down) cmTo(P, 'back'); else if (P.cT > 0.9) cmTo(P, 'creep');
+  } else if (P.cm === 'creep') {
+    // low, a step at a time, never nearer than a dozen paces
+    f.mode = 'creep'; f.graze = 0.3;
+    const go = dS > 12 && Math.sin(P.cT * 3) > -0.2;
+    quadStep(f, dt, Math.atan2(S.x - f.x, S.y - f.y), go ? 3 : 0, 3); look(f, S.x, S.y, 1.2);
+    if (!down) cmTo(P, 'back');
+  } else if (P.cm === 'back') {
+    // she's up: it skitters back, then off
+    f.mode = 'back'; f.graze = 0;
+    quadStep(f, dt, Math.atan2(f.x - S.x, f.y - S.y - 6), 9, 5);
+    if (P.cT > 1.1) { cmTo(P, 'lope'); P.side = Math.sign(f.x - S.x) || P.side; P.perchMax = P.perchN + 1; }
+  }
 }
 function clearOfThings(f, S) {
   for (const t of S.obs || []) {
@@ -489,75 +626,153 @@ function toward(f, S, dt, tx, ty, pull = 3.5, turn = 8) {
   quadStep(f, dt, w > 0.5 ? Math.atan2(vx, vy) : f.heading, down ? clamp(d * 2, 2, 14) : Math.min(w, 80), turn);
   return d;
 }
+// off into the trees on its side, and gone for this run
+function peel(P, dt, sp = 30, hd = 0.7) {
+  const f = P.f;
+  f.mode = 'peel'; f.sitting = Math.max(0, f.sitting - dt * 4); f.graze = 0;
+  quadStep(f, dt, Math.atan2(P.side, hd), Math.min(sp, 8 + P.cT * 24), 3);
+  if (P.cT > 1.2) f.alpha = Math.max(0, f.alpha - dt * 1.5);
+  if (f.alpha <= 0 || f.x < -8 || f.x > 108) { f.alpha = 0; f.gone = true; }
+}
+const cmTo = (P, cm) => { P.cm = cm; P.cT = 0; };
+// testing: it runs with her, well out on its side, darting in and away again
+function testStep(S, P, dt, down) {
+  const f = P.f;
+  if (P.t > (P.nextVeer || 4)) { P.nextVeer = P.t + 5 + Math.random() * 5; P.veerTo = P.t + 1.4; }
+  const veer = P.veerTo && P.t < P.veerTo;
+  if (S.x + P.side * 16 > 94) P.side = -1; else if (S.x + P.side * 16 < 6) P.side = 1;
+  const off = veer ? 30 : down ? 18 : 15 + 3 * Math.sin(P.t * 0.7), ty = S.y + (veer ? -10 : 2 * Math.sin(P.t * 0.5));
+  f.mode = veer ? 'veer' : 'test'; f.sitting = Math.max(0, f.sitting - dt * 3);
+  toward(f, S, dt, S.x + P.side * off, ty, 2.2, 6);
+  if (Math.random() < dt * 0.6) look(f, S.x, S.y, 0.8);
+}
+// trusting, and her companion: beside her, and when she falls it comes and sits by her
+function withStep(S, P, dt, down) {
+  const f = P.f, A = HEART.pal, st = P.st;
+  if (S.x + P.side * 7 > 92) P.side = -1; else if (S.x + P.side * 7 < 8) P.side = 1;
+  const close = st === 4 ? 5.5 : 7, ahead = A.at === 'ahead';
+  // her companion now and then runs on ahead, leading her down, then drops back beside her
+  if (st === 4 && !ahead && !down) { if (P.t > (P.leadAt || 6)) { P.leadAt = P.t + 9 + Math.random() * 5; P.leadTo = P.t + 3; } }
+  const lead = st === 4 && P.leadTo && P.t < P.leadTo && !down;
+  let tx = S.x + P.side * (ahead ? 5 : lead ? 3 : close), ty = S.y + (ahead ? 12 : lead ? 11 : 1);
+  if (down) { if (A.falls === 'come') { tx = S.x + P.side * (st === 4 ? 4 : 5.5); ty = S.y - 1; } else { tx = f.x; ty = f.y; } }
+  const d = Math.hypot(tx - f.x, ty - f.y);
+  if (down && d < 1.4) { f.mode = 'nuzzle'; f.sitting = Math.min(0.9, f.sitting + dt * 1.6); quadStep(f, dt, f.heading, 0, 2); look(f, S.x, S.y, 1.5); }
+  else { f.mode = lead ? 'lead' : 'with'; f.sitting = Math.max(0, f.sitting - dt * 3); toward(f, S, dt, tx, ty); if (!down) look(f, S.x, S.y, 0.5); }
+}
 function palStep(S, dt) {
   const P = PALS.get(S);
   if (!P || S.ended) return;
-  const f = P.f, A = HEART.pal, st = P.st;
-  P.t += dt;
+  P.t += dt; P.cT = (P.cT || 0) + dt;
+  adultStep(P, S, dt);
+  const f = P.f;
+  if (!f || f.gone) return;
+  const st = P.st, mo = P.mo;
   const vS = { x: S.down > 0 ? 0 : S.vx || 0, y: S.down > 0 ? 0 : S.speed || 0 };
   const dS = Math.hypot(f.x - S.x, f.y - S.y), down = S.down > 0;
-  // a fall near it: a wary fox bolts and is gone; a curious one startles, then watches
-  if (down && !P.downSeen) { P.downSeen = true; P.falls++; if (dS < 40) P.near++; if (st === 0 && dS < 40) P.scared = true; }
+  // a fall near it (counted against its trust)
+  if (down && !P.downSeen) { P.downSeen = true; P.falls++; if (dS < 40 && f.alpha > 0.5) P.near++; if (st === 0 && dS < 40) P.scared = true; }
   if (!down) P.downSeen = false;
   f.sitting = f.sitting || 0;
-  if (!S.started) { quadStep(f, dt, f.heading, 0, 2); if (st >= 2) look(f, S.x, S.y, 1.5); sync(P.item); return; }
-  adultStep(P, S, dt);
-  if (f.gone) return;
-  if (!P.saw && f.alpha > 0.5 && f.y > S.y - 25 && f.y < S.y + 95) P.saw = true;
+  if (!S.started) { quadStep(f, dt, f.heading, 0, 2); if (mo === 'start' || mo === 'hare') look(f, S.x, S.y, 1.5); sync(P.item); return; }
+  const V = P.item.view, inView = !V || (f.y > V.top - 2 && f.y < V.bottom + 2);
+  if (!P.saw && f.alpha > 0.5 && inView && f.y > S.y - 40) P.saw = true;
   // a grown fox far off on the ridge: the young one stops and stares at it, and doesn't follow
   const ad = P.cl && P.cl.adult;
-  if (ad && !P.stared && st >= 1 && Math.hypot(ad.x - f.x, ad.y - f.y) < 75 && Math.abs(f.y - S.y) < 90) { P.stared = true; P.stareT = 2.4; }
+  if (ad && !P.stared && st >= 1 && f.alpha > 0.5 && Math.hypot(ad.x - f.x, ad.y - f.y) < 75 && Math.abs(f.y - S.y) < 90) { P.stared = true; P.stareT = 2.4; }
   if (P.stareT > 0) {
     P.stareT -= dt; f.mode = 'stare';
     quadStep(f, dt, f.heading, Math.max(0, f.speed * (1 - dt * 3)), 2); look(f, ad.x, ad.y, 1.6);
     clearOfThings(f, S); if (st >= 1) keepClear(f, S); sync(P.item); return;
   }
-  if (st === 0) {
-    // wary: about its business; it watches her pass from well off, and bolts if she comes near or falls
+  const cm = P.cm;
+  if (mo === 'mouse') {
+    // about its own business: mousing; it watches her pass, and a wary one bolts if she comes near or falls
     if (P.scared && f.mode !== 'flee' && f.mode !== 'leave') { f.mode = 'flee'; f.modeT = 0; f.dur = 1.6; f.side = Math.sign(f.x - S.x) || f.side; }
-    foxLife(P.item, f, S, dt, vS, { chase: 0 });
-  } else if (st === 1) {
-    // curious: watches her go by, then follows her tracks a long way back, nose down, stopping to
-    // sniff where she fell
-    if (!P.trail && S.y > f.y + 6) { P.trail = true; f.mode = 'trail'; f.modeT = 0; }
-    if (!P.trail) foxLife(P.item, f, S, dt, vS, { chase: 0, stay: true });
+    foxLife(P.item, f, S, dt, vS, { chase: 0, stay: st >= 1 });
+  } else if (mo === 'glimpse') {
+    // sitting at the tree line far off; it sees her coming and slips away before she's near
+    if (cm === 'glimpse') {
+      quadStep(f, dt, f.heading, 0, 2); if (f.y - S.y < 110) look(f, S.x, S.y, 1.5);
+      if (f.y - S.y < rand(55, 75)) { cmTo(P, 'peel'); f.sitting = 0; }
+    } else peel(P, dt, 16, -0.3);
+  } else if (mo === 'cross') {
+    // trotting across the course far ahead of her, about its business; quick if she's near
+    if (cm === 'cross' && f.mode === 'crosswait') { if (f.y - S.y < 240) { f.mode = 'cross'; f.speed = 14; } }
     else {
-      f.modeT += dt;
-      const back = 15 + 4 * Math.sin(P.t * 0.4), tx = S.x + P.side * 4, ty = S.y - back;
-      const sniffing = down || (Math.sin(P.t * 0.9 + f.i) > 0.85);
-      if (sniffing) { f.graze = 0.6; quadStep(f, dt, f.heading, Math.max(0, f.speed * (1 - dt * 3)), 2); }
-      else { f.graze = 0; toward(f, S, dt, tx, ty, 1.2, 5); }
-      if (dS < 60 && Math.random() < dt * 0.5) look(f, S.x, S.y, 0.9);
+      if (cm === 'cross' && dS < 30) cmTo(P, 'run');
+      const sp = cm === 'run' ? 30 : 15 + 2 * Math.sin(P.t * 0.7);
+      quadStep(f, dt, Math.atan2(f.side, 0.15 + 0.1 * Math.sin(P.t * 0.5)), sp, 3);
+      f.graze = cm === 'cross' && Math.sin(P.t * 1.1) > 0.7 ? 0.5 : 0;
+      f.alpha = Math.min(1, f.alpha + dt * 2);
+      if (f.y < S.y - 30) f.alpha = Math.max(0, f.alpha - dt * 1.5);
+      if (f.x < -8 || f.x > 108 || f.alpha <= 0) f.gone = true;
     }
-  } else if (st === 2) {
-    // testing: it runs alongside, well out on its side, darting in and away again
-    if (P.t > (P.nextVeer || 4)) { P.nextVeer = P.t + 5 + Math.random() * 5; P.veerTo = P.t + 1.4; }
-    const veer = P.veerTo && P.t < P.veerTo;
-    if (S.x + P.side * 16 > 94) P.side = -1; else if (S.x + P.side * 16 < 6) P.side = 1;
-    const off = veer ? 30 : down ? 18 : 15 + 3 * Math.sin(P.t * 0.7), ty = S.y + (veer ? -10 : 2 * Math.sin(P.t * 0.5));
-    f.mode = veer ? 'veer' : 'test';
-    toward(f, S, dt, S.x + P.side * off, ty, 2.2, 6);
-    if (Math.random() < dt * 0.6) look(f, S.x, S.y, 0.8);
+  } else if (mo === 'sleep') {
+    // curled up asleep at the edge; its head comes up as she nears, and it's gone
+    if (cm === 'sleep') { quadStep(f, dt, f.heading, 0, 2); if (f.y - S.y < 40) { cmTo(P, 'wake'); f.graze = 0; } }
+    else if (cm === 'wake') { f.sitting = Math.max(0.5, f.sitting - dt); quadStep(f, dt, f.heading, 0, 2); look(f, S.x, S.y, 1.6); if (P.cT > 0.8) { cmTo(P, 'peel'); P.side = Math.sign(f.x - S.x) || P.side; } }
+    else peel(P, dt, 38, -0.5);
+  } else if (mo === 'perch') {
+    curiousStep(S, P, dt, dS, down);
+  } else if (mo === 'peek') {
+    // sitting by a tree near her line, half round it, watching her go by; then it slips behind it
+    if (cm === 'peek') {
+      quadStep(f, dt, f.heading, 0, 2); if (dS < 80) look(f, S.x, S.y, 1.6);
+      if (S.y > f.y + 8) cmTo(P, 'peel');
+    } else peel(P, dt, 12, 0.2);
+  } else if (mo === 'finish') {
+    // it isn't on the course: it's sitting off at the finish, and fades in as she comes
+    if (S.y > S.finish - 70) { f.alpha = Math.min(1, f.alpha + dt * 1.2); look(f, S.x, S.y, 1.5); }
+    quadStep(f, dt, f.heading, 0, 2);
+  } else if (mo === 'run') {
+    // out of the trees as she comes by; with her a while, well out on its side; then gone
+    if (cm === 'run') { quadStep(f, dt, f.heading, 0, 2); if (f.y - S.y < 30) { cmTo(P, 'test'); P.runTo = P.t + rand(8, 14); } }
+    else if (cm === 'test') { f.alpha = Math.min(1, f.alpha + dt * 2); testStep(S, P, dt, down); if (P.t > P.runTo && !down) cmTo(P, 'peel'); }
+    else peel(P, dt);
+  } else if (mo === 'start' && st === 2) {
+    if (cm === 'start') { testStep(S, P, dt, down); if (!P.runTo) P.runTo = P.t + rand(10, 18); if (P.t > P.runTo && !down) cmTo(P, 'peel'); }
+    else peel(P, dt);
+  } else if (mo === 'join') {
+    // out of the trees partway down, and with her to the end
+    if (cm === 'join') { quadStep(f, dt, f.heading, 0, 2); if (f.y - S.y < 25) cmTo(P, 'with'); }
+    else { f.alpha = Math.min(1, f.alpha + dt * 2); withStep(S, P, dt, down); }
+  } else if (mo === 'hare') {
+    // beside her, till it's off after a hare into the trees; a while later it's back
+    if (cm === 'hare' && P.t > P.hareAt && !down) cmTo(P, 'hunt');
+    if (P.cm === 'hare' || P.cm === 'with') withStep(S, P, dt, down);
+    else if (P.cm === 'hunt') {
+      f.mode = 'hunt'; quadStep(f, dt, Math.atan2(P.side, 1.1), Math.min(44, 20 + P.cT * 30), 4);
+      if (P.cT > 1.4) f.alpha = Math.max(0, f.alpha - dt * 2);
+      if (f.alpha <= 0 || f.x < -6 || f.x > 106) { f.alpha = 0; cmTo(P, 'off'); P.backIn = rand(4, 7); }
+    } else if (P.cm === 'off') {
+      if (P.cT > P.backIn && !down) {
+        const sd = S.x < 50 ? 1 : -1; P.side = sd;
+        f.heading = Math.atan2(-sd, 0.6); moveAll(f, clamp(S.x + sd * 30, 3, 97) - f.x, S.y + 10 - f.y); sized(f, 1); f.speed = S.speed || 20;
+        cmTo(P, 'with');
+      }
+    }
+    if (P.cm === 'with') f.alpha = Math.min(1, f.alpha + dt * 2);
   } else {
-    // trusting, and her companion: beside her, and when she falls it comes and sits by her
-    if (S.x + P.side * 7 > 92) P.side = -1; else if (S.x + P.side * 7 < 8) P.side = 1;
-    const close = st === 4 ? 5.5 : 7, ahead = A.at === 'ahead';
-    let tx = S.x + P.side * (ahead ? 5 : close), ty = S.y + (ahead ? 12 : 1);
-    if (down) { if (A.falls === 'come') { tx = S.x + P.side * (st === 4 ? 4 : 5.5); ty = S.y - 1; } else { tx = f.x; ty = f.y; } }
-    const d = Math.hypot(tx - f.x, ty - f.y);
-    if (down && d < 1.4) { f.mode = 'nuzzle'; f.sitting = Math.min(0.9, f.sitting + dt * 1.6); quadStep(f, dt, f.heading, 0, 2); look(f, S.x, S.y, 1.5); }
-    else { f.mode = 'with'; f.sitting = Math.max(0, f.sitting - dt * 3); toward(f, S, dt, tx, ty); if (!down) look(f, S.x, S.y, 0.5); }
+    withStep(S, P, dt, down);
+    f.alpha = Math.min(1, f.alpha + dt * 2);
   }
-  if (st >= 1) f.alpha = Math.min(1, f.alpha + dt * 2);
-  clearOfThings(f, S);
-  if (st >= 1) keepClear(f, S);
+  if (!f.gone) { clearOfThings(f, S); if (st >= 1 || mo !== 'mouse') keepClear(f, S); }
   sync(P.item);
 }
 // After the line: it comes as near her as it trusts her; at the season's end, its mate.
 function palFrame(S, dt, me, t, F) {
   const P = PALS.get(S), f = P.f, st = P.st;
-  if (f.gone) return;
-  const off = [26, 20, 12, 6.5, 5][st];
+  if (!f || f.gone) return;
+  if (!P.fin) { P.fin = true; P.atLine = f.alpha > 0.5 || P.mo === 'finish'; }
+  if (!P.atLine) return;   // (out in the trees as she stops: not there)
+  if (P.mo === 'finish') f.alpha = Math.min(1, f.alpha + dt * 1.5);
+  // till it trusts her it doesn't stay: a few seconds' look, and it's off about its business
+  if (st <= 2 && (t > (P.mo === 'finish' ? 4.5 : 3.5) || P.cm === 'peel')) {
+    if (P.cm !== 'peel') { cmTo(P, 'peel'); P.side = Math.sign(f.x - me.x) || P.side; }
+    P.cT += dt; peel(P, dt, 14, 0.2); sync(P.item); return;
+  }
+  const off = [26, 18, 12, 6.5, 5][st];
   const side = P.side || 1, tx = me.x + side * off, ty = me.y - (st <= 1 ? 6 : 1.5), d = Math.hypot(tx - f.x, ty - f.y);
   const pair = F && HEART.pal.ending === 'pair' && st >= 3, T0 = F ? F.hold - 7 : 1e9;
   if (f.mode === 'beside' && d > 2.5) f.mode = 'come';
@@ -598,10 +813,17 @@ function palFrame(S, dt, me, t, F) {
 export function palEnd(S, o) {
   const P = PALS.get(S);
   if (P && P.cl && P.cl.adult && o.finished) { const c = cluesSeen(); if (!c.seen.includes('adult')) { c.seen.push('adult'); store.set(CLUE_KEY, c); } }
-  if (!P || HEART.pal.trust != null || !HEART.pal.on) return;
-  let t = trustNow() + trustGain({ ...o, falls: P.falls });
-  if (HEART.pal.setbacks && P.near) t -= 0.03 * P.near;
-  trustSet(t);
+  if (!P || !HEART.pal.on) return;
+  const m = palMem();
+  if (o.finished) m.runs++;
+  if (P.saw) m.seen++;
+  if (P.mo === 'tracks' || (P.mo === 'glimpse' && P.saw)) if (!m.signs.includes(P.mo)) m.signs.push(P.mo);
+  if (P.mo) m.last = P.mo;
+  if (HEART.pal.trust == null) {
+    m.t += trustGain({ ...o, falls: P.falls }) * (P.saw ? 1 : HEART.pal.unseen ?? 1);
+    if (HEART.pal.setbacks && P.near) m.t -= 0.03 * P.near;
+  }
+  memSet(m);
 }
 // the card's line at the season's end
 export function finaleLine(n) {
@@ -660,11 +882,12 @@ function adultStep(P, S, dt) {
   const a = P.cl && P.cl.adult;
   if (!a || a.gone) return;
   if (S.y > a.y + 18) { a.mode = 'leave'; a.sitting = Math.max(0, a.sitting - dt * 2); quadStep(a, dt, a.side * 1.7, 7, 2); a.alpha = Math.max(0, a.alpha - dt * 0.35); if (a.alpha <= 0) a.gone = true; }
-  else { quadStep(a, dt, a.heading, 0, 2); look(a, P.f.x, P.f.y, 1.4); }
+  else { quadStep(a, dt, a.heading, 0, 2); const o = P.f && !P.f.gone && P.f.alpha > 0.5 ? P.f : S; look(a, o.x, o.y, 1.4); }
   sync(P.cl.adultItem);
 }
 function clueThings(S, sx, sy, u, top, bottom) {
   const P = PALS.get(S), cl = P && P.cl, out = [];
+  for (const q of (P && P.tracks) || []) if (q.y > top - 2 && q.y < bottom + 2) out.push({ y: q.y - 50, draw: g => { g.fillStyle = `rgba(110,130,158,${q.a})`; g.beginPath(); g.ellipse(sx(q.x), sy(q.y), 0.3 * u, 0.4 * u, 0, 0, TAU); g.fill(); } });
   if (!cl) return out;
   for (const q of cl.prints || []) if (q.y > top - 2 && q.y < bottom + 2) out.push({ y: q.y - 50, draw: g => { g.fillStyle = `rgba(110,130,158,${q.a})`; g.beginPath(); g.ellipse(sx(q.x), sy(q.y), 0.32 * u, 0.42 * u, 0, 0, TAU); g.fill(); } });
   const d = cl.den;
@@ -688,8 +911,8 @@ export function storyDue(S, o = {}) {
   const m = storySeen(), has = k => m.seen.includes(k), st = stageOf(trustNow());
   let key = null;
   if (o.finale && HEART.pal.ending === 'pair' && P.st >= 3 && !has('spring')) key = 'spring';
-  else if (!has('first')) key = seasonN() > 1 && HEART.pal.ending === 'pair' ? 'next' : 'first';
-  else { for (const [k, n] of [['curious', 1], ['testing', 2], ['trusting', 3], ['companion', 4]]) if (st >= n && !has(k)) { key = k; break; }
+  else if (!has('first')) { if (P.saw) key = seasonN() > 1 && HEART.pal.ending === 'pair' ? 'next' : 'first'; }
+  else { if (P.saw) for (const [k, n] of [['curious', 1], ['testing', 2], ['trusting', 3], ['companion', 4]]) if (st >= n && !has(k)) { key = k; break; }
     if (!key && S.course === CLUES.tracks && P.cl && P.cl.prints && !has('tracks')) key = 'tracks';
     if (!key && P.st === 0 && P.saw && !has('wary')) key = 'wary'; }
   if (!key) return null;
