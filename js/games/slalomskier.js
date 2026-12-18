@@ -16,6 +16,7 @@
 // Nothing here knows the rules.
 
 import * as P from './slalompaper.js';
+import { LIFE, stopAt } from './slalomlife.js';
 
 const INK = '#1c1917', NAVY = '#213a5c', POLE = '#675d4f', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER = { jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, lean: 0.35, shoulders: 1.95, hips: 1.5 };
@@ -42,14 +43,20 @@ const BLEND = 0.22;               // seconds to go down into the tuck or come up
 const fresh = () => ({ t: -1, vx: 0, pull: 0, side: 0, plant: null, calm: 0, tuck: false, mix: 0,
   // grace: a quicker pull, the body's lean (-1 to 1), how bent it is (0 to 1), each pole's tip,
   // where the skier is (hill units) and the flowing piece's points there
-  pf: 0, ln: 0, flex: 0, tips: null, next: 0, px: null, py: null, wx: 0, wy: 0, rope: null, whip: null, land: null, grab: null });
+  pf: 0, ln: 0, flex: 0, tips: null, next: 0, px: null, py: null, wx: 0, wy: 0, rope: null, whip: null, land: null, grab: null,
+  // the life-like pass (slalomlife.js): where she looks, a glance back, a skid, snow on her, a
+  // skating step, how hard she's working
+  look: null, glance: null, skid: 0, skidSide: 0, snow: null, skate: null, wasDown: false, fallV: 0, effort: 0, seen: null, near: null });
 const mine = fresh();
 export const skierState = fresh;
 export function skierStep(S, st = mine) {
+  // (waiting through 3, 2, 1 the clock stands still: her braid still hangs from her helmet)
+  if (st.rope == null && LIFE.act.wait && typeof S.x === 'number') flowStep(S, st, 1 / 60);
   if (S.time === st.t) return st;
   const dt = S.time - st.t;
   if (dt <= 0 || dt > 0.25) { Object.assign(st, fresh(), { t: S.time, vx: S.vx }); return st; }
   flowStep(S, st, dt);
+  lifeStep(S, st, dt);
   if (S.down > 0) { Object.assign(st, { t: S.time, vx: S.vx, pull: 0, side: 0, plant: null, calm: 0, tuck: false, mix: 0, pf: 0, ln: 0, flex: 0, tips: null }); return st; }
   const a = (S.vx - st.vx) / dt;
   st.pull += (a - st.pull) * Math.min(1, dt * 10);
@@ -70,6 +77,60 @@ export function skierStep(S, st = mine) {
   poleStep(S, st, dt);
   st.side = side; st.vx = S.vx; st.t = S.time;
   return st;
+}
+// The life-like pass, kept frame to frame (only when LIFE asks for it): where her head looks
+// (the next gate, a moment before her body turns there), a glance back at a gate she missed or a
+// tree she shaved, a skid when she turns harder than the skis carve, a skating push, snow on her
+// after a fall, and how hard she's working (her breath follows it).
+function lifeStep(S, st, dt) {
+  const L = LIFE;
+  if (!(L.look.head || L.act.glance || L.move.skid || L.move.skate || L.act.snowy || L.breath.show)) return;
+  const down = S.down > 0;
+  // the next gate: her head turns to it (an angle as the skier's heading is: 0 straight down)
+  const g = S.gates && S.gates[S.next];
+  if (g && typeof S.x === 'number') {
+    const gx = g.kind === 'single' ? g.pole + g.pass * 1.5 : g.x, dy = Math.max(6, g.y - S.y);
+    const want = Math.atan2(-(gx - S.x), dy);
+    st.look = st.look == null ? want : st.look + (want - st.look) * Math.min(1, dt / 0.18);
+  }
+  // a glance back: at a gate just missed, or a tree or rock passed close without touching it
+  if (L.act.glance && !down && typeof S.x === 'number') {
+    const last = S.gates && S.gates[S.next - 1];
+    if (last && last.state === 2 && last.at != null && last !== st.seen && S.time - last.at < 0.2) {
+      st.seen = last;
+      const gx = last.kind === 'single' ? last.pole : last.x;
+      st.glance = { at: S.time, side: Math.sign(gx - S.x) || 1, k: 1 };
+    }
+    if (!st.glance || S.time - st.glance.at > 1.2) {
+      for (const o of S.obs || []) {
+        if (o.hit || o.bend || Math.abs(o.y - S.y) > 0.9 || (o.kind !== 'tree' && o.kind !== 'rock' && o.kind !== 'birch')) continue;
+        const gap = Math.abs(o.x - S.x) - (o.r || 1.5) - 1.6;
+        if (gap > 0 && gap < 1.6 && o !== st.near && S.speed > 20) { st.near = o; st.glance = { at: S.time + 0.1, side: Math.sign(o.x - S.x) || 1, k: 0.75 }; break; }
+      }
+    }
+  }
+  // a skid: turning harder than the skis can carve at this speed, they swing across
+  if (L.move.skid && !down && !(S.air > 0)) {
+    // (the skis carve up to about 300 across a second, TUNE.carve: past nearly all of it, with the
+    // thumb still asking for much more, they let go and slide)
+    const sat = Math.max(0, Math.min(1, (Math.abs(st.pf) - 262) / 30)), ask = typeof S.tx === 'number' ? Math.max(0, Math.min(1, (Math.abs(S.tx - S.x) - 9) / 10)) : 0;
+    const want = sat * ask * Math.min(1, (S.speed || 0) / 12);
+    st.skid += (want - st.skid) * Math.min(1, dt / (want > st.skid ? 0.06 : 0.22));
+    if (want > 0.05) st.skidSide = Math.sign(st.pf);
+  } else st.skid = Math.max(0, st.skid - dt * 4);
+  // a skating push (on a flat), or the push out of the start: double poles and a skate step
+  if (L.move.skate && S.skates && S.skates.length) {
+    const k = S.skates[S.skates.length - 1];
+    if (k.t !== (st.skate && st.skate.t) && S.time - k.t < 0.1) st.skate = { t: k.t, at: S.time, dir: k.dir };
+  }
+  // up again after a fall: snow on her, by how hard she went down
+  if (st.wasDown && !down && L.act.snowy) st.snow = { at: S.time, k: Math.max(0.35, Math.min(1, (st.fallV || 30) / 55)), seed: Math.floor(S.time * 7) };
+  if (down && S.fall) st.fallV = S.fall.v || st.fallV;
+  st.wasDown = down;
+  // how hard she's working (0..1): speed, how hard she's turning, a skating push, a skid
+  const sk = st.skate && S.time - st.skate.at < 0.6 ? 0.5 : 0;
+  const work = down ? 0.7 : Math.min(1, 0.22 * Math.min(1, (S.speed || 0) / 60) + 0.55 * Math.min(1, Math.abs(st.pf) / 110) + sk + 0.3 * st.skid);
+  st.effort += (work - st.effort) * Math.min(1, dt / 1.5);
 }
 // Each pole's tip in the body's own frame (carving pose). Trailing behind; the next inside
 // pole reaches forward as the turn runs out; at the plant it touches ahead and the skier
@@ -104,12 +165,13 @@ function flowStep(S, st, dt) {
   st.px = hx; st.py = hy;
   if (S.landAt != null && S.landAt !== st.land) { st.land = S.landAt; if (S.time - S.landAt < 0.1) st.whip = { at: S.time, k: 1 }; }
   if (S.grabAt != null && S.grabAt !== st.grab) { st.grab = S.grabAt; if (S.time - S.grabAt < 0.1) st.whip = { at: S.time, k: 0.7 }; }
-  const sz = 1.4 * SKIER.size, seg = F.len * GRACE.len / F.n * sz;
+  const sz = 1.4 * SKIER.size * (LIFE.look.size || 1), seg = F.len * GRACE.len / F.n * sz;
   const v = Math.hypot(st.wx, st.wy), ux = v > 0.5 ? -st.wx / v : 0, uy = v > 0.5 ? -st.wy / v : -1;
   // the root, at the back of the neck (or helmet), turned with the body
   const head = -Math.atan2(S.vx, Math.max(20, S.speed)) * SKIER.heading * (1 - SKIER.counter);
   const back = S.down > 0 ? 0 : -0.2 + (st.mix || 0) * 1.4;
-  const ax = hx + (Math.sin(-head) * back + (-(st.ln || 0) * SKIER.lean)) * sz, ay = hy + Math.cos(head) * back * sz;
+  const side = LIFE.move.lean ? (st.ln || 0) * LEAN_BODY * LIFE.move.lean * (1 - 0.7 * (st.mix || 0)) : -(st.ln || 0) * SKIER.lean;
+  const ax = hx + (Math.sin(-head) * back + side) * sz, ay = hy + Math.cos(head) * back * sz;
   if (jump || !st.rope || st.rope.length !== F.n + 1) st.rope = Array.from({ length: F.n + 1 }, (_, i) => [ax + ux * seg * i, ay + uy * seg * i]);
   const p = st.rope, still = S.down > 0 ? 0 : clamp(v / 38, 0, 1), L = seg * (0.35 + 0.65 * still);
   const stiff = Math.min(1, dt * (2 + 9 * still));
@@ -122,14 +184,22 @@ function flowStep(S, st, dt) {
   }
 }
 const PLANT = 0.32;               // seconds a pole stays in the snow
+// the life-like pass: how far (skier units, at a full turn and LIFE.move.lean 1) her body moves
+// over the inside of a turn, and her skis out the other way
+const LEAN_BODY = 1.1, LEAN_SKIS = 0.85;
+const PANTS = '#4a5470', BOOT = '#2f3238';
 
 // The skier at (0, 0), u a unit; info: { vx, speed, down, lift, time, st, fall, p, back,
 // getup, stumble, shade }: st from skierStep; fall the rules' S.fall; p how far through getting up
 // (0 to 1); back the way to where they fell, in the skier's own units.
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0, rise = info.rise || 1;   // rise: how high a lift of 1 is (1 as through 0.50.0)
-  u *= k.size;
-  const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
+  u *= k.size * (LIFE.look.size || 1);
+  const life = LIFE.look.arms || LIFE.look.skis || LIFE.look.legs || LIFE.look.head || LIFE.look.build || LIFE.move.lean || LIFE.move.stance || LIFE.move.skid || LIFE.move.skate || LIFE.move.air || LIFE.act.wait || LIFE.act.glance || LIFE.act.snowy || LIFE.act.stop;
+  // the hockey stop past the line (LIFE.act.stop): her heading swings to the fall line as she stops
+  const stp = LIFE.act.stop && info.stop && !info.down ? info.stop : null;
+  const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading * (stp ? 1 - stp.k : 1);
+  if (stp) stopMarks(g, u, stp, head);
   // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
   // there is ({ a, k, alpha } as for trees; none by dark, where the skier's own lamp is the light)
   const sh = info.shade === undefined ? null : info.shade;
@@ -137,7 +207,20 @@ export function drawSkier(g, u, info) {
     const ox = sh ? Math.sin(sh.a) * 1.5 * sh.k : 1.1, oy = sh ? Math.cos(sh.a) * 1.5 * sh.k : 1.0;
     g.save(); if (sh) g.globalAlpha *= Math.min(1, sh.alpha);
     g.fillStyle = SHADE;
-    g.beginPath(); g.ellipse((ox + lift * 2.4 * rise) * u, (oy + lift * 4.2 * rise) * u, 2.6 * u, 1.5 * u, sh ? -sh.a + 0.83 : 0, 0, 7); g.fill();
+    if (LIFE.look.shadow && !info.down) {
+      // her own shape on the snow: the two skis and her body over them, cast away from the light
+      const st0 = info.st || mine, ins = st0.ln || 0, sp = st0.mix > 0.5 ? 0.75 : 1.05;
+      const bx = LIFE.move.lean ? ins * LEAN_BODY * LIFE.move.lean : 0, kx = LIFE.move.lean ? -ins * LEAN_SKIS * LIFE.move.lean : 0;
+      g.translate((ox * 0.6 + lift * 2.4 * rise) * u, (oy * 0.6 + lift * 4.2 * rise) * u);
+      g.rotate(head - (stp ? stp.side * 1.45 * stp.k : 0));
+      g.globalAlpha *= 0.55;
+      for (const sd of [-1, 1]) { g.beginPath(); g.ellipse((kx + sd * sp) * u, 0.3 * u, 0.36 * u, 3.9 * u, 0, 0, 7); g.fill(); }
+      g.globalAlpha /= 0.55;
+      const bw = 2.1 - 0.5 * (LIFE.look.build || 0);
+      g.beginPath(); g.ellipse(bx * u, 0.4 * u, bw * u, 1.4 * u, 0, 0, 7); g.fill();
+    } else {
+      g.beginPath(); g.ellipse((ox + lift * 2.4 * rise) * u, (oy + lift * 4.2 * rise) * u, 2.6 * u, 1.5 * u, sh ? -sh.a + 0.83 : 0, 0, 7); g.fill();
+    }
     g.restore();
   }
   if (lift) { g.translate(0, -lift * 1.6 * rise * u); g.scale(1 + lift * 0.28 * Math.sqrt(rise), 1 + lift * 0.28 * Math.sqrt(rise)); }
@@ -259,7 +342,7 @@ export function drawSkier(g, u, info) {
   // she carves, and folds down into the tuck running straight and fast (s.mix 0 to 1)
   const frame = g.getTransform ? g.getTransform() : null;
   let flowed = false;
-  gpose(ease(s.mix), 1);
+  if (life) gposeLife(ease(s.mix)); else gpose(ease(s.mix), 1);
   if (!flowed) flow();
   g.restore();
   // Her braid, from the points kept by skierStep (hill units round the skier), with a flutter
@@ -514,4 +597,304 @@ export function drawSkier(g, u, info) {
     helmetTop(hy, k.helmet);
     g.restore();
   }
+
+  // The life-like skier (LIFE, slalomlife.js; Jack 2026-12-18). The same body as gpose, with: her
+  // body over the inside of a turn and the skis out to the side, legs between them (long outside,
+  // bent inside); shaped skis that narrow as they roll onto their edges; boots; arms from her
+  // shoulders to her hands, the hand reaching forward with each pole plant; her head turning to
+  // the next gate first; a skid when she turns harder than the skis carve; skating pushes and a
+  // double-pole push out of the start; arms out in the air; waiting through 3, 2, 1; a glance back;
+  // snow on her after a fall. Each piece only when LIFE asks for it.
+  function gposeLife(m) {
+    const L = LIFE, lerp = (a, b, q = m) => a + (b - a) * q, t = info.time || 0;
+    // her build: as drawn through 0.21.0 (0), or truer to a real skier's (1): narrower shoulders
+    // and hips and a smaller head against the length of the skis, so her arms and legs show
+    const B = L.look.build || 0, SH = (k.shoulders || 2.15) + (1.5 - (k.shoulders || 2.15)) * B, HP = (k.hips || 1.4) + (1.12 - (k.hips || 1.4)) * B, HD = 1 - 0.2 * B;
+    const idle = L.act.wait && info.idle != null ? info.idle : null;
+    const air = L.move.air && lift > 0.04 ? Math.min(1, lift * 2.2) : 0;
+    const skid = L.move.skid && !stp ? s.skid || 0 : 0;
+    // the hockey stop: skis thrown across the hill (side: the way she was drifting), on their edges,
+    // her body leaning up the hill while she's still sliding, then standing
+    const sK = stp ? stp.k : 0, sV = stp ? stp.v : 0, sStand = stp && stp.t > stp.T ? Math.max(0, 1 - (stp.t - stp.T) / 0.5) : 1;
+    const skidA = stp ? stp.side * 1.45 * sK : skid * 0.55 * (s.skidSide || 0);
+    const push = L.move.skate && info.push != null && info.push < 0.95 ? info.push / 0.95 : -1;
+    const sk = L.move.skate && s.skate && t - s.skate.at < 0.42 && t >= s.skate.at ? { q: (t - s.skate.at) / 0.42, dir: s.skate.dir || 1 } : null;
+    const ins = idle != null ? 0 : stp ? stp.side * sK * (0.3 + 0.7 * sV) * sStand : s.ln || 0;
+    const ln = L.move.lean * (1 - 0.7 * m) * (1 - air);
+    const bodyX = L.move.lean ? ins * LEAN_BODY * ln : -ins * k.lean, skisX = L.move.lean ? -ins * LEAN_SKIS * ln : 0;
+    const fl = s.flex || 0, up0 = 1 + GRACE.rise * 0.16 * (0.5 - fl) * (1 - m), fwd0 = GRACE.rise * 0.9 * fl * (1 - m);
+    // the double-pole push out of the start: she folds forward over her poles, then comes up
+    const pushK = push >= 0 ? Math.sin(Math.min(1, push / 0.7) * Math.PI) : 0;
+    const fwd = fwd0 + 0.8 * pushK, up = up0 * (1 - 0.05 * pushK) * (idle != null ? 1 + 0.022 * Math.sin(idle * Math.PI * 2 * 1.1) : 1) * (1 - 0.05 * air);
+    g.save();
+    if (stp) stopSpray(g, u, stp);
+    g.rotate(head - skidA);
+    // ---- skis (and the fan of snow off them in a skid) ----
+    const speed = info.speed || 0;
+    const sx0 = L.move.stance ? lerp(1.35 - 0.5 * Math.min(1, speed / 55), 0.72) : lerp(1.1, 0.7);
+    const sx = sx0 + (0.72 - sx0) * air;
+    const t0 = lerp(-3.3, -3.8), t1 = lerp(3.9, 4.4), lead = (1 - m) * (L.move.stance ? 0.9 : 0.5);
+    const tilt = L.look.skis ? Math.min(1, Math.abs(ins) * 1.15 + skid * 0.5 + sK * (0.25 + 0.6 * sV)) : 0;
+    if (skid > 0.08) {
+      // snow thrown out from the edges, the way she was sliding (the outside of the turn)
+      const sd = -(s.skidSide || 1), ga = g.globalAlpha;
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 9; i++) {
+        const b = ((t * 2.6 + i / 9) % 1), y = -2.6 + i * 0.75;
+        g.globalAlpha = ga * skid * (1 - b) * 0.9;
+        g.beginPath(); g.arc((skisX + sd * (sx + 0.8 + b * 3.2)) * u, (y - b * 1.6) * u, (0.3 + 0.45 * b) * u, 0, 7); g.fill();
+      }
+      g.globalAlpha = ga;
+    }
+    const skiAt = sd => {
+      let d = lead * Math.max(0, ins * sd);
+      if (idle != null && idle < 2.2) d += 0.6 * Math.sin(idle * Math.PI * 2 * 1.35 + (sd > 0 ? Math.PI : 0)) * Math.max(0, 1 - idle / 2.2);
+      let x = skisX + sd * sx, a = 0, lift2 = 0;
+      if (sk && sd === -sk.dir) { const e = Math.sin(sk.q * Math.PI); a = sd * 0.6 * e; x += sd * 0.9 * e; lift2 = e; d -= 0.8 * e; }
+      return { x, d, a, lift: lift2 };
+    };
+    const shaped = (x, y0, y1, w, a) => {
+      // a ski's outline: wide at the tip and tail, narrow at the waist, the tip rounded
+      const n = 7, L2 = [], R = [];
+      for (let i = 0; i <= n; i++) {
+        const q = i / n, y = y0 + (y1 - y0) * q, ww = w * (0.86 + 0.16 * Math.pow(Math.abs(q - 0.48) * 2, 2)) * (q > 0.94 ? 0.75 : 1);
+        L2.push([x - ww / 2, y]); R.push([x + ww / 2, y]);
+      }
+      g.save(); g.translate(x * u, ((y0 + y1) / 2) * u); g.rotate(a); g.translate(-x * u, -((y0 + y1) / 2) * u);
+      P.layer(g, u, () => {
+        g.moveTo(L2[0][0] * u, L2[0][1] * u);
+        for (const p of L2) g.lineTo(p[0] * u, p[1] * u);
+        g.quadraticCurveTo(x * u, (y1 + 0.55) * u, R[n][0] * u, R[n][1] * u);
+        for (let i = n; i >= 0; i--) g.lineTo(R[i][0] * u, R[i][1] * u);
+        g.closePath();
+      }, 'base', '#2a2c33', 0.5);
+      // its stripe, and on its edge the base showing as it rolls over (lighter, the outside edge)
+      g.lineCap = 'butt';
+      g.strokeStyle = shade(k.helmet, 0.95); g.lineWidth = 0.13 * u;
+      g.beginPath(); g.moveTo(x * u, (y0 + 0.5) * u); g.lineTo(x * u, (y1 - 0.4) * u); g.stroke();
+      g.strokeStyle = tilt > 0.15 ? `rgba(220,228,236,${0.25 + 0.5 * tilt})` : 'rgba(255,255,255,.3)'; g.lineWidth = (0.08 + 0.12 * tilt) * u;
+      const e = (ins >= 0 ? -1 : 1) * w * 0.4;
+      g.beginPath(); g.moveTo((x + e) * u, y0 * u); g.lineTo((x + e) * u, y1 * u); g.stroke();
+      g.restore();
+    };
+    const skis = [-1, 1].map(sd => ({ sd, ...skiAt(sd) }));
+    for (const q of skis) {
+      const len = 1 - 0.12 * air, y0 = t0 * len + q.d, y1 = t1 * len + q.d;
+      if (q.lift) { g.fillStyle = SHADE; g.beginPath(); g.ellipse((q.x + 0.5 * q.lift) * u, (q.d + 1.0 * q.lift) * u, 0.5 * u, 3.4 * u, q.a, 0, 7); g.fill(); }
+      if (wk && wk.style === 'ski' && q.sd === -wk.side) {
+        const kick = Math.min(1, wk.e / 0.1) * wk.a;
+        g.save(); g.translate((q.x + q.sd * 0.9 * kick) * u, 0.3 * u); g.rotate(q.sd * 0.7 * kick);
+        g.fillStyle = SHADE; g.beginPath(); g.ellipse(0.9 * kick * u, 1.4 * kick * u, 0.5 * u, 3.6 * u, 0, 0, 7); g.fill();
+        if (L.look.skis) shaped(0, y0 - 0.3, y1 - 0.3, 0.72, 0); else { strip(0, y0 - 0.3, 0, y1 - 0.3, 0.7, INK); blob(0, y1 - 0.1, 0.36, 0.42, INK, 'base', 0.5); }
+        g.restore(); continue;
+      }
+      if (L.look.skis) shaped(q.x, y0, y1, 0.74 * (1 - 0.3 * tilt), q.a);
+      else { g.save(); g.translate(q.x * u, 0); g.rotate(q.a); strip(0, y0, 0, y1, 0.7, INK); blob(0, y1 + 0.2, 0.36, 0.42, INK, 'base', 0.5); g.restore(); }
+    }
+    // ---- boots and legs: hips over the inside, feet out on the skis ----
+    const bootAt = q => ({ x: q.x + Math.sin(-q.a) * 0.2, y: 0.25 + q.d * 0.4 });
+    if (L.look.skis) for (const q of skis) {
+      const b = bootAt(q);
+      g.save(); g.translate(b.x * u, b.y * u); g.rotate(q.a);
+      P.layer(g, u, () => g.roundRect(-0.42 * u, -0.85 * u, 0.84 * u, 1.85 * u, 0.36 * u), 'base', BOOT, 0.4);
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.08 * u;
+      g.beginPath(); for (const y of [-0.35, 0.15]) { g.moveTo(-0.38 * u, y * u); g.lineTo(0.38 * u, y * u); } g.stroke();
+      g.restore();
+    }
+    g.rotate(body);
+    if (L.look.legs) {
+      for (const q of skis) {
+        const b = bootAt(q), hipX = bodyX + q.sd * 0.6, hipY = -0.25;
+        // the inside leg is the bent one: its knee forward and in; the outside one long
+        const inside = ins * q.sd > 0.05, bend = inside ? 0.55 + 0.6 * Math.abs(ins) : 0.25 + 0.2 * fl;
+        const kx = (hipX + b.x) / 2 + q.sd * 0.15 + (inside ? 0.15 * Math.sign(ins) : 0), ky = (hipY + b.y) / 2 + 0.45 + bend * 0.7 + 0.4 * m;
+        strip(hipX, hipY, kx, ky, 0.82, PANTS);
+        strip(kx, ky, b.x, b.y - 0.35, 0.68, shade(PANTS, 1.15));
+        blob(kx, ky, 0.42, 0.42, shade(PANTS, 1.25), 'base', 0.3);
+      }
+    }
+    g.translate(bodyX * u, 0);
+    if (stp) g.rotate(stp.side * 1.45 * sK * 0.72);   // her body still faces down the hill
+    if (sk) g.translate(sk.dir * 0.45 * Math.sin(sk.q * Math.PI) * u, 0);
+    // ---- where her head looks: the next gate (ahead of her body), a glance back ----
+    let look = 0, gl = 0;
+    if (L.look.head && s.look != null && idle == null) look = Math.max(-1.1, Math.min(1.1, s.look - (head - skidA) - body)) * L.look.head;
+    if (idle != null) look = (s.look != null ? Math.max(-0.8, Math.min(0.8, s.look - head)) : 0) * (idle < 1.1 ? 1 : 0.4) + (idle > 1.1 && idle < 2.3 ? -0.55 * Math.sin((idle - 1.1) / 1.2 * Math.PI) : 0);
+    if (L.act.glance && s.glance) {
+      const e = t - s.glance.at;
+      if (e >= 0 && e < 0.8) { gl = Math.sin(e / 0.8 * Math.PI); look = look * (1 - gl) - s.glance.side * 2.0 * s.glance.k * gl; }
+    }
+    if (gl) g.rotate(-s.glance.side * 0.3 * gl * s.glance.k);
+    // ---- poles and hands ----
+    const tips = s.tips || null, arm = SH - 0.25;
+    const hands = [-1, 1].map(sd => {
+      // (with arms drawn: hands carried forward and out, as a racer does, so the arms show)
+      let hx = sd * lerp(L.look.arms ? arm + 0.45 : arm, 1.0), hy = lerp(L.look.arms ? 1.95 : 1.3, 1.9) + fwd * 0.6;
+      let tx, ty, touch = false;
+      if (tips) { tx = tips[sd > 0 ? 1 : 0][0]; ty = tips[sd > 0 ? 1 : 0][1]; touch = plant && plant.side === sd; }
+      else if (plant && plant.side === sd) { tx = sd * 2.5; ty = 3.9; touch = true; }
+      else { tx = sd * 3.1; ty = -2.6; }
+      tx = lerp(tx, sd * 1.7); ty = lerp(ty, -3.6);
+      // the hand goes with the pole: forward as it reaches for the plant, back as she rides past
+      if (L.look.arms) hy += (1 - m) * 0.3 * Math.max(-0.6, Math.min(1.3, ty / 3));
+      if (idle != null) { hx = sd * 1.95; hy = 1.5; tx = sd * 2.7; ty = 3.1; touch = false; }
+      if (pushK > 0 || (push >= 0 && push < 0.25)) {
+        // double-pole: tips planted ahead, then shoved back past her feet
+        const q = Math.max(0, push);
+        const ty2 = q < 0.2 ? 3.2 : 3.2 - 7.2 * Math.min(1, (q - 0.2) / 0.5);
+        hx = sd * 1.6; hy = 1.6 + 0.9 * (1 - Math.min(1, q / 0.6)); tx = sd * 2.0; ty = ty2; touch = q > 0.15 && q < 0.6;
+      }
+      if (air) { hx += (sd * 3.0 - hx) * air; hy += (0.9 - hy) * air; tx += (sd * 4.2 - tx) * air; ty += (-1.8 - ty) * air; }
+      if (sk) { const e = Math.sin(sk.q * Math.PI); if (sd === sk.dir) { hy += 0.8 * e; } else { hx += sd * 0.6 * e; hy -= 0.6 * e; } }
+      if (wk && wk.style !== 'quiver') {
+        const out = Math.min(1, wk.a * 1.6) * (wk.style === 'hand' && sd === wk.side ? 0 : 1);
+        const [ax, ay] = wk.style === 'back' ? [sd * 2.6, 4.8] : [sd * (4.4 + 0.8 * Math.sin(wk.e * 17 + sd)), 0.6 + 1.2 * Math.sin(wk.e * 11 + sd * 2)];
+        tx += (ax - tx) * out; ty += (ay - ty) * out;
+        if (L.look.arms) { hx += (sd * 2.9 - hx) * out * 0.6; hy += (0.9 - hy) * out * 0.5; }
+      }
+      return { sd, hx, hy, tx, ty, touch };
+    });
+    for (const h of hands) {
+      strip(h.hx, h.hy, h.tx, h.ty, 0.28, POLE);
+      if (h.touch && m < 0.5) blob(h.tx, h.ty + 0.1, 0.45, 0.3, '#ffffff', 'accent', 0);
+    }
+    g.scale(up, up);
+    blob(0, lerp(-0.2, 0.1), lerp(k.hips || 1.4, 1.5), lerp(1.1, 2.1), shade(k.jacket, lerp(0.7, 1)), 'base', 0.4);
+    blob(0, lerp(0.4, 0.1) + fwd * 0.5, lerp(k.shoulders || 2.15, 1.5), lerp(1.25, 2.1), k.jacket, 'base', 0.6);
+    if (m > 0.02) { g.save(); g.globalAlpha *= m; for (const x of [-0.75, 0.55]) P.layer(g, u, () => g.rect(x * u, -1.5 * u, 0.2 * u, 2.9 * u), 'accent', '#f3f1ea', 0.1); g.restore(); }
+    if (m < 0.98) {
+      g.save(); g.globalAlpha *= 1 - m; g.strokeStyle = 'rgba(243,241,234,.85)'; g.lineWidth = 0.24 * u; g.lineCap = 'round';
+      g.beginPath(); g.ellipse(0, (0.4 + fwd * 0.5) * u, (SH - 0.4) * u, 0.95 * u, 0, Math.PI + 0.45, 2 * Math.PI - 0.45); g.stroke(); g.restore();
+    }
+    // arms: a sleeve from each shoulder, out to the elbow and in to the hand (scaled hands: the
+    // body is drawn at its rise; the hands hold the poles where they were)
+    for (const h of hands) {
+      const hx = h.hx / up, hy = h.hy / up;
+      if (L.look.arms) {
+        const shx = h.sd * lerp(SH - 0.45, 1.0), shy = lerp(0.35, 0.6) + fwd * 0.5;
+        const ex = (shx + hx) / 2 + h.sd * lerp(0.75, 0.35), ey = (shy + hy) / 2 - 0.25;
+        strip(shx, shy, ex, ey, 0.72, shade(k.jacket, 0.88));
+        strip(ex, ey, hx, hy, 0.6, shade(k.jacket, 0.95));
+      }
+      glove(hx, hy, k.jacket);
+    }
+    if (wk && wk.style === 'hand' && wk.a > 0.05) {
+      const sd = wk.side, gx = sd * (arm + 1.4), gy = 1.6;
+      g.save(); g.fillStyle = 'rgba(255,255,255,.9)';
+      const ga = g.globalAlpha;
+      for (let i = 0; i < 6; i++) { const b = (wk.e * 3 + i / 6) % 1; g.globalAlpha = ga * (1 - b) * Math.min(1, wk.a * 2); g.beginPath(); g.arc((gx + sd * 0.4 * Math.sin(i * 2.1)) * u, (gy - 1 - b * 3.5) * u, (0.25 + 0.3 * b) * u, 0, 7); g.fill(); }
+      g.restore();
+      strip(sd * (arm - 0.3), 1.2, gx, gy, 0.55, k.jacket);
+      glove(gx, gy, k.jacket);
+    }
+    const hy = lerp(0.7, 2.2) + fwd;
+    if (frame && !flowed) { g.save(); g.setTransform(frame); flow(); g.restore(); flowed = true; }
+    // snow stuck on her after a fall: clumps on her shoulders, back and helmet that shake loose
+    // and fall away as she skis on
+    const sn = L.act.snowy && s.snow ? s.snow : null, se = sn ? t - sn.at : 99;
+    if (sn && se < 6.5) {
+      const n = Math.round(3 + 6 * sn.k);
+      for (let i = 0; i < n; i++) {
+        const r1 = ((sn.seed * 31 + i * 17) % 97) / 97, r2 = ((sn.seed * 13 + i * 29) % 89) / 89;
+        const gone = 0.5 + i * 0.6 + r1 * 1.4, fall = Math.max(0, se - gone);
+        if (fall > 0.5) continue;
+        const onHelmet = i % 4 === 3;
+        const x = onHelmet ? (r1 - 0.5) * 1.1 : (r1 - 0.5) * 2 * (SH - 0.4), y = onHelmet ? hy - 0.3 + r2 * 0.6 : -0.9 + r2 * 1.8 + fwd * 0.3;
+        g.save(); g.globalAlpha *= 1 - fall / 0.5;
+        const dx = fall * 2.4 * (r2 - 0.5), dy = -fall * 3.5;
+        blob(x + dx, y + dy, 0.4 + 0.2 * r2, 0.33 + 0.15 * r1, '#ffffff', 'accent', 0.2);
+        g.fillStyle = 'rgba(150,170,190,.35)'; g.beginPath(); g.arc((x + dx + 0.1) * u, (y + dy + 0.12) * u, 0.22 * u, 0, 7); g.fill();
+        g.restore();
+      }
+    }
+    // her head: turned to where she looks (her goggles face it)
+    g.save(); g.translate(0, hy * u); g.rotate(look); if (HD !== 1) g.scale(HD, HD); helmetTop(0, k.helmet); g.restore();
+    // where her mouth is, for her breath (skier units round her feet, and the way it faces)
+    const ca = Math.cos(head - skidA + body), sa = Math.sin(head - skidA + body), la = head - skidA + body + look;
+    const mx = (bodyX + (sk ? sk.dir * 0.45 * Math.sin(sk.q * Math.PI) : 0) - Math.sin(look) * 1.2) * up, my = (hy + Math.cos(look) * 1.2) * up;
+    s.face = { x: mx * ca - my * sa, y: mx * sa + my * ca, ux: -Math.sin(la), uy: Math.cos(la) };
+    g.restore();
+  }
+}
+
+// ---------- the hockey stop (LIFE.act.stop) ----------
+// info.stop (from slalomart): stopAt(stop, t) and { t, T, side, v0, vx0 }, kk the hill units in
+// one skier unit.
+// The snow she scraped up and pushed into a little bank below her skis, drawn on the snow
+// (under her shadow). g at the skier, world-aligned; u a skier unit.
+function stopMarks(g, u, st, head) {
+  const hu = st.kk || 1.5, P0 = stopAt(st, st.t);
+  const grow = 1 - P0.v, ga = g.globalAlpha;
+  g.save();
+  // the scrape: from where her skis came round to where she stands, as long as her skis
+  const P1 = stopAt(st, Math.min(st.t, 0.12)), ax = (P1.x - P0.x) / hu, ay = (P1.y - P0.y) / hu;
+  if (ay < -0.5) {
+    const gr = g.createLinearGradient ? g.createLinearGradient(0, ay * u, 0, 0.8 * u) : null;
+    if (gr) { gr.addColorStop(0, 'rgba(176,192,212,0)'); gr.addColorStop(0.7, 'rgba(176,192,212,.13)'); gr.addColorStop(1, 'rgba(176,192,212,.2)'); }
+    g.fillStyle = gr || 'rgba(176,192,212,.12)';
+    g.beginPath();
+    g.moveTo((ax - 2.6) * u, ay * u); g.lineTo((ax + 2.6) * u, ay * u);
+    g.lineTo(4.2 * u, 0.8 * u); g.lineTo(-4.2 * u, 0.8 * u); g.closePath(); g.fill();
+  }
+  // the bank of snow pushed up below the skis, growing as she slows
+  if (grow > 0.05) {
+    g.globalAlpha = ga * Math.min(1, grow * 1.4);
+    // a low ridge just below the downhill ski: lit on top, a cool shade on its far side
+    const by = 2.35 + 0.3 * grow, bh = 0.18 + 0.42 * grow;
+    g.fillStyle = 'rgba(150,168,190,.42)';
+    g.beginPath(); g.ellipse(st.side * 0.4 * u, (by + 0.25) * u, 4.3 * u, (bh + 0.12) * u, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(st.side * 0.4 * u, by * u, 4.1 * u, bh * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = ga;
+  g.restore();
+}
+// a soft clot of snow: white, its edge a cool grey so it reads over the snow (made once)
+let PUFF = null;
+function puff() {
+  if (PUFF !== null) return PUFF || null;
+  const px = 48, c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(px, px) : (typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: px, height: px }) : null);
+  const g = c && c.getContext('2d');
+  if (!g || !g.createRadialGradient) { PUFF = false; return null; }
+  const r = px / 2, gr = g.createRadialGradient(r * 0.85, r * 0.8, 0, r, r, r);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.92)');
+  gr.addColorStop(0.72, 'rgba(146,164,188,.45)'); gr.addColorStop(1, 'rgba(146,164,188,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(r, r, r, 0, 7); g.fill();
+  return (PUFF = c);
+}
+// The spray thrown off her skis, down the hill ahead of her, thick at first and thinning as she
+// slows, then a cloud of it hanging and settling. Fixed in the air where it was thrown (she
+// slides on through it). g at the skier, world-aligned; u a skier unit.
+function stopSpray(g, u, st) {
+  const hu = st.kk || 1.5, now = stopAt(st, st.t), ga = g.globalAlpha, N = 46;
+  const H = n => { const s = Math.sin(n * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };
+  const img = puff();
+  const dot = (x, y, r, a) => {
+    if (img) { g.globalAlpha = ga * Math.min(1, a); g.drawImage(img, (x - r * 1.5) * u, (y - r * 1.5) * u, r * 3 * u, r * 3 * u); return; }
+    g.globalAlpha = ga * a; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x * u, y * u, r * u, 0, 7); g.fill();
+  };
+  for (let i = 0; i < N; i++) {
+    const te = (i / N) * st.T * 0.95, a = st.t - te, life = 0.55 + 0.4 * H(i);
+    if (a < 0 || a > life) continue;
+    const then = stopAt(st, te), str = 1 - te / st.T;
+    if (str < 0.08) continue;
+    // where it left the skis (along her downhill edge), and how it flew: on with her speed then,
+    // and thrown out ahead and across
+    // (one in three a fine crystal flung farther and faster, the rest clots of snow)
+    const fine = i % 3 === 2, along = (H(i * 3 + 1) - 0.45) * 8.5 * st.side, ox = (then.x - now.x) / hu + along, oy = (then.y - now.y) / hu + 1.1;
+    const vnow = (st.v0 * (1 - te / st.T)) / hu, out = (Math.abs(along) / 4.2) * Math.sign(along);
+    const vy = vnow * 1.05 + (8 + 12 * H(i * 5 + 2)) * str * (fine ? 1.6 : 1), vx = (out * 7 + st.side * (1 + 3 * H(i * 7 + 3))) * str * (fine ? 1.5 : 1) + (st.vx0 / hu) * 0.3 * str;
+    const c = fine ? 2 : 2.6, d = (1 - Math.exp(-c * a)) / c;
+    const q = a / life;
+    dot(ox + vx * d, oy + vy * d, (fine ? 0.16 + 0.2 * q : 0.28 + 0.85 * q + 0.3 * H(i * 11)) * (0.6 + 0.6 * str), Math.pow(1 - q, 1.4) * Math.min(1, str * 1.6) * (fine ? 1 : 0.95));
+  }
+  // the cloud: a few soft puffs hanging where she stopped, drifting down and settling
+  if (st.t > st.T * 0.5) {
+    const e = st.t - st.T * 0.5, life = 1.3;
+    if (e < life) for (let j = 0; j < 5; j++) {
+      const q = e / life, x = (H(j * 13 + 5) - 0.5) * 7 * st.side + st.side * 1.5, y = 2.8 + H(j * 17 + 9) * 2 + q * 1.5;
+      dot(x, y, 1.1 + 1.6 * q + H(j) * 0.8, 0.45 * Math.pow(1 - q, 1.6) * Math.min(1, st.v0 / 40));
+    }
+  }
+  g.globalAlpha = ga;
 }

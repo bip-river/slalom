@@ -12,6 +12,7 @@ import { switches } from './switches.js';
 import { store } from './store.js';
 import { meter } from './framemeter.js';
 import { music, SETS } from './music.js';
+import { FALLING, setFalling } from '../games/slalomlife.js';
 
 const { sound } = S;
 
@@ -26,6 +27,7 @@ const ART = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
   tilt: '<rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/>',
   fix: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4.5 16.5l3 3 5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.500z"/>',
+  flake: '<path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8"/><path d="M10 5.5 12 7.3l2-1.8M10 18.5l2-1.8 2 1.8"/>',
   gauge: '<path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l4-5"/>',
   snowpop: '<path d="M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.6 5 12 7.4 14.4 5M9.6 19 12 16.6 14.4 19M4.9 11.1l3.3.9-.9 3.3M19.1 12.9l-3.3-.9.9-3.3"/>',
   jetset: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2M12 18.2A6.2 6.2 0 0 1 5.8 12"/>',
@@ -122,6 +124,9 @@ export function openSettings(ctx, page = 'home') {
           haptics.cover(b);
           return b;
         })()) : []),
+        // Falling snow (Jack's pick, 2026-12-18): on unless turned off; off by itself under Reduce Motion.
+        ...group('Look',
+          toggle('Falling snow', 'Snow that comes and goes on some courses', () => FALLING.on, () => { setFalling(!FALLING.on); store.set('opt:slalom:snowfall', FALLING.on); redraw(); }, 'flake')),
         // Game speed (Jack's pick, 2026-12-15, from Celeste's Assist Mode): a slower game for
         // anyone who wants it, from the next run. Diamond needs full speed.
         ...group('Play', (() => {
