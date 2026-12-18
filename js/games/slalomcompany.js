@@ -258,12 +258,16 @@ function burst(W, x, y, n) { for (let i = 0; i < n; i++) { const a = Math.random
 function spawn(W, S, kind) {
   const { bottom } = W.view, side = Math.random() < 0.5 ? -1 : 1;
   const ahead = S.y + (bottom - S.y) * rand(0.4, 0.9);
-  if (kind === 'hare') { const a = makeQuad('hare', side < 0 ? -4 : 104, ahead, side < 0 ? 1.4 : -1.4); Object.assign(a, { side, pauseAt: rand(1, 3), sitT: 0 }); W.list.push(a); }
+  // walkers come up from below the screen as she skis on, already out on the hill on the side away
+  // from her and going away from her line (at her speed they'd never get in from the edge), so
+  // they're seen crossing and never cross her path. side: the side they came from (-1 the left)
+  const far = S.x < 50 ? 1 : -1, below = bottom + rand(3, 14);
+  if (kind === 'hare') { const a = makeQuad('hare', 50 + far * rand(8, 24), below, far * 1.4); Object.assign(a, { side: -far, pauseAt: rand(1, 3), sitT: 0 }); W.list.push(a); }
   else if (kind === 'caribou') {
     // a few in file, each following the one ahead
-    const n = 2 + Math.floor(Math.random() * 3), h = side < 0 ? 1.25 : -1.25;
+    const n = 2 + Math.floor(Math.random() * 3), x0 = 50 + far * rand(14, 26);
     let lead = null;
-    for (let i = 0; i < n; i++) { const a = makeQuad('caribou', (side < 0 ? -6 : 106) + side * i * 6, ahead + i * 2.5, h); Object.assign(a, { side, lead, walkSp: rand(5, 6), bull: i === 0 }); W.list.push(a); lead = a; }
+    for (let i = 0; i < n; i++) { const a = makeQuad('caribou', x0 - far * i * 5.5, below + i * 2.5, far * 1.25); Object.assign(a, { side: -far, lead, walkSp: rand(5, 6), bull: i === 0 }); W.list.push(a); lead = a; }
   } else if (kind === 'owl') { const b = makeBird('owl', side < 0 ? -10 : 110, ahead - 4, side < 0 ? 1.6 : -1.6, 8); b.side = side; b.plan = 'glide'; W.list.push(b); }
   else if (kind === 'raven') { for (let i = 0; i < 2; i++) { const b = makeBird('raven', 50, S.y, 0, 40 + i * 6); Object.assign(b, { plan: 'soar', r: 22 + i * 4, a0: i * 2.2, life: 22 }); W.list.push(b); } }
 }
