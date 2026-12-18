@@ -13,6 +13,8 @@ const SHADOW = 'rgba(110,135,165,';
 // rules in slalomvisits.js use the same size
 import { CAT_SIZE } from './slalomvisits.js';
 import * as FA from './slalomfauna.js';
+import { BEASTS, drawQuad, drawPrints } from './slalombeast.js';
+import { WILDLIFE, spineAt, printsOf, ACT, vn } from './slalomwildlife.js';
 
 // ---------- on the snow (under everything standing) ----------
 
@@ -23,6 +25,12 @@ export function drawGround(g, u, S, it, sx, sy, top, bottom, calm) {
   else if (it.kind === 'stash') powder(g, u, S, it, sx, sy, top, bottom, calm);
   else if (it.kind === 'hut') yard(g, u, it, sx, sy);
   else if (it.kind === 'birds' && it.state === 'hid') hidden(g, u, it, sx, sy, S.time);
+  else if (it.kind === 'moose' && it.track) herdPrints(g, u, S, it, sx, sy, top, bottom, calm);
+  else if (it.kind === 'fox' && it.body) {
+    drawPrints(g, it.body, sx, sy, u * it.body.sc, { night: S.dark > 0.55 });
+    // snow thrown up by a pounce
+    if (it.dust && it.dust.length) { g.save(); g.fillStyle = '#ffffff'; for (const d of it.dust) { g.globalAlpha = 0.9 * (1 - d.age / d.life); g.beginPath(); g.arc(sx(d.x), sy(d.y), 0.28 * u, 0, 7); g.fill(); } g.restore(); }
+  }
 }
 // fresh corduroy behind the groomer: a stripe of fine ridges across it, a little berm each side
 function corduroy(g, u, it, sx, sy, top, bottom) {
@@ -175,9 +183,19 @@ export function drawWell(g, u, x, y, r) {
 export function standing(S, it, u, sx, sy, top, bottom, calm, dark) {
   const out = [];
   const near = y => y > top - 12 && y < bottom + 12;
-  if (it.kind === 'moose') for (const [i, m] of herdOf(S, it).entries()) { if (near(m.y)) out.push({ y: m.y, draw: g => { g.translate(sx(m.x), sy(m.y)); deer(g, u, it, i, S.time, calm, m.react); } }); }
+  if (it.kind === 'moose') for (const [i, m] of herdOf(S, it).entries()) {
+    if (!near(m.y)) continue;
+    // (one walking its own way, life-like: drawn along its way, bending through its turns)
+    if (it.track && !m.react) out.push({ y: m.y, draw: g => { g.translate(sx(m.x), sy(m.y)); deerOnWay(g, u, S, it, i, m, calm); } });
+    else out.push({ y: m.y, draw: g => { g.translate(sx(m.x), sy(m.y)); deer(g, u, it, i, S.time, calm, m.react); } });
+  }
   if (it.kind === 'cat' && near(it.y)) out.push({ y: it.y, draw: g => { g.translate(sx(it.x), sy(it.y)); cat(g, u, it, S.time, calm); } });
-  if (it.kind === 'fox' && near(it.y)) out.push({ y: it.y, draw: g => { g.translate(sx(it.x), sy(it.y)); fox(g, u, it, S.time, calm); } });
+  if (it.kind === 'fox' && it.body) {
+    // life-like: its body as the company's fox is drawn (and what it sees, for its next step)
+    it.view = { top, bottom };
+    const f = it.body;
+    if (near(f.y)) out.push({ y: f.y, draw: g => { g.translate(sx(f.x), sy(f.y)); drawQuad(g, f, x => (x - f.x) * u, y => (y - f.y) * u, u * f.sc, { T: S.time, night: S.dark > 0.55 ? 1 : 0 }); } });
+  } else if (it.kind === 'fox' && near(it.y)) out.push({ y: it.y, draw: g => { g.translate(sx(it.x), sy(it.y)); fox(g, u, it, S.time, calm); } });
   if (it.kind === 'hut' && near(it.hy)) out.push({ y: it.hy, draw: g => { g.translate(sx(it.hx), sy(it.hy)); hut(g, u, it, S.time, calm, dark); } });
   if (it.kind === 'hut') for (const p of yardLamps(it)) if (near(p.y)) out.push({ y: p.y, draw: g => { g.translate(sx(p.x), sy(p.y)); yardLamp(g, u, p.i, S.time, calm, it.used); } });
   if (it.kind === 'stash') {
@@ -238,6 +256,64 @@ function deer(g, u, it, i, time, calm, R = null) {
   FA.drawDeerAbove(g, u * FAUNA.m, { ...o, ph: FA.deerCycles(kind, walked) * (calf ? 1.35 : 1) + i * 0.37 });
   g.restore();
 }
+
+// A moose or an elk on its own way across (slalomwildlife.js): its spine laid along the way it
+// has walked, so it bends through a turn; its feet stepping as far as it has walked (still when it
+// stands); a trot when it trots; head down to the snow when it grazes, an elk pawing first; its
+// head turned to you as you come near. (g is at m, the snow under its middle.)
+const AHEAD = 1.27;   // its head joint ahead of its middle, metres (as slalomfauna.js draws it)
+function deerOnWay(g, u, S, it, i, m, calm) {
+  const elk = it.elk, kind = elk ? 'elk' : 'moose', K = BEASTS[kind], calf = !!(it.calf && i > 0), z = calf ? 0.68 : 1;
+  const M = FAUNA.m * z, t = calm ? 0 : S.time - it.t0;
+  const { spine, tail } = spineAt(it, i, Math.max(0, t), AHEAD * M, K.seg * M, K.widths.length, K.tail.seg * M, K.tail.n);
+  const X = x => (x + it.ox - m.x) * u, Y = y => (y + it.oy - m.y) * u;
+  const walkedM = (m.s || 0) / FAUNA.m;
+  const act = m.act, gait = act === ACT.trot ? 'trot' : (m.v || 0) < 0.4 ? 'stand' : 'walk';
+  const bull = elk ? i === 0 : hash(it.seed) < 0.6 && i === 0 && !it.calf;
+  // grazing: head down (an elk pawing through the snow first, now and again)
+  const T = calm ? 0 : S.time;
+  let graze = act === ACT.graze ? 1 : 0, paw = 0;
+  if (graze && elk && vn(T * 0.6, it.seed + i * 3.1) > 0.15) { paw = 1; graze = 0.35; }
+  // looking at her as she comes near (and raising its head from the snow to do it)
+  let look = 0;
+  if (!calm && WILDLIFE.look > 0) {
+    const dx = S.x - m.x, dy = S.y - m.y, d = Math.hypot(dx, dy);
+    if (d < 48 && dy > -30) {
+      let a = Math.atan2(dy, dx) - (m.h || 0); a = Math.atan2(Math.sin(a), Math.cos(a));
+      const k = WILDLIFE.look * Math.min(1, (48 - d) / 14);
+      look = -Math.max(-1.15, Math.min(1.15, a)) * k;
+      graze *= 1 - k; paw *= k < 0.5 ? 1 : 0;
+    } else if (act === ACT.look || act === ACT.browse) look = 0.6 * vn(T * 0.45, it.seed + i * 5.3);
+  }
+  const ph = FA.deerCycles(kind, walkedM / z) * (calf ? 1.35 : 1) + i * 0.37;
+  const a = { kind, K, spine, tail, phase: ((ph % 1) + 1) % 1, gait, look, sitting: 0, z: 0, alpha: 1, bull, time: T, i, breath: !calm, graze, paw };
+  drawQuad(g, a, X, Y, u * M);
+}
+// The way a herd has come across the snow behind it: a soft trough and the prints of each hoof
+// (life-like, slalomwildlife.js WILDLIFE.prints). Drawn on the snow, under everything standing.
+function herdPrints(g, u, S, it, sx, sy, top, bottom, calm) {
+  if (!WILDLIFE.prints || it.t0 == null || calm) return;
+  const t = S.time - it.t0, night = !!(S.dark > 0.55);
+  for (let i = 0; i < it.n; i++) {
+    if (it.react && it.react[i]) continue;
+    const z = it.calf && i > 0 ? 0.68 : 1, P = printsOf(it, i, t, (it.elk ? 0.95 : 1.05) * FAUNA.m * z);
+    if (!P.length) continue;
+    // the trough: a shallow line pushed through the snow
+    g.strokeStyle = night ? 'rgba(150,180,220,.08)' : 'rgba(120,145,178,.11)'; g.lineWidth = 0.42 * FAUNA.m * z * u; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); let on = false;
+    for (const p of P) { const y = p.y + it.oy; if (y < top - 6 || y > bottom + 6) { on = false; continue; } const X = sx(p.x + it.ox), Y = sy(y); if (on) g.lineTo(X, Y); else { g.moveTo(X, Y); on = true; } }
+    g.stroke();
+    // a hoof print each side, a little apart, cupped shadows
+    g.fillStyle = night ? 'rgba(150,180,220,.2)' : 'rgba(100,125,160,.28)';
+    const r = 0.1 * FAUNA.m * z * u;
+    for (const p of P) {
+      const y = p.y + it.oy; if (y < top - 4 || y > bottom + 4) continue;
+      const ox = -Math.sin(p.h) * p.side * 0.13 * FAUNA.m * z, oy = Math.cos(p.h) * p.side * 0.13 * FAUNA.m * z;
+      g.beginPath(); g.ellipse(sx(p.x + it.ox + ox), sy(y + oy), r * 1.2, r * 0.85, p.h, 0, TAU); g.fill();
+    }
+  }
+}
+const TAU = Math.PI * 2;
 
 // the groomer, working down the hill: tracks, a cab with its light bar, the blade out front,
 // the tiller behind combing the snow into corduroy (its lights are in lightsOf)

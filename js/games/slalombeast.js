@@ -30,6 +30,11 @@ export const BEASTS = {
     pale: '#eee8dc', faceC: 'rgba(64,50,38,.5)', muzzleC: 'rgba(232,224,210,.85)', antlers: 'caribou', always: 1,
     tail: { n: 2, seg: 0.3, w: [0.45, 0.3], color: '#efe8da', tip: '#efe8da' }, gaits: { walk: 6, trot: 18 } },
 
+  // the game's red fox (Scored), in the company's units and shape (life-like: slalomcompany.js foxLife)
+  redfoxH: { label: 'Red fox', seg: 0.6, widths: [0.62, 1.05, 1.3, 1.28, 1.22, 1.15, 0.9], body: '#d8702f', shade: '#9c431b', dark: '#1d1512',
+    head: [1.3, 1.05], ears: [0.42, 0.3, 'point'], earC: '#1d1512', earIn: 'rgba(240,226,206,.5)', leg: [1.05, 0.2], legC: '#1d1512', hoofC: '#1d1512', whiskers: 1, cheeks: '#f7f2e8',
+    back: 'rgba(255,196,140,.45)', furC: ['rgba(110,40,12,.35)', 'rgba(255,214,170,.5)'], fur: [6, 0.35], sway: 0.35,
+    tail: { n: 7, seg: 0.55, w: [0.7, 1.0, 1.2, 1.3, 1.25, 1.05, 0.7], color: '#cc6226', tip: '#f4efe6', tipN: 1 }, gaits: { walk: 4, trot: 14, gallop: 44 } },
   // ---- the game's own (metres; slalomfauna.js scales them up as the skier is) ----
   // a moose: near black-brown, the hump over its shoulders, long pale-grey legs, a long heavy head
   // with its overhanging nose, broad palmed antlers on a bull
@@ -54,7 +59,6 @@ export const BEASTS = {
 // birds: len (beak to tail), wide (the body), span (wingtip to wingtip, spread)
 export const BIRDS = {
   owl: { label: 'Snowy owl', len: 2.4, wide: 1.5, span: 7.5, body: '#fbfbf8', shade: '#c4ccd6', line: 1, dark: '#3a3530', bars: 'rgba(92,80,68,.55)', round: 1, eyes: '#f3c623' },
-  raven: { label: 'Ravens', len: 2, wide: 0.9, span: 6.2, body: '#16171c', shade: '#2c2f38', dark: '#0d0e11', fingers: 1, high: 1, sheen: 'rgba(120,140,200,.35)' },
   // the game's ptarmigan (metres): white, a black tail fan, a cock's black eye stripe and red comb
   ptarmigan: { label: 'Ptarmigan', d: 0.3, len: 0.42, wide: 0.25, span: 0.95, body: '#fbfbf9', shade: '#c6cfda', line: 1, dark: '#1e1f24', tailC: '#202228', round: 1, stripe: 1, scallop: 'rgba(170,182,200,.5)' },
 };
@@ -121,38 +125,68 @@ export function poseOf(kind, at, ph, gait = 'walk', o = {}) {
 
 // ---------- drawing a four-legged body ----------
 const LEGS = { walk: [0, 0.5, 0.25, 0.75], trot: [0, 0.5, 0.5, 0], gallop: [0.55, 0.65, 0.05, 0.15], bound: [0.55, 0.6, 0.05, 0.1], stand: [0, 0, 0, 0] };
-// a: { K, spine, tail, phase, gait, look, sitting, z, alpha, dive, bull } (slalomcompany.js or
-// poseOf); X, Y: its units to px; U: px to its unit; light: { night, glow, noShadow }
+// How the legs look from above (Jack, 2026-12-18: "the moose, elk and caribou legs look
+// ridiculous"). legs 'out': each leg a stick out to the side from under the body (as through
+// 0.29.0: from above that reads as an insect's). 'under': as a real animal is seen from above:
+// the legs straight down under the body, hidden by it but for the feet reaching out ahead of the
+// chest and behind the rump as it strides; what shows them walking is their shadows, thrown long
+// across the snow from each hoof (as a low winter sun does). sun: the shadow's way ({ a, k } as
+// slalompaper.SUN: a 0 straight down the hill, + toward the right; k how long), set by the
+// drawing each frame from the hour (slalomart.js).
+export const BEAST_LOOK_V1 = { legs: 'out', sun: null };
+export const BEAST_LOOK = { legs: 'under', sun: null };
+export const setBeastLook = o => Object.assign(BEAST_LOOK, o);
+// a: { K, spine, tail, phase, gait, look, sitting, z, alpha, dive, bull, graze, paw } (slalomcompany.js
+// or poseOf); X, Y: its units to px; U: px to its unit; light: { night, glow, noShadow }
 export function drawQuad(g, a, X, Y, U, light = {}) {
   const K = a.K, z = a.z || 0, sc = 1 + z * 0.06 / (a.sc || 1), sp = a.spine, n = sp.length, D = U * (K.d || 1);
-  const W = K.widths.map(w => w * U);
+  const W = K.widths.map(w => w * U), under = BEAST_LOOK.legs === 'under';
   g.save(); g.globalAlpha *= a.alpha == null ? 1 : a.alpha;
+  // where each foot is: under the body, swinging along the way it faces
+  const ph = LEGS[a.gait] || LEGS.walk, stride = ({ stand: 0, walk: 0.35, trot: 0.55, gallop: 0.8, bound: 0.85 }[a.gait] || 0.35) * K.leg[0] * U;
+  const hipI = n - 2, shI = 1;
+  const legs = [[shI, -1, ph[2]], [shI, 1, ph[3]], [hipI, -1, ph[0]], [hipI, 1, ph[1]]].map(([i, side, off], j) => {
+    const p = sp[i], s = sideOf(sp, i);
+    let c = Math.sin((a.phase + off) * TAU), lift = Math.max(0, Math.cos((a.phase + off) * TAU));
+    // pawing the snow (an elk or a caribou digging for grass or lichen): one forefoot scrapes back and forth
+    if (a.paw && j === 1) { c = Math.sin((a.time || 0) * 7.5) * 0.9; lift = Math.max(0, Math.cos((a.time || 0) * 7.5)) * 0.6; }
+    const hind = i === hipI, len = K.leg[0] * U * (hind && K.hindBig ? K.hindBig : 1) * (a.sitting ? 0.5 : 1);
+    const rootK = under ? (hind ? 0.2 : 0.16) : 0.3;
+    const rx = X(p.x) + s.nx * side * W[i] * rootK, ry = Y(p.y) + s.ny * side * W[i] * rootK;
+    const reach = hind ? -0.25 * len : 0.3 * len;   // front feet land under the chin, hind ones under the hips
+    const swing = reach + c * (a.paw && j === 1 ? 0.35 * len : stride * 1.35 * (hind && K.hindBig ? 1.3 : 1)) + (hind && a.sitting ? 0.5 * len : 0);
+    const out = under ? (hind && K.hindBig ? 0.12 : 0.03) : hind && K.hindBig ? 0.22 : K.splay || 0.1;
+    const fx = rx + s.fx * swing + s.nx * side * len * out, fy = ry + s.fy * swing + s.ny * side * len * out;
+    return { rx, ry, fx, fy, lift, hind, len, s };
+  });
   // the shadow, a little off to the side, further when off the snow
-  const so = (0.5 + z * 0.9) * (K.d ? D * 2.6 : U);
-  g.save(); if (light.noShadow) g.globalAlpha = 0; g.translate(so * 0.9, so * 0.55); g.fillStyle = light.night ? 'rgba(10,20,40,.25)' : 'rgba(70,95,130,.2)';
-  outline(g, sp, W, X, Y); g.fill();
-  if (!a.dive) { outline(g, a.tail, K.tail.w.map(w => w * U), X, Y); g.fill(); }
-  g.restore();
+  if (under && !light.noShadow && !a.dive) shadowUnder(g, a, X, Y, U, D, W, legs, light, z);
+  else {
+    const so = (0.5 + z * 0.9) * (K.d ? D * 2.6 : U);
+    g.save(); if (light.noShadow) g.globalAlpha = 0; g.translate(so * 0.9, so * 0.55); g.fillStyle = light.night ? 'rgba(10,20,40,.25)' : 'rgba(70,95,130,.2)';
+    outline(g, sp, W, X, Y); g.fill();
+    if (!a.dive) { outline(g, a.tail, K.tail.w.map(w => w * U), X, Y); g.fill(); }
+    g.restore();
+  }
   if (a.dive > 0.5) { drawDive(g, a, X, Y, U, light.T || 0); g.restore(); return; }
   const soft = on => { if (on && K.line && !light.glow) { g.shadowColor = 'rgba(80,100,135,.45)'; g.shadowBlur = Math.max(2, 0.45 * D); g.shadowOffsetX = 0.08 * D; g.shadowOffsetY = 0.12 * D; } else { g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = g.shadowOffsetY = 0; } };
   const cx = X(sp[0].x), cy = Y(sp[0].y);
   g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy);
-  // legs: under the body, swinging along the way it faces
-  const ph = LEGS[a.gait] || LEGS.walk, stride = ({ stand: 0, walk: 0.35, trot: 0.55, gallop: 0.8, bound: 0.85 }[a.gait] || 0.35) * K.leg[0] * U;
-  const hipI = n - 2, shI = 1, legC = K.legC || K.shade, hoof = K.hoofC || K.shade;
-  [[shI, -1, ph[2]], [shI, 1, ph[3]], [hipI, -1, ph[0]], [hipI, 1, ph[1]]].forEach(([i, side, off]) => {
-    const p = sp[i], s = sideOf(sp, i), c = Math.sin((a.phase + off) * TAU), lift = Math.max(0, Math.cos((a.phase + off) * TAU));
-    const hind = i === hipI, len = K.leg[0] * U * (hind && K.hindBig ? K.hindBig : 1) * (a.sitting ? 0.5 : 1);
-    const rx = X(p.x) + s.nx * side * W[i] * 0.3, ry = Y(p.y) + s.ny * side * W[i] * 0.3;
-    const reach = hind ? -0.25 * len : 0.3 * len;   // front feet land under the chin, hind ones under the hips
-    const swing = reach + c * stride * 1.35 * (hind && K.hindBig ? 1.3 : 1) + (hind && a.sitting ? 0.5 * len : 0);
-    const out = hind && K.hindBig ? 0.22 : K.splay || 0.1, fx = rx + s.fx * swing + s.nx * side * len * out, fy = ry + s.fy * swing + s.ny * side * len * out;
-    // (the far legs in shade)
-    g.strokeStyle = legC; g.lineWidth = K.leg[1] * U * (1 - 0.3 * lift); g.lineCap = 'round';
+  // legs: under the body (it covers them but for what reaches past it)
+  const legC = K.legC || K.shade, hoof = K.hoofC || K.shade;
+  for (const L of legs) {
+    const { rx, ry, fx, fy, lift, hind, s } = L;
+    g.strokeStyle = legC; g.lineWidth = K.leg[1] * U * (1 - 0.3 * lift) * (under ? 0.85 : 1); g.lineCap = 'round';
     g.beginPath(); g.moveTo(rx, ry); g.lineTo(fx, fy); g.stroke();
-    if (K.legLow) { const [lc, f0, f1] = K.legLow; g.strokeStyle = lc; g.lineWidth = K.leg[1] * U * 0.8; g.beginPath(); g.moveTo(rx + (fx - rx) * f0, ry + (fy - ry) * f0); g.lineTo(rx + (fx - rx) * f1, ry + (fy - ry) * f1); g.stroke(); }
-    const hk = K.splay ? 0.8 : 1; g.fillStyle = hoof; g.beginPath(); g.ellipse(fx, fy, K.leg[1] * U * 0.55 * hk, K.leg[1] * U * (hind && K.hindBig ? 1.3 : 0.75) * hk, -Math.atan2(s.fx, s.fy), 0, TAU); g.fill();
-  });
+    if (K.legLow) { const [lc, f0, f1] = K.legLow; g.strokeStyle = lc; g.lineWidth = K.leg[1] * U * 0.8 * (under ? 0.85 : 1); g.beginPath(); g.moveTo(rx + (fx - rx) * f0, ry + (fy - ry) * f0); g.lineTo(rx + (fx - rx) * f1, ry + (fy - ry) * f1); g.stroke(); }
+    const hk = (K.splay ? 0.8 : 1) * (under ? 0.85 : 1); g.fillStyle = hoof; g.beginPath(); g.ellipse(fx, fy, K.leg[1] * U * 0.55 * hk, K.leg[1] * U * (hind && K.hindBig ? 1.3 : 0.75) * hk, -Math.atan2(s.fx, s.fy), 0, TAU); g.fill();
+  }
+  // snow flicked up by a pawing forefoot
+  if (a.paw && legs[1]) {
+    const L = legs[1], T = a.time || 0;
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    for (let k = 0; k < 4; k++) { const e = (T * 1.9 + k / 4) % 1; g.beginPath(); g.arc(L.fx - L.s.fx * e * L.len * 0.9 + L.s.nx * (k - 1.5) * 0.12 * L.len, L.fy - L.s.fy * e * L.len * 0.9 + L.s.ny * (k - 1.5) * 0.12 * L.len, Math.max(0.6, (0.09 + 0.06 * (1 - e)) * L.len), 0, TAU); g.fill(); }
+  }
   // the tail, behind the body
   if (K.tail.n > 2) {
     const tpts = [sp[n - 2], ...a.tail], tw = [K.tail.w[0] * 0.9, ...K.tail.w], TW = tw.map(w => w * U);
@@ -189,7 +223,8 @@ export function drawQuad(g, a, X, Y, U, light = {}) {
   const FC = K.furC || ['rgba(150,168,196,.32)', 'rgba(255,255,255,.75)'], FP = K.fur || [6, 0.35];
   fur(g, sp, W, X, Y, D, FC[0], FC[1], FP[0], FP[1]);
   g.restore();
-  if (K.patch) { const r = sp[n - 1], pg = g.createRadialGradient(X(r.x), Y(r.y), 0, X(r.x), Y(r.y), W[n - 1] * 0.55); pg.addColorStop(0, K.patch); pg.addColorStop(0.65, K.patch); pg.addColorStop(1, 'rgba(239,226,196,0)'); g.fillStyle = pg; g.beginPath(); g.arc(X(r.x), Y(r.y), W[n - 1] * 0.55, 0, TAU); g.fill(); }
+  // an elk's pale rump: a soft patch over the rump (from above it shows as a paler end, not a disc)
+  if (K.patch) { const r = sp[n - 1], q = sp[n - 2], cxp = X(r.x) * 0.8 + X(q.x) * 0.2, cyp = Y(r.y) * 0.8 + Y(q.y) * 0.2, R = W[n - 1] * (under ? 0.4 : 0.55), pg = g.createRadialGradient(cxp, cyp, 0, cxp, cyp, R); pg.addColorStop(0, K.patch); pg.addColorStop(under ? 0.35 : 0.65, K.patch); pg.addColorStop(1, 'rgba(239,226,196,0)'); g.fillStyle = pg; g.beginPath(); g.arc(cxp, cyp, R, 0, TAU); g.fill(); }
   if (K.pale) { // a caribou's pale shaggy mane and its white rump
     g.fillStyle = K.pale; g.beginPath(); g.ellipse(X(sp[0].x), Y(sp[0].y), W[0] * 0.62, W[0] * 0.62, 0, 0, TAU); g.fill();
     tufts(g, sp.slice(0, 3), W.slice(0, 3).map(w => w * 0.7), X, Y, D, K.pale, 0.38);
@@ -200,11 +235,33 @@ export function drawQuad(g, a, X, Y, U, light = {}) {
   drawHead(g, a, X, Y, U, D);
   g.restore();
 }
+// Its shadow from above with the legs 'under': thrown away from the sun (BEAST_LOOK.sun) as far as
+// it stands tall, body, head and tail; and each leg's own shadow, from its hoof on the snow out to
+// the body's shadow, so the stride shows on the snow as it walks.
+function shadowUnder(g, a, X, Y, U, D, W, legs, light, z) {
+  const K = a.K, sp = a.spine, sun = BEAST_LOOK.sun || { a: 0.55, k: 1 };
+  const tall = K.leg[0] * U * 0.95 + W[Math.floor(sp.length / 2)] * 0.25 + z * U * 0.9;
+  const k = Math.min(2.2, Math.max(0.6, sun.k)) * 1.05, ox = Math.sin(sun.a) * tall * k, oy = Math.cos(sun.a) * tall * k;
+  g.save();
+  g.fillStyle = light.night ? 'rgba(10,20,40,.25)' : 'rgba(70,95,130,.2)'; g.strokeStyle = g.fillStyle; g.lineCap = 'round';
+  // the legs' shadows first (under the body's, so one shade where they meet: drawn into one path)
+  g.beginPath();
+  for (const L of legs) { g.moveTo(L.fx, L.fy); g.lineTo(L.rx + ox * 0.92, L.ry + oy * 0.92); }
+  g.lineWidth = K.leg[1] * U * 0.8; g.stroke();
+  g.translate(ox, oy);
+  outline(g, sp, W, X, Y); g.fill();
+  outline(g, a.tail, K.tail.w.map(w => w * U), X, Y); g.fill();
+  const hs = sideOf(sp, 0), [hl, hw] = K.head;
+  g.beginPath(); g.ellipse(X(sp[0].x) + hs.fx * hl * U * 0.45, Y(sp[0].y) + hs.fy * hl * U * 0.45, hw * U * 0.42, hl * U * 0.5, -Math.atan2(hs.fx, hs.fy), 0, TAU); g.fill();
+  g.restore();
+}
 // the head: turned a little to look about; ears, eyes, a dark nose; whiskers, a ruff, antlers
 function drawHead(g, a, X, Y, U, D) {
   const K = a.K, sp = a.spine, hs = sideOf(sp, 0), hd = Math.atan2(hs.fx, hs.fy) + (a.look || 0) * (K.lookK || 1);
   const [hl, hw] = K.head, L = hl * U, H = hw * U;
   g.save(); g.translate(X(sp[0].x), Y(sp[0].y)); g.rotate(-hd);
+  // head down to the snow (grazing, or nosing for a scent): reaching on ahead, and seen end on, shorter
+  if (a.graze > 0) { g.translate(0, a.graze * L * 0.32); g.scale(1 - 0.06 * a.graze, 1 - 0.2 * a.graze); }
   // (in this frame +y is the way the head points; a deer's head nods with each step)
   if (K.nod && a.gait !== 'stand') g.translate(0, Math.sin(a.phase * TAU * 2) * K.nod * U);
   // antlers swept back over the neck go under the head (moose palms and elk beams); a caribou's over

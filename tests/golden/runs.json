@@ -3388,10 +3388,8 @@
   "score": 132,
   "medal": null,
   "events": {
-   "elk+visit": 1,
    "gate+last+made+streak": 132,
    "pivot": 1,
-   "visit+x": 1,
    "wobble": 1
   },
   "path": "6c823b6d"
@@ -3411,13 +3409,11 @@
   "score": 126,
   "medal": null,
   "events": {
-   "elk+visit": 1,
    "fall+hit": 1,
    "gate+last+made+streak": 127,
    "mode+pole+square": 25,
    "pivot": 6,
    "up": 1,
-   "visit+x": 1,
    "wobble": 1
   },
   "path": "77100955"
@@ -3467,7 +3463,6 @@
    "hard+land+zone": 2,
    "jump": 5,
    "pivot": 1,
-   "visit+x": 2,
    "wobble": 1
   },
   "path": "3a7af1fd"
@@ -3489,14 +3484,12 @@
   "events": {
    "bridge+narrow": 1,
    "creek+fall+hit": 2,
-   "elk+visit": 1,
    "flow": 1,
    "gate+last+made+streak": 110,
    "mode+pole+square": 30,
    "out": 1,
    "pivot": 9,
-   "up": 2,
-   "visit+x": 1
+   "up": 2
   },
   "path": "fc2ed293"
  },
@@ -3539,13 +3532,13 @@
    "bridge+narrow": 2,
    "cornice+jump": 2,
    "crest+jump": 5,
+   "elk+visit": 1,
    "gate+last+made+streak": 144,
    "hard+how+land+zone": 3,
    "hard+land+zone": 9,
    "jump": 5,
    "pivot": 5,
-   "skate": 2,
-   "visit+x": 1
+   "skate": 2
   },
   "path": "1f8516f7"
  },
@@ -3613,10 +3606,10 @@
   "medal": null,
   "events": {
    "crest+jump": 1,
+   "elk+visit": 1,
    "gate+last+made+streak": 134,
    "hard+land+zone": 1,
-   "pivot": 2,
-   "visit+x": 1
+   "pivot": 2
   },
   "path": "e3c01601"
  },
@@ -3636,12 +3629,12 @@
   "medal": null,
   "events": {
    "crest+jump": 1,
+   "elk+visit": 1,
    "gate+last+made+streak": 132,
    "hard+land+zone": 1,
    "hit+stumble+wobble": 1,
    "mode+pole+square": 41,
-   "pivot": 10,
-   "visit+x": 1
+   "pivot": 10
   },
   "path": "cb2c76d9"
  },
@@ -3763,8 +3756,7 @@
    "hard+how+land+zone": 5,
    "hard+land+zone": 12,
    "jump": 5,
-   "pivot": 4,
-   "visit+x": 2
+   "pivot": 4
   },
   "path": "8f02926f"
  },
@@ -3792,8 +3784,7 @@
    "mode+pole+square": 25,
    "out": 1,
    "pivot": 15,
-   "up": 1,
-   "visit+x": 1
+   "up": 1
   },
   "path": "2c82069e"
  },
@@ -3837,7 +3828,8 @@
   "events": {
    "bridge+narrow": 1,
    "gate+last+made+streak": 131,
-   "pivot": 1
+   "pivot": 1,
+   "visit+x": 1
   },
   "path": "3d5acd2c"
  },
@@ -3860,7 +3852,8 @@
    "gate+last+made+streak": 103,
    "mode+pole+square": 22,
    "out": 1,
-   "up": 1
+   "up": 1,
+   "visit+x": 1
   },
   "path": "3aeedeb0"
  },
@@ -3932,8 +3925,7 @@
    "bend+hit+wobble": 1,
    "gate+last+made+streak": 23,
    "mode+pole+square": 3,
-   "out": 1,
-   "visit+x": 1
+   "out": 1
   },
   "path": "ba1a4a9c"
  },
@@ -3984,7 +3976,9 @@
    "hard+land+zone": 8,
    "jump": 2,
    "pivot": 7,
-   "up": 1
+   "up": 1,
+   "visit+x": 1,
+   "visit": 1
   },
   "path": "e7ca8fad"
  },
@@ -4011,7 +4005,8 @@
    "mode+pole+square": 13,
    "out": 1,
    "pivot": 4,
-   "up": 1
+   "up": 1,
+   "visit+x": 1
   },
   "path": "5392d663"
  },

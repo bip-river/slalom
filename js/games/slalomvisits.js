@@ -19,6 +19,8 @@
 import { clamp } from '../core/util.js';
 import { lightOpen, dayN, FREE_RIDE } from './slalomhill.js';
 import { IMPACT, hitAnimal } from './slalomimpact.js';
+import { WILDLIFE, memberAt, setRare } from './slalomwildlife.js';
+import { foxArrive, foxLife, keepClear as keepBodyClear } from './slalomcompany.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const r1 = v => Math.round(v * 10) / 10;
@@ -45,6 +47,9 @@ export const VISITS = {
   hut: { on: true, from: 100, gap: 200, chance: 0.6, dark: 0.55 },
   stash: { on: true, from: 80, gap: 400, chance: 0.6, slow: 0.92, bonus: 2 },
 };
+// (Jack, 2026-12-18: the fox the rarest of all, everything else rarer than it was: how often each
+// comes is set in minutes of skiing, slalomwildlife.js RARE)
+setRare(null, VISITS);
 // the groomer's size against its first plan (blade 9.2 across, 12 long): drawn and run into alike
 // (1.8: its blade 16.6 across, wider than any gate on the Open hill past Black)
 export const CAT_SIZE = 1.8;
@@ -105,20 +110,43 @@ const PLACE = {
       if (!plainGate(a) || !plainGate(b)) continue;
       const y = (a.y + b.y) / 2, h = hintAt(P, y), h0 = hintAt(P, y - D);
       if (!h || !h0 || y - D < S.y + 20 || !open(S, y - 30, y + 20)) continue;
-      const elk = hash(s * 0.9 + k) < M.herd, n = elk ? 3 + Math.floor(hash(s + k * 3) * 2) : 1, sp = elk ? 8 * DEER.elk : 5.5, walk = M.walk * (elk ? 1.25 : 1);
+      const elk = hash(s * 0.9 + k) < M.herd, life = WILDLIFE.on;
+      // a cow moose now and then has her calf with her (life-like: slalomwildlife.js)
+      const calf = !elk && life && hash(s * 1.7 + k) < 0.35;
+      const n = elk ? 3 + Math.floor(hash(s + k * 3) * 2) : calf ? 2 : 1, sp = elk ? 8 * DEER.elk : 5.5, walk = M.walk * (elk ? 1.25 : 1);
       const dir = hash(s * 1.3 + k) < 0.5 ? 1 : -1, len = sp * (n - 1), T = h.t - h0.t;
       // across just ahead of the hint line (the last of them 10 past it as it comes by), or not yet there
-      const ahead = hash(s * 2.9 + k) < 0.55, X = ahead ? h.x + dir * (12 + len) : h.x - dir * 17;
-      const it = { kind: 'moose', x0: r1(X - dir * walk * T), y: r1(y), y0: y - 30, y1: y + 20, dir, walk, n, sp, elk, trig: r1(y - D), t0: null, seed: k };
+      const ahead = hash(s * 2.9 + k) < 0.55;
+      let it;
+      if (life) {
+        // its own way across, laid out from the seed: where its leader and its last are as the hint line comes by
+        it = { kind: 'moose', y: r1(y), y0: y - 30, y1: y + 20, dir, walk, n, sp, elk, calf, trig: r1(y - D), t0: null, seed: k, T: r1(T), dur: Math.ceil(T + 70), track: 1, ox: 0, oy: 0 };
+        const L = memberAt(it, 0, T);
+        let back = 0;
+        for (let m = 1; m < n; m++) { const q = memberAt(it, m, T); back = Math.max(back, (L.x - q.x) * dir); }
+        const X = ahead ? h.x + dir * (12 + back) : h.x - dir * 17;
+        it.ox = r1(X - L.x); it.oy = r1(y - L.y);
+      } else {
+        const X = ahead ? h.x + dir * (12 + len) : h.x - dir * 17;
+        it = { kind: 'moose', x0: r1(X - dir * walk * T), y: r1(y), y0: y - 30, y1: y + 20, dir, walk, n, sp, elk, trig: r1(y - D), t0: null, seed: k };
+      }
       // check it against the hint line, the whole way across
       let ok = true;
       for (const q of P) { if (q[1] < y - 40 || q[1] > y + 30) continue; for (const m of herd(it, q[2] - h0.t)) if (onDeer(it, m, q[0], q[1], 4)) ok = false; }
       // and never through a gate's flags (they'd stand in them, or walk through the flags drawn
       // standing up from the pole's foot), the whole time they're in sight
-      const poles = S.gates.filter(g => Math.abs(g.y - y) < 30).flatMap(g => g.kind === 'single' ? [[g.pole, g.y]] : g.kind === 'closed' ? [[g.x, g.y - g.h / 2], [g.x, g.y + g.h / 2]] : [g, g.alt, g.alt2].filter(Boolean).flatMap(o => [o.x - o.w / 2, o.x + o.w / 2]).map(x => [x, g.y]));
-      for (let t = 0; ok && t < T + 120 / walk; t += 0.25) for (const m of herd(it, t)) if (m.x > -5 && m.x < 105 && poles.some(([px, py]) => Math.abs(m.x - px) < 5.5 && m.y > py - 8.5 && m.y < py + 3)) ok = false;
+      const poles = S.gates.filter(g => Math.abs(g.y - y) < 40).flatMap(g => g.kind === 'single' ? [[g.pole, g.y]] : g.kind === 'closed' ? [[g.x, g.y - g.h / 2], [g.x, g.y + g.h / 2]] : [g, g.alt, g.alt2].filter(Boolean).flatMap(o => [o.x - o.w / 2, o.x + o.w / 2]).map(x => [x, g.y]));
+      let x0 = 1e9, x1 = -1e9, ya = y - 6, yb = y + 10;
+      for (let t = 0; ok && t < T + 120 / walk; t += 0.25) for (const m of herd(it, t)) {
+        if (m.x > -5 && m.x < 105) {
+          if (life ? poles.some(([px, py]) => onDeer(it, m, px, py, 1.5) || onDeer(it, m, px, py - 4, 1)) : poles.some(([px, py]) => Math.abs(m.x - px) < 5.5 && m.y > py - 8.5 && m.y < py + 3)) ok = false;
+          x0 = Math.min(x0, m.x); x1 = Math.max(x1, m.x);
+          if (life) { ya = Math.min(ya, m.y - 6); yb = Math.max(yb, m.y + 8); }
+        }
+      }
       if (!ok) continue;
-      clearZone(S, [Math.min(it.x0, X) - 8, Math.max(it.x0, X) + 8, y - 6, y + 10]);
+      if (life) { it.y0 = Math.min(it.y0, ya - 20); it.y1 = Math.max(it.y1, yb + 10); }
+      clearZone(S, life ? [x0 - 8, x1 + 8, ya, yb] : [Math.min(it.x0, it.x0 + dir * walk * T) - 8, Math.max(it.x0, it.x0 + dir * walk * T) + 8, y - 6, y + 10]);
       return it;
     }
     return null;
@@ -190,8 +218,14 @@ const PLACE = {
 // take pad? Its footprint: rump to nose along the way it walks, and its depth across.
 export const FAUNA = { m: 4.2 };
 export const DEER = { moose: 1.8, elk: 1.55 };
+// (one walking its own way: along the way it faces, m.h; a calf smaller)
 function onDeer(it, m, x, y, pad) {
-  const k = FAUNA.m, along = (x - m.x) * it.dir;
+  const k = FAUNA.m * (it.calf && m.i > 0 ? 0.68 : 1);
+  if (m.h != null && !m.react) {
+    const c = Math.cos(m.h), sn = Math.sin(m.h), dx = x - m.x, dy = y - m.y, along = dx * c + dy * sn, across = -dx * sn + dy * c;
+    return along > -1.2 * k - 0.6 - pad && along < (it.elk ? 2.0 : 2.15) * k + 0.4 + pad && Math.abs(across) < 0.5 * k + 0.9 + pad;
+  }
+  const along = (x - m.x) * it.dir;
   return along > -1.2 * k - 0.6 - pad && along < (it.elk ? 2.0 : 2.15) * k + 0.4 + pad && Math.abs(y - m.y) < 0.5 * k + 0.9 + pad;
 }
 // the herd where they are t seconds after setting off (one she's hit goes its own way: react)
@@ -199,7 +233,9 @@ function herd(it, t) {
   const out = [];
   for (let i = 0; i < it.n; i++) {
     const R = it.react && it.react[i];
-    out.push(R ? { x: R.x, y: R.y, react: R } : { x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.6 * DEER.elk * (i % 2 ? 1 : -1) });
+    if (R) out.push({ x: R.x, y: R.y, react: R, i });
+    else if (it.track) { const p = memberAt(it, i, Math.max(0, t)); out.push({ x: it.ox + p.x, y: it.oy + p.y, h: p.h, act: p.act, v: p.v, s: p.s, i, vx: Math.cos(p.h) * p.v, vy: Math.sin(p.h) * p.v }); }
+    else out.push({ x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.6 * DEER.elk * (i % 2 ? 1 : -1), i });
   }
   return out;
 }
@@ -312,8 +348,14 @@ export function visitStep(S, dt, ev, sim) {
     if (at >= V.next.fox && (S.streak || 0) >= fx.streak) {
       if (hash(S.seed * 2.7 + at) < fx.chance) {
         const side = S.x < 50 ? 1 : -1;
-        V.items.push({ kind: 'fox', x: r1(side < 0 ? -6 : 106), y: r1(S.y - 4), vx: 0, vy: S.speed, side, until: at + fx.gates, phase: 'run', gait: 0, y0: S.y, y1: S.y, seed: at });
-        ev.push({ visit: 'fox' });
+        if (WILDLIFE.on) {
+          // life-like: she comes on it ahead, about its own business; it watches, then runs with her a few gates
+          const view = { top: S.y - 25, bottom: S.y + 75 }, body = foxArrive({ view }, S, 'redfoxH');
+          if (body) { V.items.push({ kind: 'fox', body, dust: [], view, x: body.x, y: body.y, side: body.side, until: at + fx.gates, y0: body.y, y1: body.y, seed: at }); ev.push({ visit: 'fox' }); }
+        } else {
+          V.items.push({ kind: 'fox', x: r1(side < 0 ? -6 : 106), y: r1(S.y - 4), vx: 0, vy: S.speed, side, until: at + fx.gates, phase: 'run', gait: 0, y0: S.y, y1: S.y, seed: at });
+          ev.push({ visit: 'fox' });
+        }
       }
       V.next.fox = at + Math.round(fx.gap * (1 + hash(S.seed + at * 0.29)));
     }
@@ -387,7 +429,7 @@ function shy(S, it, dt) {
 // from where she is now, not only where she was.
 export function foxClear(S, dt) {
   if (!FOX_ROOM.on || !S.visits || S.planner) return;
-  for (const it of S.visits.items) if (it.kind === 'fox' && !it.gone) keepClear(S, it, dt);
+  for (const it of S.visits.items) if (it.kind === 'fox' && !it.gone) { if (it.body) { if (!it.body.dive) keepBodyClear(it.body, S); } else keepClear(S, it, dt); }
 }
 
 const STEP = {
@@ -399,6 +441,16 @@ const STEP = {
     return null;
   },
   fox(S, it, dt, ev, at) {
+    if (it.body) {
+      // life-like (slalomcompany.js foxLife): runs with her till it's run its gates, or she falls, or a bear
+      const f = it.body;
+      foxLife(it, f, S, dt, { x: S.down > 0 ? 0 : S.vx || 0, y: S.down > 0 ? 0 : S.speed || 0 }, { chase: 1, until: () => at > it.until || S.down > 0 || !!S.bear });
+      it.x = f.x; it.y = f.y; it.y0 = it.y1 = f.y;
+      for (const d of it.dust) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.97; d.vy *= 0.97; }
+      it.dust = it.dust.filter(d => d.age < d.life);
+      if (f.gone) it.gone = true;
+      return null;
+    }
     // (it reads where you're going, not only where you are: FOX_ROOM.ahead seconds of your sideways speed)
     const lead = S.x + (FOX_ROOM.on ? S.vx * FOX_ROOM.ahead : 0);
     let want = it.phase === 'run' ? { x: clamp(lead + it.side * 14, 5, 95), y: S.y + 1 + 2.5 * Math.sin(S.time * 1.3 + it.seed) } : { x: it.side * 140 + 50, y: it.y + 30 };
@@ -441,8 +493,8 @@ const STEP = {
       const kind = it.elk ? 'elk' : 'moose';
       if (!IMPACT.on || !IMPACT.animals.on) return { knock: { x: m.x, y: m.y }, kind };
       // where she hit it, how fast and how hard (slalomimpact.js): it flinches, staggers or goes down
-      const k = FAUNA.m, mid = { x: m.x + it.dir * 0.45 * k, y: m.y };
-      const r = hitAnimal(S, kind, mid, ev, { vx: m.react ? 0 : it.dir * it.walk, vy: 0.7, dir: it.dir, len: 1.7 * k });
+      const k = FAUNA.m, c = m.h != null ? Math.cos(m.h) : it.dir, mid = { x: m.x + c * 0.45 * k, y: m.y + (m.h != null ? Math.sin(m.h) * 0.45 * k : 0) };
+      const r = hitAnimal(S, kind, mid, ev, { vx: m.react ? 0 : m.vx != null ? m.vx : it.dir * it.walk, vy: m.vy != null ? m.vy : 0.7, dir: it.dir, len: 1.7 * k });
       startReact(S, it, i, m, r.animal);
       return r.fall ? { knock: { x: m.x, y: m.y }, kind, fall: r } : null;
     }

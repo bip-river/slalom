@@ -160,6 +160,7 @@ const FILES = [
   'js/games/slalomvisits.js',
   'js/games/slalomwild.js',
   'js/games/slalomwildart.js',
+  'js/games/slalomwildlife.js',
   'js/games/slalomwildsound.js',
   'js/games/slalomwork.js',
   'js/guides/index.js',

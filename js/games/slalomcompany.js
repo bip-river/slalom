@@ -1,6 +1,6 @@
 // A Free ride's company (Jack, 2026-12-17, from the Zen sketch): an arctic fox that comes now and
-// then and runs with her for a while, snowshoe hares, a few caribou in file, a snowy owl gliding
-// across, a pair of ravens circling high; the little things on the snow (slalomdecor.js); and after
+// then and runs with her for a while, snowshoe hares, a few caribou, a snowy owl gliding across;
+// the little things on the snow (slalomdecor.js); and after
 // dark a faint moonlit look of their own over the night's shade, so a white fox on white snow can
 // still be followed away from her lamp. Free ride only (FREE_RIDE in slalomhill.js), and only to
 // look at: nothing here touches the run. They keep clear of her: none runs over or under her.
@@ -8,13 +8,21 @@
 // Each animal is a spine that follows its head, so it bends through a turn; its legs step in the
 // gait of its kind for its speed (slalombeast.js draws them). Sizes in hill units (the skier is
 // about 3 across), drawn LOOK.size times true to life so they read on a phone. Heading 0 = straight
-// down the hill. The fox's ways with her: trotting beside, running on ahead and glancing back,
-// crossing in front of her (well ahead) to her other side, and now and then hearing a vole under
-// the snow, stopping, leaping and diving in headfirst, then galloping to catch up.
+// down the hill.
+//
+// (Jack, 2026-12-18: no ravens; the fox the rarest of all, the rest rarer than they were; the fox
+// "robotic", its tail over her now and then; the caribou rigid. Now: each kind comes on its own
+// clock, in minutes (slalomwildlife.js RARE). The fox is an encounter, not a leash (foxStep): she
+// comes on it off to one side, mousing, sitting or trotting about its own business; it watches her
+// come; then, as often as not, it springs after her and gallops alongside a little way, surging and
+// dropping back, never over or under her, tail and all, until it tires, stops and watches her go.
+// Caribou walk each at its own pace, loosely, stopping to paw through the snow for lichen, heads
+// coming up to watch her, trotting off if she comes close.)
 
 import { BEASTS, BIRDS, drawQuad, drawBird, birdShadow, drawPrints } from './slalombeast.js';
 import { decorIn, drawDecor } from './slalomdecor.js';
 import { FREE_RIDE, inPatch } from './slalomhill.js';
+import { WILDLIFE, setRare, vn } from './slalomwildlife.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,8 +33,14 @@ const rand = (a, b) => a + Math.random() * (b - a);
 // come (hill units, from her middle to any point of its spine or head); fox: how long it stays
 // with her and how long it's gone (seconds; 'visits' = now and then), and when it first comes;
 // gap: seconds between the company's visits ('some' = now and then); firstAt: the first.
-export const COMPANY = { size: 1.5, clear: 4.5, fox: { visits: { first: [12, 30], stay: [25, 45], gone: [50, 90] }, stays: { first: [3, 6], stay: [70, 140], gone: [14, 26] } },
-  gap: { often: [10, 22], some: [35, 70], none: [1e9, 1e9] }, firstAt: 10 };
+// every: (set from slalomwildlife.js RARE) seconds on average between visits of each kind, and
+// foxEvery the fox's; room: how much snow any part of an animal leaves between it and her skis
+// (nose to tail tip), in hill units. (fox.visits / gap: as through 0.29.0, with WILDLIFE off)
+export const COMPANY = { size: 1.5, clear: 4.5, room: 2, fox: { visits: { first: [12, 30], stay: [25, 45], gone: [50, 90] }, stays: { first: [3, 6], stay: [70, 140], gone: [14, 26] } },
+  gap: { often: [10, 22], some: [35, 70], none: [1e9, 1e9] }, firstAt: 10, every: null, foxEvery: 1800 };
+setRare(null, null, COMPANY);
+// (an often company comes three times as often)
+const OFTEN = { often: 1 / 3, some: 1, none: Infinity };
 
 export const companyOn = S => !!(S && S.mode === 'open' && S.free && FREE_RIDE.on);
 // how dark for the animals, 0 by day to 1 at night
@@ -38,13 +52,21 @@ function worldOf(S) {
   let W = WORLDS.get(S);
   if (!W) {
     const F = COMPANY.fox[FREE_RIDE.fox];
-    W = { t: 0, fox: null, foxAt: F ? rand(...F.first) : Infinity, awayAt: 0, list: [], nextAt: COMPANY.firstAt, dust: [], shown: [], view: null, px: S.x, py: S.y, vx: 0, vy: 0 };
+    W = { t: 0, fox: null, foxAt: F ? rand(...F.first) : Infinity, awayAt: 0, list: [], nextAt: COMPANY.firstAt, dust: [], shown: [], view: null, px: S.x, py: S.y, vx: 0, vy: 0, at: {} };
+    // (life-like: each kind on its own clock, the fox seldom; the first of each some way into the ride)
+    if (WILDLIFE.on && F) W.foxAt = COMPANY.foxEvery * rand(0.25, 1.4);
     WORLDS.set(S, W);
   }
   return W;
 }
 // (for tests and the preview)
 export const companyOf = S => WORLDS.get(S) || null;
+// bring one now (the options page and the tests): 'fox' or a kind of the company
+export function bring(S, kind) {
+  const W = worldOf(S);
+  if (kind === 'fox') { if (W.fox) W.fox.gone = true; W.fox = null; W.foxAt = W.t; return; }
+  W.want = kind;
+}
 
 // ---------- a four-legged body ----------
 function makeQuad(kind, x, y, heading) {
@@ -111,7 +133,46 @@ function avoid(a, S, h, look = 7) {
   return h;
 }
 // never over or under her: any body that comes too near is set aside, away from her
-function keepClear(a, S) {
+// (life-like, WILDLIFE.on: every part of it, nose to tail tip, against her skis and poles, as a
+// segment along the way she's going: Jack, 2026-12-18, "the fox tail still overlaps the skier")
+const SKIS = { back: 4.6, front: 5.5, half: 2.2 };
+function skiSeg(S) {
+  const vx = S.down > 0 ? 0 : S.vx || 0, vy = Math.max(20, S.speed || 0), d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d;
+  return [S.x - ux * SKIS.back, S.y - uy * SKIS.back, S.x + ux * SKIS.front, S.y + uy * SKIS.front];
+}
+function nearOnSeg(px, py, q) {
+  const dx = q[2] - q[0], dy = q[3] - q[1], L = dx * dx + dy * dy || 1, t = clamp(((px - q[0]) * dx + (py - q[1]) * dy) / L, 0, 1);
+  return [q[0] + dx * t, q[1] + dy * t];
+}
+// the parts of a body: [x, y, r] for its nose, each point of its spine and each of its tail
+export function bodyParts(a) {
+  const K = a.K, sp = a.spine, z = a.sc || 1, out = [];
+  const fx = sp[0].x - sp[1].x, fy = sp[0].y - sp[1].y, fl = Math.hypot(fx, fy) || 1;
+  out.push([sp[0].x + fx / fl * K.head[0] * z * 0.95, sp[0].y + fy / fl * K.head[0] * z * 0.95, K.head[1] * z * 0.4]);
+  sp.forEach((p, i) => out.push([p.x, p.y, K.widths[i] * z * 0.5]));
+  a.tail.forEach((p, i) => out.push([p.x, p.y, K.tail.w[i] * z * 0.5]));
+  return out;
+}
+export function bodyGap(a, S) {
+  const q = skiSeg(S);
+  let gap = Infinity, at = null;
+  for (const [x, y, r] of bodyParts(a)) { const [nx, ny] = nearOnSeg(x, y, q), d = Math.hypot(x - nx, y - ny) - r - SKIS.half; if (d < gap) { gap = d; at = [x, y, nx, ny]; } }
+  return { gap, at };
+}
+export function keepClear(a, S) {
+  if (WILDLIFE.on) {
+    const room = COMPANY.room;
+    for (let k = 0; k < 6; k++) {
+      const { gap, at } = bodyGap(a, S);
+      if (gap >= room) return;
+      let ux = at[0] - at[2], uy = at[1] - at[3]; const L = Math.hypot(ux, uy);
+      if (L < 1e-3) { ux = Math.sign(a.x - S.x) || 1; uy = 0; } else { ux /= L; uy /= L; }
+      const push = room - gap + 0.01;
+      a.x += ux * push; a.y += uy * push;
+      for (const p of [...a.spine, ...a.tail]) { p.x += ux * push; p.y += uy * push; }
+    }
+    return;
+  }
   const R = COMPANY.clear + 0.01, sp = a.spine;
   for (let k = 0; k < 4; k++) {
     const h = { x: sp[0].x + (sp[0].x - sp[1].x) * 1.6, y: sp[0].y + (sp[0].y - sp[1].y) * 1.6 };
@@ -156,7 +217,17 @@ export function companyStep(S, dt) {
   if (!v) return ev;
   // the fox
   const F = COMPANY.fox[FREE_RIDE.fox];
-  if (F) {
+  if (F && WILDLIFE.on) {
+    // seldom, and then an encounter (foxLife)
+    if (!W.fox && W.t > W.foxAt) {
+      W.fox = foxArrive(W, S, 'fox');
+      if (W.fox) { W.foxAt = Infinity; ev.push({ tick: 'fox' }); } else W.foxAt = W.t + 0.5;
+    }
+    if (W.fox) {
+      foxLife(W, W.fox, S, dt, { x: W.vx, y: W.vy }, { chase: 0.7 });
+      if (W.fox.gone) { W.fox = null; W.foxAt = W.t + COMPANY.foxEvery * rand(0.5, 1.5) * (FREE_RIDE.fox === 'stays' ? 1 / 30 : 1); }
+    }
+  } else if (F) {
     if (!W.fox && W.t > W.foxAt) {
       const side = Math.random() < 0.5 ? -1 : 1;
       W.fox = makeQuad('fox', side < 0 ? -6 : 106, S.y + 18, side < 0 ? 1.2 : -1.2);
@@ -166,12 +237,23 @@ export function companyStep(S, dt) {
     }
     if (W.fox) foxStep(W, W.fox, S, F, dt, ev);
   }
-  // the company, now and then
-  if (W.t > W.nextAt && W.list.length < 3) {
+  // the company: each kind on its own clock (life-like), or now and then any of them
+  const kinds = (FREE_RIDE.animals || []).filter(k => BEASTS[k] || BIRDS[k]);
+  if (WILDLIFE.on) {
+    const f = OFTEN[FREE_RIDE.company] ?? 1;
+    for (const k of kinds) {
+      const every = ((COMPANY.every && COMPANY.every[k]) || 600) * f;
+      if (W.at[k] == null) W.at[k] = every * rand(0.3, 1.3);
+      if ((W.t > W.at[k] || W.want === k) && W.list.length < 3) {
+        spawn(W, S, k); ev.push({ tick: 'animals', kind: k });
+        W.at[k] = W.t + every * rand(0.5, 1.5);
+        if (W.want === k) W.want = null;
+      }
+    }
+  } else if ((W.t > W.nextAt || W.want) && W.list.length < 3) {
     const [a, b] = COMPANY.gap[FREE_RIDE.company] || COMPANY.gap.some;
     W.nextAt = W.t + rand(a, b);
-    const kinds = (FREE_RIDE.animals || []).filter(k => BEASTS[k] || BIRDS[k]);
-    if (kinds.length) { const k = kinds[Math.floor(Math.random() * kinds.length)]; spawn(W, S, k); ev.push({ tick: 'animals', kind: k }); }
+    if (kinds.length) { const k = W.want && kinds.includes(W.want) ? W.want : kinds[Math.floor(Math.random() * kinds.length)]; W.want = null; spawn(W, S, k); ev.push({ tick: 'animals', kind: k }); }
   }
   for (const c of W.list) visitorStep(W, c, S, dt);
   W.list = W.list.filter(c => !c.gone);
@@ -253,6 +335,96 @@ function foxStep(W, f, S, F, dt, ev) {
   // left far behind (after a dive): it gallops back from nearer
   if (f.y < S.y - 40 && f.mode !== 'away') { const d = S.y - 30 - f.y; f.y += d; for (const p of [...f.spine, ...f.tail]) p.y += d; }
 }
+// ---------- the fox, as a fox (life-like) ----------
+// She comes on it ahead and off to one side, about its own business: mousing (crouched, head
+// cocked, listening, then a high pounce and a dive headfirst into the snow), sitting, or trotting
+// along nose down. It watches her come. Then, as often as not (o.chase), it springs up and gallops
+// after her and alongside a little way, out to its own side (never across her), surging ahead and
+// dropping back, round the trees, until it tires, slows, stops and watches her go, then trots off.
+// If she comes straight at it, it bolts. H: what holds its world (view, dust); vS: her velocity.
+// kind: 'fox' (the arctic fox) or 'redfoxH' (the game's red fox, Scored).
+export const FOX_LIFE = { max: 72, near: 40, chase: [5, 10] };
+export function foxArrive(H, S, kind = 'fox', o = {}) {
+  const v = H.view;
+  if (!v) return null;
+  for (const side of Math.random() < 0.5 ? [-1, 1] : [1, -1]) {
+    const x = clamp(S.x + side * rand(15, 26), 6, 94), y = v.bottom + rand(2, 8);
+    if (Math.abs(x - S.x) < 12) continue;
+    if ((S.obs || []).some(t => Math.hypot(t.x - x, t.y - y) < (t.r || 2) + 6)) continue;
+    const act = o.act || ['mouse', 'sit', 'trot', 'mouse'][Math.floor(Math.random() * 4)];
+    const h = act === 'trot' ? side * rand(0.9, 2.0) : rand(-2.6, 2.6);
+    const f = makeQuad(kind, x, y, h);
+    Object.assign(f, { mode: 'spot', act, side, modeT: 0, alpha: 1, surge: 0, surgeTo: 0, surgeAt: 0, sniff: 0 });
+    if (act === 'trot') f.speed = 7;
+    return f;
+  }
+  return null;
+}
+// (the head turned to her, as far as a neck turns)
+function lookAtHer(f, S, most = 1.3) {
+  const ang = Math.atan2(S.x - f.x, S.y - f.y);
+  f.lookT = 1; f.lookTo = clamp(angDiff(f.heading, ang), -most, most);
+}
+export function foxLife(H, f, S, dt, vS, o = {}) {
+  const L = FOX_LIFE, v = H.view || { top: S.y - 30, bottom: S.y + 80 };
+  f.modeT += dt;
+  const t = f.modeT, dS = Math.hypot(f.x - S.x, f.y - S.y);
+  const want = (m, dur = 0) => { f.mode = m; f.modeT = 0; f.dur = dur; f.sitting = 0; f.graze = 0; f.leap = 0; if (!f.dive) f.z = 0; };
+  let h = f.heading, sp = 0, turn = 3;
+  if (f.mode === 'spot') {
+    // about its own business till she's near
+    if (f.act === 'trot') { sp = 7 + 2 * vn(t / 2, f.i); h = f.heading + vn(t / 1.7, f.i + 3) * 0.6 * dt * 3; f.graze = vn(t / 1.3, f.i + 9) > 0.1 ? 0.7 : 0; }
+    else if (f.act === 'sit') { f.sitting = 0.9; }
+    else {
+      // mousing: crouched and listening, head cocked one way then the other; then the pounce
+      if (t < 1.4 || f.pounced) { f.sitting = 0.4; f.lookT = 1; f.lookTo = Math.sin(t * 2.2) * 0.45; f.graze = 0.5; }
+      else if (t < 2.2) { f.sitting = 0; f.graze = 0; f.leap = 1; f.z = Math.sin((t - 1.4) / 0.8 * Math.PI) * 3.2; sp = 8; if (f.speed < 6) f.speed = 7; }
+      else if (t < 3.6) { if (!f.dive) { f.dive = 1; f.z = 0; f.leap = 0; burst(H, f.x, f.y, 24); } }
+      else { if (f.dive) { f.dive = 0; burst(H, f.x, f.y, 10); } f.pounced = 1; f.modeT = 0.2; }
+    }
+    if (!f.dive && dS < L.near && S.y < f.y + 4) lookAtHer(f, S);
+    // she's here: it bolts if she's coming straight at it; else it follows her, or it doesn't
+    if (!f.dive && Math.abs(S.x - f.x) < 9 && f.y - S.y < 22 && f.y > S.y) { f.side = Math.sign(f.x - S.x) || f.side; want('flee', rand(0.9, 1.4)); }
+    else if (!f.dive && f.y - S.y < 10) { f.side = Math.sign(f.x - S.x) || f.side; if (Math.random() < (o.chase ?? 0.7)) want('chase', o.until ? 1e9 : rand(...L.chase)); else want('watch', rand(1.4, 2.6)); }
+  } else if (f.mode === 'chase') {
+    // beside her, out on its own side: in and out a little, surging on ahead and falling back
+    if (W_t(f) > f.surgeAt) { f.surgeAt = W_t(f) + rand(1.6, 3.4); f.surgeTo = [9, -7, 0, 3, -3][Math.floor(Math.random() * 5)]; }
+    f.surge += (f.surgeTo - f.surge) * Math.min(1, dt * 1.3);
+    const dx = 12.5 + 3.5 * vn(t / 2.2, f.i + 1), dy = 2.5 * vn(t / 2.9, f.i + 5) + f.surge;
+    let tx = S.x + f.side * dx, ty = S.y + dy;
+    // no room out on its side: it runs on behind her, in her tracks a little off to its side
+    if (tx < 5 || tx > 95) { tx = clamp(S.x + f.side * 6, 4, 96); ty = S.y - 17; }
+    const vx = vS.x * 0.5 + (tx - f.x) * 1.6, vy = vS.y + (ty - f.y) * 1.2;
+    h = avoid(f, S, Math.atan2(vx, vy)); sp = clamp(Math.hypot(vx, vy), 0, L.max); turn = f.speed > 30 ? 2.4 : 3.5;
+    // tired out, or she's too quick for it
+    const done = o.until ? o.until() : t > f.dur;
+    if (done || (f.y < S.y - 26 && vS.y > L.max * 0.9)) want('tire');
+    if (dS < 40 && Math.random() < dt * 0.6) lookAtHer(f, S, 0.7);
+  } else if (f.mode === 'tire') {
+    // slowing to a trot and a walk, edging off away from her line
+    h = f.heading + clamp(angDiff(f.heading, f.side * 1.4), -0.6, 0.6) * dt * 2; sp = f.speed * Math.max(0, 1 - dt * 1.6);
+    if (f.speed < 5) want('watch', rand(1.4, 3));
+  } else if (f.mode === 'flee') {
+    // away from her, out to its side and up the hill a little, at a gallop
+    h = f.side * 2.0; sp = 40; turn = 6;
+    if (t > f.dur) want('watch', rand(1.2, 2.4));
+  } else if (f.mode === 'watch') {
+    // stands, then sits, watching her go
+    sp = 0; if (t > 0.6) f.sitting = 0.85;
+    lookAtHer(f, S, 1.5);
+    if (t > f.dur) want('leave');
+  } else if (f.mode === 'leave') {
+    // trots off about its business, nose down now and then
+    h = f.heading + clamp(angDiff(f.heading, f.side * 1.9), -1, 1) * dt * 2; sp = 9; f.graze = vn(t / 1.3, f.i + 4) > 0.3 ? 0.6 : 0;
+  }
+  if (!f.dive) stepQuad(f, dt, h, sp, turn);
+  else { f.t += dt; f.time = f.t; }
+  f.alpha = Math.min(1, f.alpha + dt * 2);
+  if (!f.dive) keepClear(f, S);
+  // out of sight behind her, or off the side: gone
+  if (f.y < v.top - 18 || f.x < -18 || f.x > 118 || (f.mode !== 'spot' && f.y > v.bottom + 40)) f.gone = true;
+}
+const W_t = f => f.t;
 function burst(W, x, y, n) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = rand(2, 8); W.dust.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: rand(0.5, 1.1) }); } }
 
 function spawn(W, S, kind) {
@@ -263,13 +435,22 @@ function spawn(W, S, kind) {
   // they're seen crossing and never cross her path. side: the side they came from (-1 the left)
   const far = S.x < 50 ? 1 : -1, below = bottom + rand(3, 14);
   if (kind === 'hare') { const a = makeQuad('hare', 50 + far * rand(8, 24), below, far * 1.4); Object.assign(a, { side: -far, pauseAt: rand(1, 3), sitT: 0 }); W.list.push(a); }
+  else if (kind === 'caribou' && WILDLIFE.on) {
+    // a few, loosely, each at its own pace and its own way off the leader's line (life-like)
+    const n = 2 + Math.floor(Math.random() * 3), x0 = 50 + far * rand(14, 26), slope = rand(-0.35, 0.35);
+    let lead = null;
+    for (let i = 0; i < n; i++) {
+      const a = makeQuad('caribou', x0 - far * i * rand(6, 9), below + i * rand(-2, 4), far * (1.25 - slope));
+      Object.assign(a, { side: -far, lead, first: !lead, walkSp: rand(4.2, 6.6), gap: rand(6.5, 10), off: rand(-3.5, 3.5), slope, bull: i === 0 && Math.random() < 0.6, stopT: 0, nextStop: rand(1.5, 6), seed: Math.random() * 100 });
+      W.list.push(a); lead = a;
+    }
+  }
   else if (kind === 'caribou') {
     // a few in file, each following the one ahead
     const n = 2 + Math.floor(Math.random() * 3), x0 = 50 + far * rand(14, 26);
     let lead = null;
     for (let i = 0; i < n; i++) { const a = makeQuad('caribou', x0 - far * i * 5.5, below + i * 2.5, far * 1.25); Object.assign(a, { side: -far, lead, walkSp: rand(5, 6), bull: i === 0 }); W.list.push(a); lead = a; }
   } else if (kind === 'owl') { const b = makeBird('owl', side < 0 ? -10 : 110, ahead - 4, side < 0 ? 1.6 : -1.6, 8); b.side = side; b.plan = 'glide'; W.list.push(b); }
-  else if (kind === 'raven') { for (let i = 0; i < 2; i++) { const b = makeBird('raven', 50, S.y, 0, 40 + i * 6); Object.assign(b, { plan: 'soar', r: 22 + i * 4, a0: i * 2.2, life: 22 }); W.list.push(b); } }
 }
 function visitorStep(W, c, S, dt) {
   const { top, bottom } = W.view, vS = { x: W.vx, y: W.vy };
@@ -287,6 +468,8 @@ function visitorStep(W, c, S, dt) {
         if (c.pauseAt < 0 && !close) { c.sitT = rand(0.8, 2.2); c.pauseAt = rand(1.5, 4); }
       }
       stepQuad(c, dt, avoid(c, S, h, 5), sp, 4);
+    } else if (c.kind === 'caribou' && WILDLIFE.on) {
+      caribouStep(c, S, dt);
     } else if (c.kind === 'caribou') {
       // walking in file across the slope, heads nodding; a trot if she comes close
       const close = Math.hypot(c.x - S.x, c.y - S.y) < 18;
@@ -301,14 +484,44 @@ function visitorStep(W, c, S, dt) {
     const vx = c.side < 0 ? 13 : -13, vy = vS.y * 0.92 + Math.sin(c.t * 0.4) * 2;
     stepBird(c, dt, Math.atan2(vx, vy), Math.hypot(vx, vy), (c.t % 4) < 0.9, 0.8);
     if (c.x < -20 || c.x > 120 || c.y < top - 30 || c.y > bottom + 40) c.gone = true;
-  } else if (c.plan === 'soar') {
-    // circling high above her as she goes
-    c.life -= dt; c.t += dt;
-    const a = c.a0 + c.t * 0.35, cx = 50 + Math.sin(c.t * 0.05) * 10, cy = S.y + 6;
-    c.x = cx + Math.cos(a) * c.r; c.y = cy + Math.sin(a) * c.r; c.heading = -a;
-    c.flapping = (c.t % 6) < 0.8 ? 1 : 0; c.flap = (c.flap + dt * 2 * c.flapping) % 1;
-    if (c.life < 0) { c.alpha = Math.max(0, c.alpha - dt * 2); if (c.alpha <= 0) c.gone = true; }
   }
+}
+
+// A caribou (life-like): walking at its own pace, a little off the line of the one ahead and
+// keeping its own distance from it (closing up, falling behind); now and then stopping to paw down
+// through the snow for lichen, head low, then on (trotting a few strides to catch up); its head
+// coming up to watch her as she comes near, and off at a trot, away from her, if she comes close.
+function caribouStep(c, S, dt) {
+  const d = Math.hypot(c.x - S.x, c.y - S.y), close = d < 16, near = d < 34;
+  let h = c.heading, sp = 0;
+  c.graze = 0; c.paw = 0;
+  if (close) c.spooked = Math.max(c.spooked || 0, 2.5);
+  if (c.spooked > 0) {
+    // trotting off away from her (and on across the slope)
+    c.spooked -= dt; c.stopT = 0;
+    const away = Math.atan2(c.x - S.x, c.y - S.y), across = c.side < 0 ? 1.3 : -1.3;
+    h = across + clamp(angDiff(across, away), -0.8, 0.8); sp = 17;
+  } else {
+    // its own stops: digging for lichen (or just standing, looking about)
+    if (c.stopT <= 0 && c.t > c.nextStop) { c.stopT = rand(1.4, 3.4); c.digs = Math.random() < 0.7; c.nextStop = c.t + c.stopT + rand(3, 9); }
+    if (c.stopT > 0 && !near) { c.stopT -= dt; sp = 0; if (c.digs) { if (vn(c.t * 0.8, c.seed) > 0.1) c.paw = 1; else c.graze = 1; } }
+    else if (c.lead && !c.lead.gone) {
+      // keeping its own place: on the leader's line (a little off it), at its own distance
+      const L = c.lead.spine[c.lead.spine.length - 1], lh = c.lead.heading, nx = Math.cos(lh), ny = -Math.sin(lh);
+      const gx = L.x - Math.sin(lh) * c.gap + nx * c.off * (0.7 + 0.3 * vn(c.t / 6, c.seed)), gy = L.y - Math.cos(lh) * c.gap + ny * c.off;
+      const dist = Math.hypot(gx - c.x, gy - c.y), ahead = (gx - c.x) * Math.sin(c.heading) + (gy - c.y) * Math.cos(c.heading);
+      h = Math.atan2(gx - c.x, gy - c.y);
+      sp = dist < 1.5 || ahead < -1 ? Math.min(c.lead.speed, c.walkSp * 0.5) : clamp(c.walkSp * (0.8 + dist * 0.12), 0, 16);
+      if (dist < 1.5) h = c.heading + clamp(angDiff(c.heading, lh), -1, 1) * dt;
+    } else {
+      // the leader: across the slope and a little up or down it, wandering
+      h = (c.side < 0 ? 1.3 : -1.3) - c.slope * (c.side < 0 ? 1 : -1) + vn(c.t / 5, c.seed) * 0.35;
+      sp = c.walkSp * (1 + 0.25 * vn(c.t / 4, c.seed + 2));
+    }
+    // heads up to watch her as she comes near
+    if (near) { c.graze = 0; c.paw = 0; const ang = Math.atan2(S.x - c.x, S.y - c.y); c.lookT = 1; c.lookTo = clamp(angDiff(c.heading, ang), -1.1, 1.1); }
+  }
+  stepQuad(c, dt, avoid(c, S, h, 9), sp, 1.8);
 }
 
 // ---------- drawing (slalomart.js) ----------
@@ -333,7 +546,7 @@ export function things(S, sx, sy, u, top, bottom) {
   for (const a of [W.fox, ...W.list]) if (a && !a.bird && inView(a, top, bottom)) out.push({ y: a.y, visit: { draw: g => drawQuad(g, a, sx, sy, u * a.sc, light) } });
   return out;
 }
-// in the air over everything: the owl and the ravens (their shadows on the snow), snow thrown up
+// in the air over everything: the owl (its shadow on the snow), snow thrown up
 export function drawAir(g, S, sx, sy, u, top, bottom) {
   const W = WORLDS.get(S);
   if (!W) return;
@@ -349,7 +562,6 @@ function placeBird(g, b, sx, sy, u, light) {
   const K = b.K, U = u * b.sc, x = sx(b.x), y = sy(b.y), sc = K.high ? 0.7 : 1 + b.z * 0.012;
   g.save(); g.globalAlpha *= b.alpha;
   if (!light.noShadow) {
-    // ravens far up are small dark shapes, their shadows far off
     const off = (0.3 + b.z * (K.high ? 0.25 : 0.35)) * U;
     g.save(); g.translate(x + off * 0.9, y + off * 0.6); g.rotate(-b.heading); g.scale(sc * 0.95, sc * 0.95); birdShadow(g, b, U, light); g.restore();
   }
