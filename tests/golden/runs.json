@@ -1292,7 +1292,8 @@
    "crest+jump": 16,
    "finish": 1,
    "gate+last+made+streak": 24,
-   "hard+land+zone": 16
+   "hard+land+zone": 16,
+   "tick": 16
   },
   "path": "dfe2da8e"
  },
@@ -1314,7 +1315,8 @@
    "crest+jump": 16,
    "finish": 1,
    "gate+last+made+streak": 24,
-   "hard+land+zone": 16
+   "hard+land+zone": 16,
+   "tick": 16
   },
   "path": "bd0fb954"
  },
@@ -1338,7 +1340,8 @@
    "gate+last+made+streak": 24,
    "hard+land+zone": 16,
    "hit+stumble+wobble": 1,
-   "mode+pole+square": 7
+   "mode+pole+square": 7,
+   "tick": 16
   },
   "path": "fe33ef2d"
  },
@@ -1364,6 +1367,7 @@
    "hard+land+zone": 14,
    "hit+stumble+wobble": 2,
    "mode+pole+square": 2,
+   "tick": 14,
    "up": 3
   },
   "path": "5eee87a4"
@@ -1491,7 +1495,8 @@
   "medal": 4,
   "events": {
    "finish": 1,
-   "gate+last+made+streak": 27
+   "gate+last+made+streak": 27,
+   "tick": 18
   },
   "path": "f3d1b47d"
  },
@@ -1511,7 +1516,8 @@
   "medal": 4,
   "events": {
    "finish": 1,
-   "gate+last+made+streak": 27
+   "gate+last+made+streak": 27,
+   "tick": 18
   },
   "path": "f3d1b47d"
  },
@@ -1535,6 +1541,7 @@
    "gate+last+made+streak": 27,
    "hit+stumble+wobble": 2,
    "mode+pole+square": 17,
+   "tick": 11,
    "up": 1
   },
   "path": "8eb5b1bc"
@@ -1559,6 +1566,7 @@
    "gate+last+made+streak": 27,
    "hit+stumble+wobble": 3,
    "mode+pole+square": 1,
+   "tick": 1,
    "up": 6
   },
   "path": "87602cd9"
@@ -1590,6 +1598,7 @@
    "finish": 1,
    "gate+last+made+streak": 30,
    "hard+land+zone": 5,
+   "tick": 6,
    "wobble": 1
   },
   "path": "32c52704"
@@ -1615,6 +1624,7 @@
    "finish": 1,
    "gate+last+made+streak": 30,
    "hard+land+zone": 5,
+   "tick": 6,
    "wobble": 1
   },
   "path": "478eb847"
@@ -1642,6 +1652,7 @@
    "gate+last+made+streak": 30,
    "hard+land+zone": 5,
    "mode+pole+square": 15,
+   "tick": 4,
    "up": 1
   },
   "path": "7b5bd784"
@@ -1669,6 +1680,7 @@
    "hard+land+zone": 5,
    "hit+stumble+wobble": 3,
    "mode+pole+square": 1,
+   "tick": 3,
    "up": 4,
    "wobble": 3
   },
@@ -1701,7 +1713,8 @@
    "gate+last+made+streak": 18,
    "hard+how+land+zone": 3,
    "hard+land+zone": 3,
-   "jump": 3
+   "jump": 3,
+   "tick": 6
   },
   "path": "01cade40"
  },
@@ -1726,7 +1739,8 @@
    "gate+last+made+streak": 18,
    "hard+how+land+zone": 3,
    "hard+land+zone": 3,
-   "jump": 3
+   "jump": 3,
+   "tick": 6
   },
   "path": "0dcad52e"
  },
@@ -1752,7 +1766,8 @@
    "hard+how+land+zone": 3,
    "hard+land+zone": 3,
    "jump": 3,
-   "mode+pole+square": 4
+   "mode+pole+square": 4,
+   "tick": 5
   },
   "path": "e5277d71"
  },
@@ -1778,6 +1793,7 @@
    "hard+land+zone": 3,
    "hit+stumble+wobble": 2,
    "mode+pole+square": 2,
+   "tick": 3,
    "up": 4
   },
   "path": "af6f0d74"
@@ -1903,7 +1919,8 @@
    "finish": 1,
    "gate+last+made+streak": 20,
    "hard+how+land+zone": 16,
-   "jump": 16
+   "jump": 16,
+   "tick": 16
   },
   "path": "16e77bc3"
  },
@@ -1925,7 +1942,8 @@
    "finish": 1,
    "gate+last+made+streak": 20,
    "hard+how+land+zone": 16,
-   "jump": 16
+   "jump": 16,
+   "tick": 16
   },
   "path": "5cb49599"
  },
@@ -1950,6 +1968,7 @@
    "hard+how+land+zone": 15,
    "jump": 15,
    "mode+pole+square": 6,
+   "tick": 5,
    "up": 1
   },
   "path": "3e230b5e"
@@ -1975,6 +1994,7 @@
    "hard+how+land+zone": 6,
    "jump": 6,
    "mode+pole+square": 4,
+   "tick": 3,
    "up": 9
   },
   "path": "f172c4e1"
@@ -2004,7 +2024,8 @@
    "crest+jump": 5,
    "finish": 1,
    "gate+last+made+streak": 31,
-   "hard+land+zone": 5
+   "hard+land+zone": 5,
+   "tick": 5
   },
   "path": "e9993519"
  },
@@ -2027,7 +2048,8 @@
    "crest+jump": 5,
    "finish": 1,
    "gate+last+made+streak": 31,
-   "hard+land+zone": 5
+   "hard+land+zone": 5,
+   "tick": 5
   },
   "path": "ff537c5f"
  },
@@ -2052,7 +2074,8 @@
    "gate+last+made+streak": 31,
    "hard+land+zone": 5,
    "hit+stumble+wobble": 2,
-   "mode+pole+square": 13
+   "mode+pole+square": 13,
+   "tick": 5
   },
   "path": "e8d9e0df"
  },
@@ -2079,6 +2102,7 @@
    "hard+land+zone": 4,
    "hit+stumble+wobble": 2,
    "mode+pole+square": 2,
+   "tick": 4,
    "up": 7
   },
   "path": "766f4f2f"
@@ -2209,7 +2233,8 @@
    "gate+last+made+streak": 33,
    "hard+how+land+zone": 3,
    "hard+land+zone": 4,
-   "jump": 3
+   "jump": 3,
+   "tick": 6
   },
   "path": "d2ab8206"
  },
@@ -2235,7 +2260,8 @@
    "gate+last+made+streak": 33,
    "hard+how+land+zone": 3,
    "hard+land+zone": 4,
-   "jump": 3
+   "jump": 3,
+   "tick": 6
   },
   "path": "d2ab8206"
  },
@@ -2267,6 +2293,7 @@
    "hit+stumble+wobble": 2,
    "jump": 3,
    "mode+pole+square": 16,
+   "tick": 3,
    "up": 8
   },
   "path": "bb3dacee"
@@ -2296,6 +2323,7 @@
    "hard+land+zone": 4,
    "hit+stumble+wobble": 9,
    "mode+pole+square": 4,
+   "tick": 2,
    "up": 85,
    "wobble": 1
   },
@@ -2415,7 +2443,8 @@
   "events": {
    "bridge+narrow": 10,
    "finish": 1,
-   "gate+last+made+streak": 22
+   "gate+last+made+streak": 22,
+   "tick": 10
   },
   "path": "a1a8b7f8"
  },
@@ -2436,7 +2465,8 @@
   "events": {
    "bridge+narrow": 10,
    "finish": 1,
-   "gate+last+made+streak": 22
+   "gate+last+made+streak": 22,
+   "tick": 10
   },
   "path": "2d2d2595"
  },
@@ -2460,6 +2490,7 @@
    "finish": 1,
    "gate+last+made+streak": 22,
    "mode+pole+square": 5,
+   "tick": 2,
    "up": 8
   },
   "path": "dbeacfb6"
@@ -2887,7 +2918,8 @@
    "finish": 1,
    "gate+last+made+streak": 24,
    "skim+speed": 7,
-   "skimmed": 7
+   "skimmed": 7,
+   "tick": 7
   },
   "path": "2c4df039"
  },
@@ -2909,7 +2941,8 @@
    "finish": 1,
    "gate+last+made+streak": 24,
    "skim+speed": 7,
-   "skimmed": 7
+   "skimmed": 7,
+   "tick": 7
   },
   "path": "19197b09"
  },
@@ -2932,7 +2965,8 @@
    "gate+last+made+streak": 24,
    "mode+pole+square": 6,
    "skim+speed": 7,
-   "skimmed": 7
+   "skimmed": 7,
+   "tick": 7
   },
   "path": "b6d71e1b"
  },
@@ -2958,6 +2992,7 @@
    "mode+pole+square": 5,
    "skim+speed": 7,
    "skimmed": 6,
+   "tick": 7,
    "up": 3
   },
   "path": "9a23a9e8"
@@ -3461,6 +3496,7 @@
    "hard+how+land+zone": 4,
    "hard+land+zone": 2,
    "jump": 5,
+   "tick": 10,
    "visit+x": 2,
    "wobble": 1
   },
@@ -3538,6 +3574,7 @@
    "hard+how+land+zone": 3,
    "hard+land+zone": 9,
    "jump": 5,
+   "tick": 12,
    "visit+x": 1
   },
   "path": "bde06554"
@@ -3565,6 +3602,7 @@
    "jump": 1,
    "mode+pole+square": 32,
    "out": 1,
+   "tick": 4,
    "up": 1
   },
   "path": "7d9de145"
@@ -3610,6 +3648,7 @@
    "crest+jump": 2,
    "gate+last+made+streak": 135,
    "hard+land+zone": 2,
+   "tick": 5,
    "visit+x": 1
   },
   "path": "96952900"
@@ -3634,6 +3673,7 @@
    "gate+last+made+streak": 133,
    "hard+land+zone": 2,
    "mode+pole+square": 30,
+   "tick": 4,
    "visit+x": 1
   },
   "path": "25c78cc0"
@@ -3679,7 +3719,8 @@
    "crest+jump": 1,
    "elk+visit": 1,
    "gate+last+made+streak": 142,
-   "hard+land+zone": 1
+   "hard+land+zone": 1,
+   "tick": 7
   },
   "path": "80054611"
  },
@@ -3707,6 +3748,7 @@
    "hit+stumble+wobble": 1,
    "mode+pole+square": 30,
    "out": 1,
+   "tick": 4,
    "up": 1
   },
   "path": "15a718d8"
@@ -3757,6 +3799,7 @@
    "hard+how+land+zone": 1,
    "hard+land+zone": 14,
    "jump": 2,
+   "tick": 14,
    "visit+x": 2
   },
   "path": "c9cd1760"
@@ -3785,6 +3828,7 @@
    "hard+land+zone": 5,
    "mode+pole+square": 20,
    "out": 1,
+   "tick": 6,
    "up": 1,
    "visit+x": 1
   },
@@ -3831,7 +3875,8 @@
    "bank+n": 1,
    "bridge+narrow": 2,
    "crest+jump": 1,
-   "gate+last+made+streak": 132
+   "gate+last+made+streak": 132,
+   "tick": 3
   },
   "path": "21bdac6a"
  },
@@ -3905,6 +3950,7 @@
    "fall+hit": 1,
    "gate+last+made+streak": 142,
    "hard+land+zone": 1,
+   "tick": 7,
    "visit+x": 1
   },
   "path": "d68f8da7"
@@ -3930,6 +3976,7 @@
    "gate+last+made+streak": 94,
    "mode+pole+square": 25,
    "out": 1,
+   "tick": 2,
    "up": 2,
    "visit+x": 1
   },
@@ -3983,6 +4030,7 @@
    "hard+land+zone": 6,
    "jump": 5,
    "skate": 1,
+   "tick": 6,
    "up": 1
   },
   "path": "5a47d239"

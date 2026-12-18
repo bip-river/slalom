@@ -14,7 +14,7 @@ const inside = S => { const r = M.BANK.ride; M.BANK.ride = -3; const a = M.follo
 
 test('bank count: Jack\'s pick is the default (2026-12-18)', () => {
   assert.deepEqual(M.BANK_COUNT, M.BANK_COUNT_READ);
-  assert.deepEqual(M.BANK_COUNT_READ, { tick: 'banks', card: true, practice: true });
+  assert.deepEqual(M.BANK_COUNT_READ, { tick: 'every', until: 'won', card: true, practice: true, which: 'all' });
 });
 
 test('bank count: each bank says so once, as it counts', () => {
@@ -32,6 +32,10 @@ test('bank count: ticks only where banks are the challenge (or an Open hill goal
   assert.equal(M.ticksBanks(M.newCourse(19)), false);       // Super-G has banks, but its challenge is zones
   const O = M.newRun('open', 0, 7); assert.equal(M.ticksBanks(O), false); O.goalBanks = true; assert.equal(M.ticksBanks(O), true);
   M.setBankCount(M.BANK_COUNT_V1); assert.equal(M.ticksBanks(M.newCourse(GULLY)), false);
+  M.setBankCount(M.BANK_COUNT_READ);
+  // once the course's challenge is won, its ticks stop (until 'won'), and Practice offers no more of it
+  const W = M.newCourse(GULLY); W.chalWon = true; assert.equal(M.ticksBanks(W), false);
+  M.setBankCount({ until: 'always' }); assert.equal(M.ticksBanks(W), true);
 });
 
 test('bank count: the finish card says how many', () => {
@@ -70,4 +74,63 @@ test('bank count: slip words', () => {
   assert.equal(slipLabel(0, 0, 3), 'Missed 3 banks');
   assert.equal(slipLabel(1, 0, 2), 'Missed a gate and 2 banks');
   assert.equal(slipLabel(0, 2, 1), 'Missed a bank and fell twice');
+  assert.equal(slipLabel(0, 0, { touch: 2 }), 'Touched 2 flags');
+  assert.equal(slipLabel(0, 1, { fork: 1, touch: 1 }), 'Missed a narrow way, touched a flag and fell');
+  assert.equal(slipLabel(2, 0, { zone: 1 }), 'Missed 2 gates and a zone');
+  assert.equal(slipLabel(0, 0, { deep: 3 }), 'Went into deep snow 3 times');
+});
+
+// Every challenge (Jack's card, 2026-12-18 5:13 AM MT: "Every-X and don't-do-Y").
+const wob = S => M.follow(S) + 7 * Math.sin(S.time * 2.3);     // a skier who weaves off the line
+const run = (n, aim) => { const S = M.newCourse(n), ticks = {}; for (const e of ski(S, aim)) if (e.tick) ticks[e.tick] = (ticks[e.tick] || 0) + 1; return { S, ticks }; };
+const sigN = sig => { for (let n = 1; n <= 40; n++) { try { if (M.newCourse(n).sig === sig) return n; } catch { /* none */ } } return null; };
+
+test('count: each "every one of" challenge ticks what it counts, and only its own', () => {
+  for (const [sig, k] of [['fork3', 'fork'], ['rollers', 'crest'], ['kickers', 'zone'], ['bridge', 'bridge'], ['pond', 'pond']]) {
+    const n = sigN(sig), { S, ticks } = run(n, M.follow), c = M.challengeOf(S);
+    const [got, of] = c.every.count(S, S.tally);
+    assert.ok(of > 0 && got === of, `${sig}: the hint line gets all ${of} (${got})`);
+    assert.equal(ticks[k], of, `${sig}: a tick for each`);
+    assert.equal(M.ticksOn(S, k), true); assert.equal(M.ticksOn(S, 'bank'), false);
+  }
+});
+
+test('count: a run that misses some says how many, and offers them in Practice', () => {
+  const S = run(sigN('kickers'), wob).S, [got, of] = M.challengeOf(S).every.count(S, S.tally);
+  assert.ok(got < of);
+  assert.equal(M.nextGoal(S, { medal: 4 }, true), `Next: land in every zone. You landed in ${got} of ${of}.`);
+  const slips = M.challengeSlips(S);
+  assert.equal(slips.length, of - got);
+  assert.ok(slips.every(q => q.k === 'zone'));
+  assert.equal(pickWords(S, []), 'Practice the zones you missed');
+  S.chalWon = true; assert.deepEqual(M.challengeSlips(S), []);
+});
+
+test('count: the "don\'t do" challenges say how many on the card and where, with no ticks', () => {
+  const S = run(sigN('lift'), wob).S;
+  assert.ok(S.tally.touch > 0);
+  assert.match(M.nextGoal(S, { medal: 4 }, true), new RegExp(`^Next: touch no flag\\. You touched ${S.tally.touch} flags?\\.$`));
+  assert.equal(M.challengeSlips(S).length, S.tally.touch);
+  assert.ok(slipSpots(S, []).every(q => /^Touched (a flag|\d+ flags)$/.test(q.label)));
+  assert.equal(M.ticksOn(S, 'touch'), false);
+  // nothing said once the challenge is met
+  const H = run(sigN('lift'), M.follow).S;
+  assert.equal(M.challengeSlips(H).length, 0);
+  M.setBankCount({ which: 'banks' });
+  assert.equal(M.nextGoal(S, { medal: 4 }, true), 'Next: touch no flag.');
+  assert.deepEqual(M.challengeSlips(S), []);
+});
+
+test('count: every challenge that counts has a sentence and its places', () => {
+  for (const [sig, c] of Object.entries(M.CHALLENGES)) {
+    const part = c.every || c.limits;
+    if (!part) { assert.ok(['single', 'wall'].includes(sig), sig + ' says nothing more (gates and falls show already)'); continue; }
+    assert.equal(typeof part.said, 'function', sig); assert.equal(typeof part.slips, 'function', sig);
+  }
+});
+
+test('count: play is unchanged (the ok of every challenge as before)', () => {
+  const S = run(sigN('ridge'), wob).S, T = S.tally;
+  assert.equal(M.CHALLENGES.ridge.ok(S, T), T.edge <= 3 && !S.falls);
+  assert.equal(M.CHALLENGES.pond.ok(S, T), !S.missed && !T.sink);
 });
