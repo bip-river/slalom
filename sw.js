@@ -107,6 +107,7 @@ const FILES = [
   'js/core/musicsets.js',
   'js/core/realtime.js',
   'js/core/recordings.js',
+  'js/core/reset.js',
   'js/core/score.js',
   'js/core/scoresound.js',
   'js/core/settings.js',

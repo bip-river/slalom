@@ -10,6 +10,7 @@ import { el } from './core/util.js';
 import { store } from './core/store.js';
 import { haptics } from './core/haptics.js';
 import { makeBackup, backupName, readBackup, describe, restoreBackup } from './core/backup.js';
+import { erase, question, aftermath } from './core/reset.js';
 import { sound } from './core/sound.js';
 import { music } from './core/music.js';
 import './core/sfx.js';
@@ -429,7 +430,7 @@ function dialog(opts) {
   const row = el('div', { class: 'dialog-actions' + (actions.length > 2 ? ' stack' : '') + (opts.stick ? ' stick' : '') });
   let primary = null;
   for (const a of actions) {
-    const b = el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', text: a.label });
+    const b = el('button', { class: 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), type: 'button', text: a.label });
     b.addEventListener('click', () => {
       const keep = a.onTap ? a.onTap() : undefined;
       if (keep !== false) closeNode(s);
@@ -564,7 +565,7 @@ function settings(page) {
   return openSettings({
     game: current ? current.def : null,
     version: VERSION, standalone,
-    details, saveBackup, pickBackup,
+    details, saveBackup, pickBackup, erase: eraseAsk,
   }, page);
 }
 
@@ -599,6 +600,8 @@ function details() {
 
 // Backup: everything this copy has saved, as a file the player keeps. Safari and the
 // Home Screen app keep separate saves, and removing the icon erases its copy.
+// Says true once the file is handed over (shared or downloaded), false if the share sheet closed.
+let backedUp = false;
 async function saveBackup() {
   const now = new Date();
   const name = backupName(now);
@@ -611,8 +614,8 @@ async function saveBackup() {
     let shareable = false;
     try { shareable = navigator.canShare({ files: [file] }); } catch { shareable = false; }
     if (shareable) {
-      try { await navigator.share({ files: [file], title: name }); return; } catch (err) {
-        if (err && err.name === 'AbortError') return;      // closed the share sheet
+      try { await navigator.share({ files: [file], title: name }); backedUp = true; return true; } catch (err) {
+        if (err && err.name === 'AbortError') return false;      // closed the share sheet
       }
     }
   }
@@ -623,6 +626,40 @@ async function saveBackup() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   toast(`Saved ${name}`);
+  backedUp = true;
+  return true;
+}
+
+// Erase, the second step (Jack, 2026-12-18): the Erase row on Settings > Erase progress asks
+// this, naming what goes with real counts. Until a backup is saved this time, it offers one first.
+function eraseAsk(what, t) {
+  const save = { label: 'Save a backup first', primary: true, onTap: () => {
+    saveBackup().then(ok => {
+      if (!ok) return;
+      const b = [...document.querySelectorAll('.dialog .btn')].find(n => n.textContent === save.label);
+      if (b) { b.textContent = 'Backup saved'; b.disabled = true; b.classList.remove('primary'); }
+    });
+    return false;                // the question stays up
+  } };
+  dialog({
+    title: question(t, what),
+    text: aftermath(t, what),
+    actions: [
+      { label: 'Cancel' },
+      { label: what === 'everything' ? 'Erase everything' : 'Erase progress', danger: true, onTap: () => eraseNow(what) },
+      ...(backedUp ? [] : [save]),
+    ],
+  });
+}
+
+function eraseNow(what) {
+  // Close the game first: it saves the run part way down as it closes, and it mustn't do that
+  // after the erase (or on the way out of the page).
+  closeCurrent();
+  erase(localStorage, what);
+  try { sessionStorage.setItem('slalom:erased', what); } catch { /* the note after is only a nicety */ }
+  // Start afresh so the courses, medals and settings read the empty saves.
+  location.replace(location.pathname + location.search);
 }
 
 function pickBackup() {
@@ -756,6 +793,14 @@ document.addEventListener('dblclick', e => e.preventDefault());
 haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
+// Just erased (eraseNow): say so once, so the empty map isn't a surprise.
+try {
+  const erased = sessionStorage.getItem('slalom:erased');
+  if (erased) {
+    sessionStorage.removeItem('slalom:erased');
+    toast(erased === 'everything' ? 'Everything erased. Settings are back to how they started.' : 'Progress erased. Every course is fresh.');
+  }
+} catch { /* no session storage: no note */ }
 
 // Music: what plays where. The game says (musicScene): its run's track, and how loud. A menu,
 // Settings, a guide, stats or a shelf over the run only turns that track down: the track never

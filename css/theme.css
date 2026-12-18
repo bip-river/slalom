@@ -471,3 +471,16 @@ html.sl-night .sl-goal-v { color: inherit; }
 }
 .sl-scrub-box[hidden], .sl-pick-strip[hidden], .sl-pick-go[hidden] { display: none; }
 .sl-strip-say.sl-strip-gate-on { color: var(--ink); font-weight: 600; }
+
+/* Erase (Jack, 2026-12-18): the one action that can't be undone reads as a warning, red words on
+   a plain button, not the solid red of Go, so it never looks like the way forward. */
+.set-danger .set-what, .set-danger .set-art { color: var(--red); }
+.set-danger .set-what { font-weight: 600; }
+.set-danger:disabled { opacity: .4; }
+.set-erase-pick { min-height: 56px; }
+.set-erase-pick .set-name em { font-style: normal; font-weight: 600; }
+.dialog .btn.danger, html.td-second-raised .dialog .btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 55%, transparent); font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .set-danger .set-what, .set-danger .set-art, .dialog .btn.danger, html.td-second-raised .dialog .btn.danger { color: #ff7a6e; }
+  .dialog .btn.danger, html.td-second-raised .dialog .btn.danger { border-color: #ff7a6e88; }
+}
