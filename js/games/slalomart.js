@@ -1298,7 +1298,7 @@ export function drawScene(g, view, S, o) {
   // everything standing on the snow, far to near
   const things = [];
   if (company) for (const v of CO.things(S, sx, sy, u, top, bottom)) things.push(v);
-  for (const v of HE.heartThings(S, sx, sy, u, top, bottom)) things.push(v);   // the torches at the season's end
+  for (const v of HE.heartThings(S, sx, sy, u, top, bottom)) things.push({ y: v.y, visit: { draw: v.draw } });   // the torchbearers at the season's end, its mother's den and old tracks
   const night = darkOf(S, o);
   // cloud shadows drifting over a sunny slope (REAL.clouds)
   if (REAL.clouds.on && !night && (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3)))) {

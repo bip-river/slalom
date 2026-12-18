@@ -20,7 +20,8 @@
 
 import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
-import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, palEnd, finaleLine } from './slalomheart.js';
+import { storyNode } from './slalomstory.js';
+import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, palEnd, storyDue, finaleLine } from './slalomheart.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
@@ -916,6 +917,7 @@ export default class Slalom {
     const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
     const rec = this.record(S);
     palEnd(S, { finished: S.y >= S.finish - 1, medal: rec.stats && !S.missed ? rec.stats.medal || 0 : 0 });   // (her fox's trust)
+    const story = storyDue(S, { finished: S.y >= S.finish - 1, finale: !!finale });   // (her fox's story: a card, now and then)
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
     // the last course of a run while the next run is still shut: on to the first course of this
@@ -958,6 +960,7 @@ export default class Slalom {
         const bits = [];
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
+        { const sn = story ? storyNode(story) : null; if (sn) bits.push(sn); }
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
         { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
         const at = atOf(rec.medal > 0 ? have : 0);

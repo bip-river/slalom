@@ -19,6 +19,7 @@
 import { store } from '../core/store.js';
 import { quadOf, quadStep, keepClear, foxLife } from './slalomcompany.js';
 import { BEASTS } from './slalombeast.js';
+import { corniceY } from './slalomnature.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,11 +53,12 @@ export const HEART_V1 = {
   // 'come' (it comes and sits by her till she's up) | 'wait' (it waits where it is); at the
   // season's end (the finale) ending 'pair' (its mate comes out of the trees and they go off
   // together: next season a kit finds her again) | 'stays'.
-  pal: { on: false, look: 'arctic', coat: 'turns', size: 1.3, kit: 0.68, grow: true, at: 'beside', falls: 'come', ending: 'pair', trust: null, from: 'mix', pace: 1, setbacks: true },
+  pal: { on: false, look: 'arctic', coat: 'turns', size: 1.3, kit: 0.68, grow: true, at: 'beside', falls: 'come', ending: 'pair', trust: null, from: 'mix', pace: 1, setbacks: true, clues: true, story: true },
   // rival (round 2): a person, another skier in a teal jacket, skis the pace you chase.
   rival: { on: false, jacket: '#2f7a78' },
 };
-export const HEART_READ = (() => { const o = copy(HEART_V1); o.fox.on = true; o.finale.on = true; o.hill.on = false; return o; })();
+// (Jack's picks, round 3, 2026-12-18: her arctic fox, its trust, its story, the season's last run)
+export const HEART_READ = (() => { const o = copy(HEART_V1); o.pal.on = true; o.finale.on = true; return o; })();
 export const HEART = copy(HEART_V1);
 export const setHeart = o => { for (const k of Object.keys(o || {})) if (HEART[k]) Object.assign(HEART[k], o[k]); return HEART; };
 export const resetHeart = (to = HEART_V1) => { for (const k of Object.keys(HEART)) HEART[k] = copy(to[k]); return HEART; };
@@ -328,9 +330,8 @@ export function heartLights(S, top, bottom) {
 }
 // The torchbearers themselves, drawn among the things on the snow: [{ y, draw }].
 export function heartThings(S, sx, sy, u, top, bottom) {
-  const F = FINALES.get(S);
-  if (!F || !F.torches.length) return [];
-  const out = [];
+  const F = FINALES.get(S), out = clueThings(S, sx, sy, u, top, bottom);
+  if (!F || !F.torches.length) return out;
   for (const q of F.torches) {
     if (q.y < top - 6 || q.y > bottom + 6) continue;
     out.push({ y: q.y, draw: g => {
@@ -453,6 +454,7 @@ function palBody(x, y, heading, mode, act, trust) {
 // Sets out her fox for this run, by how much it trusts her.
 export function palPlan(S) {
   if (!HEART.pal.on || S.mode !== 'course' || S.practice) return null;
+  if ((S.gusts || []).length) return null;   // (in the squall it's gone; on the next run it's back)
   const trust = trustNow(), st = stageOf(trust), side = S.x < 50 ? 1 : -1;
   const V = S.visits || (S.visits = { next: {}, want: [], items: [] });
   let f;
@@ -467,9 +469,10 @@ export function palPlan(S) {
     f = palBody(S.x + side * off, S.y + 2.5, Math.PI - side * 0.6, 'start', 'sit', trust);
     f.side = side; f.sitting = 0.9; f.alpha = 1;
   }
-  const P = { f, trust, st, side: f.side, t: 0, item: itemOf(f), falls: 0, scared: false, near: 0 };
+  const P = { f, trust, st, side: f.side, t: 0, item: itemOf(f), falls: 0, scared: false, near: 0, saw: false };
   V.items.push(P.item);
   PALS.set(S, P);
+  if (HEART.pal.clues) P.cl = cluesOf(S, V);
   return P;
 }
 function clearOfThings(f, S) {
@@ -498,7 +501,17 @@ function palStep(S, dt) {
   if (!down) P.downSeen = false;
   f.sitting = f.sitting || 0;
   if (!S.started) { quadStep(f, dt, f.heading, 0, 2); if (st >= 2) look(f, S.x, S.y, 1.5); sync(P.item); return; }
+  adultStep(P, S, dt);
   if (f.gone) return;
+  if (!P.saw && f.alpha > 0.5 && f.y > S.y - 25 && f.y < S.y + 95) P.saw = true;
+  // a grown fox far off on the ridge: the young one stops and stares at it, and doesn't follow
+  const ad = P.cl && P.cl.adult;
+  if (ad && !P.stared && st >= 1 && Math.hypot(ad.x - f.x, ad.y - f.y) < 75 && Math.abs(f.y - S.y) < 90) { P.stared = true; P.stareT = 2.4; }
+  if (P.stareT > 0) {
+    P.stareT -= dt; f.mode = 'stare';
+    quadStep(f, dt, f.heading, Math.max(0, f.speed * (1 - dt * 3)), 2); look(f, ad.x, ad.y, 1.6);
+    clearOfThings(f, S); if (st >= 1) keepClear(f, S); sync(P.item); return;
+  }
   if (st === 0) {
     // wary: about its business; it watches her pass from well off, and bolts if she comes near or falls
     if (P.scared && f.mode !== 'flee' && f.mode !== 'leave') { f.mode = 'flee'; f.modeT = 0; f.dur = 1.6; f.side = Math.sign(f.x - S.x) || f.side; }
@@ -584,6 +597,7 @@ function palFrame(S, dt, me, t, F) {
 // After a counted run (slalom.js end): its trust grows (or, after a fall near it, slips back)
 export function palEnd(S, o) {
   const P = PALS.get(S);
+  if (P && P.cl && P.cl.adult && o.finished) { const c = cluesSeen(); if (!c.seen.includes('adult')) { c.seen.push('adult'); store.set(CLUE_KEY, c); } }
   if (!P || HEART.pal.trust != null || !HEART.pal.on) return;
   let t = trustNow() + trustGain({ ...o, falls: P.falls });
   if (HEART.pal.setbacks && P.near) t -= 0.03 * P.near;
@@ -592,7 +606,7 @@ export function palEnd(S, o) {
 // the card's line at the season's end
 export function finaleLine(n) {
   const a = `That was the last run of Season ${n}.`;
-  return HEART.pal.on && HEART.pal.ending === 'pair' && trustNow() >= 0.6 ? a + ' In spring, the fox went off with its mate.' : a;
+  return HEART.pal.on && !HEART.pal.story && HEART.pal.ending === 'pair' && trustNow() >= 0.6 ? a + ' In spring, the fox went off with its mate.' : a;
 }
 
 // ---------- a person: the skier you race (rival) ----------
@@ -608,4 +622,78 @@ export function rivalOf(S, p) {
     R.px = p.x; R.py = p.y; R.t = S.time;
   }
   return R;
+}
+
+// ---------- its mother: clues across the season, never solved ----------
+// den: an empty den under boulders on an early course; tracks: an old grown fox's tracks that end
+// at the edge of the cornice; adult: once a season, a grown fox far off on the ridge.
+export const CLUES = { den: 2, tracks: 18, adult: 23 };
+const CLUE_KEY = 'heart:clues';
+const cluesSeen = () => { const m = store.get(CLUE_KEY, null); return m && m.season === seasonN() ? m : { season: seasonN(), seen: [] }; };
+function cluesOf(S, V) {
+  const cl = {};
+  const n = S.gates.length, gy = k => S.gates[clamp(Math.round(k * (n - 1)), 0, n - 1)].y;
+  if (S.course === CLUES.den) {
+    const p = spotOff(S, gy(0.35), 24), dir = p.side;
+    cl.den = { x: p.x, y: p.y };
+    // old prints leading away from it, out toward the trees
+    cl.prints = []; let x = p.x + dir * 4, y = p.y + 2;
+    for (let i = 0; i < 26; i++) { x += dir * (1.2 + 0.4 * Math.sin(i)); y += 1.6; if (x < 1 || x > 99) break; cl.prints.push({ x: x + (i % 2 ? 0.5 : -0.5), y, a: 0.5 - i * 0.012 }); }
+  }
+  if (S.course === CLUES.tracks && (S.cornices || []).length) {
+    const c = S.cornices[0], lx = lineX(S, c.y), x1 = lx < 50 ? 84 : 16, dir = lx < 50 ? 1 : -1;
+    const yEnd = corniceY(c, x1) - 0.6;
+    cl.prints = [];
+    for (let i = 0; i < 34; i++) { const y = yEnd - (34 - i) * 2.1, x = x1 - dir * Math.sin((34 - i) * 0.18) * 5; cl.prints.push({ x: x + (i % 2 ? 0.45 : -0.45), y, a: 0.55 }); }
+  }
+  if (S.course === CLUES.adult && !cluesSeen().seen.includes('adult')) {
+    const y = gy(0.55), side = lineX(S, y) < 50 ? 1 : -1, x = side > 0 ? 94 : 6;
+    const a = palBody(x, y, Math.PI, 'adult', 'sit', 1);
+    if (HEART.pal.look === 'arctic') a.K = coatOf(1);
+    a.sitting = 0.9; a.alpha = 0.9; a.side = side;
+    cl.adult = a; cl.adultItem = itemOf(a); V.items.push(cl.adultItem);
+  }
+  return cl;
+}
+// the grown fox: sits and looks at the young one, and once she's past, it gets up and goes
+function adultStep(P, S, dt) {
+  const a = P.cl && P.cl.adult;
+  if (!a || a.gone) return;
+  if (S.y > a.y + 18) { a.mode = 'leave'; a.sitting = Math.max(0, a.sitting - dt * 2); quadStep(a, dt, a.side * 1.7, 7, 2); a.alpha = Math.max(0, a.alpha - dt * 0.35); if (a.alpha <= 0) a.gone = true; }
+  else { quadStep(a, dt, a.heading, 0, 2); look(a, P.f.x, P.f.y, 1.4); }
+  sync(P.cl.adultItem);
+}
+function clueThings(S, sx, sy, u, top, bottom) {
+  const P = PALS.get(S), cl = P && P.cl, out = [];
+  if (!cl) return out;
+  for (const q of cl.prints || []) if (q.y > top - 2 && q.y < bottom + 2) out.push({ y: q.y - 50, draw: g => { g.fillStyle = `rgba(110,130,158,${q.a})`; g.beginPath(); g.ellipse(sx(q.x), sy(q.y), 0.32 * u, 0.42 * u, 0, 0, TAU); g.fill(); } });
+  const d = cl.den;
+  if (d && d.y > top - 12 && d.y < bottom + 12) out.push({ y: d.y, draw: g => {
+    const x = sx(d.x), y = sy(d.y);
+    g.fillStyle = 'rgba(70,95,130,.22)'; g.beginPath(); g.ellipse(x + 1.2 * u, y + 1.4 * u, 7 * u, 3.6 * u, 0, 0, TAU); g.fill();
+    for (const [dx, dy, rx, ry, c] of [[-3.6, 0.4, 3.2, 2.4, '#97a1ab'], [3.4, 0.6, 3.4, 2.3, '#838d98'], [0, -1.2, 4.2, 2.9, '#a7b1bb']]) { g.fillStyle = c; g.beginPath(); g.ellipse(x + dx * u, y + dy * u, rx * u, ry * u, 0, 0, TAU); g.fill(); }
+    g.fillStyle = '#f7f9fb'; g.beginPath(); g.ellipse(x, y - 2.2 * u, 4.4 * u, 1.5 * u, 0, 0, TAU); g.fill();
+    g.fillStyle = '#262b33'; g.beginPath(); g.ellipse(x, y + 1.2 * u, 1.7 * u, 1.1 * u, 0, 0, TAU); g.fill();
+  } });
+  return out;
+}
+
+// ---------- her fox's story: one card at a time, on the finish card ----------
+const STORY_KEY = 'heart:story';
+const storySeen = () => { const m = store.get(STORY_KEY, null); return m && m.season === seasonN() ? m : { season: seasonN(), seen: [] }; };
+// Which card this run's finish shows, if any (and remember it). o: { finished, finale }.
+export function storyDue(S, o = {}) {
+  const P = PALS.get(S);
+  if (!HEART.pal.on || !HEART.pal.story || !P || !o.finished) return null;
+  const m = storySeen(), has = k => m.seen.includes(k), st = stageOf(trustNow());
+  let key = null;
+  if (o.finale && HEART.pal.ending === 'pair' && P.st >= 3 && !has('spring')) key = 'spring';
+  else if (!has('first')) key = seasonN() > 1 && HEART.pal.ending === 'pair' ? 'next' : 'first';
+  else { for (const [k, n] of [['curious', 1], ['testing', 2], ['trusting', 3], ['companion', 4]]) if (st >= n && !has(k)) { key = k; break; }
+    if (!key && S.course === CLUES.tracks && P.cl && P.cl.prints && !has('tracks')) key = 'tracks';
+    if (!key && P.st === 0 && P.saw && !has('wary')) key = 'wary'; }
+  if (!key) return null;
+  m.seen.push(key === 'next' ? 'first' : key); if (key === 'next') m.seen.push('next');
+  store.set(STORY_KEY, m);
+  return key;
 }
