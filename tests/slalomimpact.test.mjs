@@ -7,15 +7,16 @@ import * as M from '../js/games/slalom.js';
 import { IMPACT, IMPACT_V1, IMPACT_READ, setImpact, hitThing, bendable, feelOfHit } from '../js/games/slalomimpact.js';
 import { rOf } from '../js/games/slalomhill.js';
 
-const withRead = f => { setImpact(structuredClone(IMPACT_READ)); try { f(); } finally { setImpact(structuredClone(IMPACT_V1)); } };
+const withRead = f => { setImpact(structuredClone(IMPACT_READ)); try { f(); } finally { setImpact(structuredClone(IMPACT_READ)); } };
 // put her just uphill of o, going at v, offset `off` of the way out to grazing
 function meetAt(S, o, v, off) {
   const reach = rOf(o) + M.SKIER;
   S.x = o.x + off * reach; S.y = o.y - 0.2; S.vx = 0; S.speed = v; S.started = true; S.down = 0;
 }
 
-test('impact: off by default (today\'s game)', () => {
-  assert.equal(IMPACT.on, false);
+test('impact: on by default (Jack\'s pick), and V1 is the old game', () => {
+  assert.equal(IMPACT.on, true);
+  assert.equal(IMPACT_V1.on, false);
 });
 
 test('impact: a small tree bends under her and she keeps going', () => withRead(() => {

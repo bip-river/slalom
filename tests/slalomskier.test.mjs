@@ -442,8 +442,9 @@ test('pond skim (course 31): clean on the hint line at every setting; a still th
       assert.ok(lag > 0.2 ? S.missed <= 2 : !S.missed, `a still thumb makes every gate (lag ${lag}): missed ${S.missed}`);
     }
     // (skis that can't turn on the water, SKIM.grip 0: you sink by coming onto it slow, here zigzagging
-    // hard just before each pond; skis that can: by turning on it, gates further across)
-    const brake = U => ((U.ponds || []).some(w => w.y0 > U.y && w.y0 - U.y < 10) ? (Math.floor(U.time * 6) % 2 ? 5 : 95) : follow(U));
+    // hard for a while before each pond (40 down the hill: from 10, the zigzag barely slowed her, and
+    // she only sank after an earlier fall changed her line); skis that can: by turning on it, gates further across)
+    const brake = U => ((U.ponds || []).some(w => w.y0 > U.y && w.y0 - U.y < 40) ? (Math.floor(U.time * 6) % 2 ? 5 : 95) : follow(U));
     const S = M.SKIM.grip < 1 ? run(brake) : withDials(POND, { line: 0.5 }, () => run(yanker()));
     assert.ok(S.sinks >= 2, 'coming onto the water slow (or turning on it) sinks you');
     assert.ok(S.out.length && S.out.every(Boolean), 'and you get up on the far bank');

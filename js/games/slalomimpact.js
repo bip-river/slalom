@@ -51,18 +51,19 @@ import { standOf } from './slalomtrees.js';
 //   how easily (1: as a ~70 kg skier into a moose or elk really would).
 // feel: 'scaled' (haptics by how hard: a soft tick for a twig, a hard double knock and a rumble
 //   for a fall) or 'today' (one feel per kind of event, as through 0.18.0).
+// (Jack's picks, 2026-12-17 6:15 PM MT: my read on everything, so it's on: IMPACT_V1 is 0.20.0's game)
 export const IMPACT = {
-  on: false,
+  on: true,
   vref: 60, glance: 0.12, stumble: 0.3, fall: 0.62,
   loss: 0.55, push: 0.45, grip: 0.6, sway: 1.8, long: 1.1, vary: 1,
-  getup: 'same',
+  getup: 'varies',
   bend: { on: true, tall: 11.5, cost: 0.22, kinds: ['sapling', 'fir', 'spruce', 'lodgepole', 'bluespruce', 'pine', 'larch', 'aspen', 'birch'] },
   animals: { on: true, down: 1 },
   feel: 'scaled',
 };
-export const IMPACT_V1 = structuredClone(IMPACT);
-// my read (on the options page): all of it on, a fall's get-up by how hard it was
-export const IMPACT_READ = { ...structuredClone(IMPACT), on: true, getup: 'varies' };
+export const IMPACT_V1 = { ...structuredClone(IMPACT), on: false, getup: 'same' };
+// my read (on the options page, picked): all of it on, a fall's get-up by how hard it was
+export const IMPACT_READ = structuredClone(IMPACT);
 export const setImpact = o => { for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object' && !Array.isArray(v) && IMPACT[k] && typeof IMPACT[k] === 'object') Object.assign(IMPACT[k], v); else IMPACT[k] = v; } };
 
 // How hard and how heavy each kind of thing is to hit. hard: how much of the hit she takes (a
