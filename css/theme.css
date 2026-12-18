@@ -563,3 +563,5 @@ button.ss-card:active { transform: translateY(1px); }
 }
 /* the map says whose medals it shows once there is more than one season */
 .sm-title .sm-season { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 500; opacity: .7; margin-top: 1px; }
+/* the challenge's count on the finish card, above Practice (2026-12-18) */
+.sl-finish .sl-next { margin: 6px 0 2px; text-align: center; font-size: 15px; line-height: 1.35; }

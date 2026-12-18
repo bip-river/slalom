@@ -24,74 +24,202 @@ import { job, need } from './slalomwork.js';
 // What a run did, for challenges and goals: counted as it goes (tally below).
 export function tally(S, ev, dt) {
   const T = S.tally || (S.tally = { touch: 0, wobble: 0, hard: 0, land: 0, zone: 0, hop: 0, edge: 0, stumble: 0, deep: 0, berms: [], forks: 0, narrow: 0, jumps: 0 });
+  // (COUNT: where each slip happened, for Practice: T.at[kind] = [[x, y], ...]; and a tick said
+  // as each thing a challenge counts is done, so the game can mark it as it happens)
+  const at = k => ((T.at || (T.at = {}))[k] || (T.at[k] = [])).push([Math.round(S.x * 10) / 10, Math.round(S.y * 10) / 10]);
+  const ticks = [];
   for (const e of ev) {
-    if (e.pole) T.touch++;
-    if (e.wobble) T.wobble++;
-    if (e.grab) T.grab = (T.grab || 0) + 1;
-    if (e.sink) T.sink = (T.sink || 0) + 1;
-    if (e.stumble) T.stumble++;
-    if (e.edge) T.edge++;
-    if (e.bridge) { T.bridges = (T.bridges || 0) + 1; if (e.narrow) T.narrowBr = (T.narrowBr || 0) + 1; }
-    if (e.jump) { T.jumps++; if (e.crest) T.hop++; }
-    if (e.land) { T.land++; if (e.zone) T.zone++; if (e.hard) T.hard++; }
+    if (e.pole) { T.touch++; at('touch'); }
+    if (e.wobble) { T.wobble++; if (!e.grab) at('bump'); if (e.mogul && Math.abs(e.vx) < MOGUL_HIT.straight) { T.square = (T.square || 0) + 1; at('square'); } }
+    if (e.grab) { T.grab = (T.grab || 0) + 1; at('grab'); }
+    if (e.sink) { T.sink = (T.sink || 0) + 1; if (e.fall && e.fall.y0 != null) (T.sankIn || (T.sankIn = [])).push(e.fall.y0); }
+    if (e.stumble) { T.stumble++; at('tree'); }
+    if (e.edge) { T.edge++; at('edge'); }
+    if (e.bridge) { T.bridges = (T.bridges || 0) + 1; if (e.narrow) { T.narrowBr = (T.narrowBr || 0) + 1; ticks.push('bridge'); } else at('wide'); }
+    if (e.jump) { T.jumps++; if (e.crest) { T.hop++; (T.hopY || (T.hopY = [])).push(e.jump.y); ticks.push('crest'); } }
+    if (e.land) { T.land++; if (e.zone) { T.zone++; ticks.push('zone'); } if (e.hard) { T.hard++; at('hard'); } }
     if (e.gate && e.made && e.gate.alt) {
       const ways = [e.gate, e.gate.alt, e.gate.alt2].filter(Boolean), nar = ways.reduce((a, b) => (b.w < a.w ? b : a));
-      T.forks++; if (Math.abs(S.x - nar.x) <= nar.w / 2) T.narrow++;
+      T.forks++; if (Math.abs(S.x - nar.x) <= nar.w / 2) { T.narrow++; ticks.push('fork'); } else at('fork');
     }
   }
+  // a pond left behind: skimmed, unless she sank in it
+  for (const p of S.ponds || []) {
+    if (S.y <= p.y1 || (T.ponds || (T.ponds = [])).includes(p.y0)) continue;
+    T.ponds.push(p.y0);
+    if (!(T.sankIn || []).includes(p.y0)) { T.skim = (T.skim || 0) + 1; ticks.push('pond'); }
+  }
+  for (const k of ticks) ev.push({ tick: k });
   if (!(S.air > 0) && !S.down) {
     const on = under(S);
-    if (on === 'deep') T.deep += dt;
-    if (on === 'berm') { const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y)); if (p && !T.berms.includes(p.y)) T.berms.push(p.y); }
+    if (on === 'deep') { T.deep += dt; if (!T.inDeep) at('deep'); }
+    T.inDeep = on === 'deep';
+    if (on === 'berm') {
+      const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y));
+      // (a bank counted: said once, so the game can mark it as it happens: BANK_COUNT.tick)
+      if (p && !T.berms.includes(p.y)) { T.berms.push(p.y); ev.push({ bank: { x: p.x, y: p.y, side: p.side }, n: T.berms.length }); }
+    }
   }
 }
 // Each course's own challenge: what it asks, and whether a finished run did it.
+// COUNT (below) adds to each what a finished run can say about it:
+//   every   the challenge asks for every one of something: { tick, count(S, T) -> [got, of],
+//           said(n, of), slips(S, T) -> [{ k, x, y }] } (the ones missed, for Practice)
+//   limits  it asks you not to do something: { said(S, T) -> a sentence or '', slips(S, T) }
 export const count = (S, k) => (S[k] || []).length;
 const zones = S => (S.ramps || []).filter(r => r.zone).length;
 const berms = S => (S.patches || []).filter(p => p.kind === 'berm').length;
-const NO_TOUCH = { text: 'Touch no flag', ok: (S, T) => !T.touch };
+const forkGates = S => (S.gates || []).filter(g => g.alt).length;
+const passedBy = (S, y) => y < S.y;
+// Mogul Field (Jack, 2026-12-18, "Straight hits only, allow one"): "never hit a bump head on" was
+// mostly luck at a thumb's scale (a found clean line, followed with a very steady thumb, won 1 run
+// in 30). Now a hit counts only with the skis pointing nearly straight down the hill (sideways
+// speed under `straight`), as real mogul skiers turn in the troughs rather than point it, and
+// `allow` such hits are allowed. Measured on 0.28.0's moguls (60 runs each, thumb a quarter second
+// late): a steady copy of the hint line 54 pass (6 before), a wobbly one 57 (14), one that keeps
+// turning 60 (40); the hint line passes. V1 = every head-on hit counts and none is allowed.
+export const MOGUL_HIT = { straight: 10, allow: 1 };
+export const MOGUL_HIT_V1 = { straight: Infinity, allow: 0 };
+export const setMogulHit = o => Object.assign(MOGUL_HIT, o);
+const squareOf = T => (MOGUL_HIT.straight < Infinity ? T.square || 0 : T.wobble || 0);
+const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
+const spots = (T, k) => ((T.at && T.at[k]) || []).map(([x, y]) => ({ k, x, y }));
+// the don't-do sentences, each only when that part went wrong
+const TOUCHED = (S, T) => (T.touch ? `You touched ${times(T.touch, 'a flag', '# flags')}.` : '');
+const FELL = (S) => (S.falls ? `You fell ${times(S.falls, 'once', '# times')}.` : '');
+const touchy = (text, ok) => ({ text, ok, limits: { said: TOUCHED, slips: (S, T) => spots(T, 'touch') } });
+const NO_TOUCH = touchy('Touch no flag', (S, T) => !T.touch);
+const EVERY_BANK = {
+  text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S), banks: true,
+  every: { tick: 'bank', count: (S, T) => [T.berms.length, berms(S)], said: (n, of) => say('bankCount', n, of),
+    slips: S => missedBanks(S).map(p => ({ k: 'bank', x: p.x + p.side * p.rx * 0.45, y: p.y })) },
+};
+const EVERY_ZONE = {
+  text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S),
+  every: { tick: 'zone', count: (S, T) => [T.zone, zones(S)], said: (n, of) => `You landed in ${n} of ${of}.`,
+    slips: S => (S.ramps || []).filter(r => r.zone && passedBy(S, r.zone.y) && !r.zone.got).map(r => ({ k: 'zone', x: r.zone.x, y: r.zone.y })) },
+};
 export const CHALLENGES = {
-  open: { text: 'No gate missed, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  open: touchy('No gate missed, no flag touched', (S, T) => !S.missed && !T.touch),
   birch: NO_TOUCH,
-  rhythm: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  rhythm: touchy('Every gate, no flag touched', (S, T) => !S.missed && !T.touch),
   lift: NO_TOUCH,
-  giant: { text: 'Touch no flag, no falls', ok: (S, T) => !T.touch && !S.falls },
+  giant: { text: 'Touch no flag, no falls', ok: (S, T) => !T.touch && !S.falls, limits: { said: (S, T) => [TOUCHED(S, T), FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'touch') } },
   narrowing: NO_TOUCH,
   single: { text: 'Every flag passed on its side', ok: (S, T) => !S.missed },
-  deep: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5 },
+  deep: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5, limits: { said: (S, T) => (T.deep >= 0.5 ? `You were in it ${T.deep.toFixed(1)} s.` : ''), slips: (S, T) => spots(T, 'deep') } },
   lake: NO_TOUCH,
   tight: NO_TOUCH,
-  jump: { text: 'Land every jump without crashing down', ok: (S, T) => !T.hard && !S.falls },
-  dawn: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5 },
-  field: { text: 'Never hit a bump head on', ok: (S, T) => !T.wobble },
+  jump: { text: 'Land every jump without crashing down', ok: (S, T) => !T.hard && !S.falls, limits: { said: (S, T) => [T.hard ? `You came down hard ${times(T.hard, 'once', '# times')}.` : '', FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'hard') } },
+  dawn: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5, limits: { said: (S, T) => (T.deep >= 0.5 ? `You were in it ${T.deep.toFixed(1)} s.` : ''), slips: (S, T) => spots(T, 'deep') } },
+  field: { get text() { return MOGUL_HIT.allow ? 'Hit no more than one bump head on' : 'Never hit a bump head on'; }, ok: (S, T) => squareOf(T) <= MOGUL_HIT.allow, limits: { said: (S, T) => (squareOf(T) > MOGUL_HIT.allow ? `You hit ${times(squareOf(T), 'one', '# bumps')} head on.` : ''), slips: (S, T) => (MOGUL_HIT.straight < Infinity ? spots(T, 'square').map(q => ({ ...q, k: 'bump' })) : spots(T, 'bump')) } },
   alley: NO_TOUCH,
-  fork3: { text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks },
-  rollers: { text: 'Fly off every crest', ok: (S, T) => T.hop >= count(S, 'crests') },
-  gully: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
-  cornice: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
-  narrows: { text: 'Brush no tree', ok: (S, T) => !T.stumble && !S.falls },
-  kickers: { text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S) },
+  fork3: {
+    text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks,
+    every: { tick: 'fork', count: (S, T) => [T.narrow, forkGates(S)], said: (n, of) => `You took ${n} of ${of}.`, slips: (S, T) => spots(T, 'fork') },
+  },
+  rollers: {
+    text: 'Fly off every crest', ok: (S, T) => T.hop >= count(S, 'crests'),
+    every: { tick: 'crest', count: (S, T) => [T.hop, count(S, 'crests')], said: (n, of) => `You flew off ${n} of ${of}.`,
+      slips: (S, T) => (S.crests || []).filter(c => passedBy(S, c.y) && !(T.hopY || []).includes(c.y)).map(c => ({ k: 'crest', x: c.x, y: c.y })) },
+  },
+  gully: EVERY_BANK,
+  cornice: EVERY_BANK,
+  narrows: { text: 'Brush no tree', ok: (S, T) => !T.stumble && !S.falls, limits: { said: (S, T) => [T.stumble ? `You brushed ${times(T.stumble, 'a tree', '# trees')}.` : '', FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'tree') } },
+  kickers: EVERY_ZONE,
   lamp: NO_TOUCH,
-  ridge: { text: 'Touch the crumbling edge 3 times at most', ok: (S, T) => T.edge <= 3 && !S.falls },
-  superg: { text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S) },
-  summit: { text: 'Every gate, no falls, no flag touched', ok: (S, T) => !S.missed && !S.falls && !T.touch },
-  delay: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
-  camber: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
+  ridge: { text: 'Touch the crumbling edge 3 times at most', ok: (S, T) => T.edge <= 3 && !S.falls, limits: { said: (S, T) => [T.edge > 3 ? `You touched it ${T.edge} times.` : '', FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'edge') } },
+  superg: EVERY_ZONE,
+  summit: { text: 'Every gate, no falls, no flag touched', ok: (S, T) => !S.missed && !S.falls && !T.touch, limits: { said: (S, T) => [TOUCHED(S, T), FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'touch') } },
+  delay: touchy('Every gate, no flag touched', (S, T) => !S.missed && !T.touch),
+  camber: touchy('Every gate, no flag touched', (S, T) => !S.missed && !T.touch),
   wall: { text: 'Every gate, no falls', ok: (S, T) => !S.missed && !S.falls },
-  gust: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
-  flat: { text: 'Every gate, no flag touched', ok: (S, T) => !S.missed && !T.touch },
-  slush: { text: 'Every gate, and the slush never grabs you', ok: (S, T) => !S.missed && !S.falls && !T.grab },
-  pond: { text: 'Every gate, and skim every pond without sinking', ok: (S, T) => !S.missed && !T.sink },
-  bridge: { text: 'Cross every creek on its narrow bridge', ok: (S, T) => (T.narrowBr || 0) >= (S.creekCount || 0) && !S.falls },
+  gust: touchy('Every gate, no flag touched', (S, T) => !S.missed && !T.touch),
+  flat: touchy('Every gate, no flag touched', (S, T) => !S.missed && !T.touch),
+  slush: { text: 'Every gate, and the slush never grabs you', ok: (S, T) => !S.missed && !S.falls && !T.grab, limits: { said: (S, T) => (T.grab ? `It grabbed you ${times(T.grab, 'once', '# times')}.` : ''), slips: (S, T) => spots(T, 'grab') } },
+  pond: {
+    text: 'Every gate, and skim every pond without sinking', ok: (S, T) => !S.missed && !T.sink,
+    every: { tick: 'pond', count: (S, T) => [T.skim || 0, (S.ponds || []).length], said: (n, of) => `You skimmed ${n} of ${of} ponds.`, slips: () => [] },
+  },
+  bridge: {
+    text: 'Cross every creek on its narrow bridge', ok: (S, T) => (T.narrowBr || 0) >= (S.creekCount || 0) && !S.falls,
+    every: { tick: 'bridge', count: (S, T) => [T.narrowBr || 0, S.creekCount || 0], said: (n, of) => `You took ${n} of ${of}.`, slips: (S, T) => spots(T, 'wide') },
+  },
 };
 export const challengeOf = S => (S.mode === 'course' ? CHALLENGES[S.sig] || null : null);
+// The count (Jack, 2026-12-18). First The Gully's "Ride every bank": "may not be possible for a
+// human player". Measured: it is (a simulated player a quarter second late rode all 22 in 28 of 30
+// runs, when it swung as wide as the hint line), and reaction time hardly matters: how wide you
+// swing does. What was missing was any way to see it: a run that rode 21 banks looked like one
+// that rode 5. His pick: show the count. Then (same morning) for every challenge, his pick of my
+// read: the "every one of" challenges (banks, narrow ways, crests, zones, bridges, ponds) get a
+// tick as each counts, but only until that course's challenge is won, so the slope goes clean;
+// the "don't do" ones (flags, bumps, trees, the crumbling edge, deep snow, slush, hard landings)
+// show nothing new on the snow, since the slip already shows itself, but the finish card says how
+// many and Practice offers the places.
+//   tick      'every' ticks for every "every one of" challenge; 'banks' only The Gully and The
+//             Cornice (and an Open hill banks goal); 'off' as through 0.26.0
+//   until     'won' ticks stop once you've won the course's challenge; 'always'
+//   card      the finish card says how close you came: "You rode 21 of 22." / "You touched 2 flags."
+//   practice  the ones missed, and where you slipped, are spots in Practice
+//   which     'all' every challenge counts on the card and in Practice; 'banks' only banks
+//   cue       how a thing counted shows in the run: any of 'badge' (a tick badge pops up beside
+//             her), 'spray' (a burst of snow off the bank's lip), 'bar' (its notch under the strip
+//             at the top fills blue; hollow once passed without it)
+// (Jack, 2026-12-18 9:12 AM MT, on the tick badge: "only needed for banks and nothing else. Also,
+// they are somewhat intrusive and distracting." Now banks only, and no badge: marks under the
+// strip you can glance up at, and a burst of snow off the wall, as real carving throws.)
+export const BANK_COUNT_V1 = { tick: 'off', until: 'always', card: false, practice: false, which: 'banks', cue: [] };
+export const BANK_COUNT_BANKS = { tick: 'banks', until: 'always', card: true, practice: true, which: 'banks', cue: ['badge'] };
+export const BANK_COUNT_EVERY = { tick: 'every', until: 'won', card: true, practice: true, which: 'all', cue: ['badge'] };
+export const BANK_COUNT_READ = { tick: 'banks', until: 'won', card: true, practice: true, which: 'all', cue: ['bar', 'spray'] };
+export const BANK_COUNT = { ...BANK_COUNT_READ, cue: [...BANK_COUNT_READ.cue] };
+export const setBankCount = o => Object.assign(BANK_COUNT, o);
+// which of a challenge's counts are on (BANK_COUNT.which)
+const counts = c => !!c && (BANK_COUNT.which === 'all' || !!c.banks);
+// whether this run marks each thing as it counts. S.chalWon: the app, when the course's challenge
+// was already won before this run; S.goalBanks: the app, for an Open hill banks goal.
+export function ticksOn(S, k) {
+  if (BANK_COUNT.tick === 'off') return false;
+  if (S.goalBanks && k === 'bank') return true;
+  const c = challengeOf(S);
+  if (!c || !c.every || c.every.tick !== k) return false;
+  if (BANK_COUNT.tick === 'banks' && !c.banks) return false;
+  return !(BANK_COUNT.until === 'won' && S.chalWon);
+}
+export const ticksBanks = S => ticksOn(S, 'bank');
+// The banks passed but never ridden, top to bottom, on a course whose challenge counts them.
+export function missedBanks(S) {
+  if (!BANK_COUNT.practice || S.practice) return [];
+  const c = challengeOf(S);
+  if (!c || !c.banks) return [];
+  const got = (S.tally && S.tally.berms) || [];
+  return (S.patches || []).filter(p => p.kind === 'berm' && !got.includes(p.y) && p.y + p.ry < S.y).sort((a, b) => a.y - b.y);
+}
+// Where this run fell short of its course's challenge, for Practice: [{ k, x, y }], top to bottom.
+// (none once the challenge is done, this run or before)
+export function challengeSlips(S) {
+  if (!BANK_COUNT.practice || S.practice || S.chalWon) return [];
+  const c = challengeOf(S), T = S.tally || { berms: [] };
+  if (!counts(c) || c.ok(S, T)) return [];
+  const part = c.every || c.limits;
+  return part ? part.slips(S, T).sort((a, b) => a.y - b.y) : [];
+}
+// "Next: ride every bank. You rode 21 of 22." / "Next: touch no flag. You touched 2 flags."
+const counted = (S, c) => {
+  if (!BANK_COUNT.card || !counts(c)) return '';
+  const T = S.tally || { berms: [] };
+  if (c.every) { const [n, of] = c.every.count(S, T); return n < of ? ' ' + c.every.said(n, of) : ''; }
+  if (c.limits) { const w = c.limits.said(S, T); return w ? ' ' + w : ''; }
+  return '';
+};
 export const challengeDone = S => { const c = challengeOf(S); return !!(c && S.ended && c.ok(S, S.tally || {})); };
 // The nearest next goal after a run, in one line.
 export function nextGoal(S, s, ladder = false) {
   if (!timed(S)) return '';
   if (ladder) {                    // the ladder shows the medals: say only what it doesn't
     const c = challengeOf(S);
-    if (c && !s.challenge && !c.ok(S, S.tally || {})) return say('challengeNext', c.text.toLowerCase());
+    if (c && !s.challenge && !c.ok(S, S.tally || {})) return say('challengeNext', c.text.toLowerCase()) + counted(S, c);
     return (s.medal || 0) >= topMedal() ? say('allDone') : '';
   }
   const t = total(S), have = s.medal || 0, top = topMedal();
@@ -105,7 +233,7 @@ export function nextGoal(S, s, ladder = false) {
     if (gap > 0 && gap <= 3) return say('nextClose', MEDALS[m], gap.toFixed(1));
   }
   const c = challengeOf(S);
-  if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.`;
+  if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.` + counted(S, c);
   if (have < top) return `Next: ${MEDALS[have + 1].toLowerCase()} at ${fmtRun(medalTime(S, have + 1))}.`;
   return say('allDone');
 }
@@ -139,6 +267,7 @@ function* parSteps(S) {
   const key = parKey(S);
   if (pars.has(key)) return pars.get(key);
   const T = freshOf(S);
+  T.noDodge = true;   // medal times stay on the straight line (DODGE: "medals held")
   for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
   pars.set(key, total(T));
   return pars.get(key);
@@ -183,6 +312,7 @@ function* fastSteps(S) {
   for (const how of ['tight', ...STILLS]) {
     const T = freshOf(S);
     if (how === 'tight') T.tight = true; else T.stillHow = how;
+    T.noDodge = true;   // (Diamond held too: DODGE)
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
     if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
   }
@@ -278,7 +408,13 @@ export function stripOf(S, paceY = null) {
   if (!timed(S) || !(S.finish > 0)) return null;
   return {
     at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: paceY != null ? clamp(paceY / S.finish, 0, 1) : null,
+    ...(BANK_COUNT.cue.includes('bar') && ticksOn(S, 'bank') ? { banks: bankMarks(S) } : {}),
   };
+}
+// each bank under the strip: [where, 1 ridden | 2 passed without riding it | 0 still to come]
+function bankMarks(S) {
+  const rode = (S.tally && S.tally.berms) || [];
+  return (S.patches || []).filter(p => p.kind === 'berm').map(p => [p.y / S.finish, rode.includes(p.y) ? 1 : S.y > p.y + p.ry ? 2 : 0]);
 }
 
 // ---------- start and finish cards (element 22; Jack's picks) ----------
