@@ -404,6 +404,7 @@ export default class Slalom {
     const box = el('div', { class: 'sl-start' });
     // the course's own shot; once it has been finished, just its moment (Jack's pick 5a, 2026-12-14)
     const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course).won > 0;
+    delete fresh.quick;   // (the card's picture never gives a hidden quick line away)
     // as tall as the phone allows: 200 px, less on a short screen, so the whole card fits
     const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
     box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
