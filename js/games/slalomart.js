@@ -14,6 +14,7 @@ import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
 import * as RA from './slalomrealart.js';
+import { drawQuick } from './slalomquickart.js';
 import { REAL, pitchAt, peopleAt, sunPhase, sunShadow, windOf } from './slalomreal.js';
 import { setBeastLook } from './slalombeast.js';
 import { job, need, pending, nearTo } from './slalomwork.js';
@@ -1149,6 +1150,8 @@ export function drawScene(g, view, S, o) {
     else if (p.kind === 'berm') { g.translate(sx(p.x), sy(p.y)); bermWall(g, u, p); }
     g.restore();
   }
+  // hidden quick lines: strips of faster snow (QLINE, slalomquick.js)
+  if (S.quick) drawQuick(g, u, S, sx, sy, top, bottom, S.light === 'night' ? 1 : 0);
   for (const r of S.ridges || []) {
     if (r.y1 < top - 2 || r.y0 > bottom + 2) continue;
     T.drawRidge(g, u, r, sx, sy, view.w, dpr);

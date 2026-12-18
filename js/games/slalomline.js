@@ -22,6 +22,7 @@ import { follow, steer, step, total } from './slalomski.js';
 import { STILLS, GHOST_STEP, stillAim, ghostTimeAt, fastest } from './slalomscore.js';
 import { job, need } from './slalomwork.js';
 import { LINES } from './slalomlines.js';
+import { QLINE, rideAim, stripsOf } from './slalomquick.js';
 
 // name: what the line is called; show: from which medal it appears on that course ('diamond',
 // 'gold' or 'always'); beat: 'outright' (your time under it) or 'within' (within `within` of it,
@@ -46,12 +47,14 @@ const fresh = S => newCourse(S.course);
 export function lineRun(S, p, keep = false) {
   const T = fresh(S), base = LINE_BASES[p.b] ?? 'line', off = p.off || [], xs = [], ys = [];
   T.noDodge = true;
+  // (hidden quick lines: the fastest line rides them once they are on: QLINE)
+  if (QLINE.on && QLINE.line) { T.quick = stripsOf(S.course); if (!T.quick.length) delete T.quick; }
   if (base === 'tight') T.tight = true;
   else if (base !== 'line') T.stillHow = STILLS[base];
   for (let i = 0; i < 60 * 300 && !T.ended; i++) {
     if (keep && i % Math.round(GHOST_STEP * 60) === 0) { xs.push(Math.round(T.x * 10) / 10); ys.push(Math.round(T.y * 10) / 10); }
     const tx = base === 'line' || base === 'tight' ? follow(T) : stillAim(T);
-    steer(T, tx + (off[T.next] || 0));
+    steer(T, rideAim(T, tx + (off[T.next] || 0)));
     step(T, 1 / 60);
   }
   if (keep) { xs.push(Math.round(T.x * 10) / 10); ys.push(Math.round(T.y * 10) / 10); }
@@ -61,7 +64,7 @@ export function lineRun(S, p, keep = false) {
 // it no longer skis clean: then the test says to run tools/line/find.mjs again). Found once,
 // between frames when warmed (warmLine), at once when asked for sooner.
 const lines = new Map();
-const lineKey = S => 'line:' + S.course + JSON.stringify(LINES[S.course] || null);
+const lineKey = S => 'line:' + S.course + JSON.stringify(LINES[S.course] || null) + (QLINE.on && QLINE.line ? JSON.stringify([QLINE.top, QLINE.half, QLINE.count, QLINE.look]) : '');
 function* lineSteps(S) {
   const key = lineKey(S);
   if (lines.has(key)) return lines.get(key);

@@ -69,6 +69,8 @@ export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
 export * from './slalomline.js';
+import { QLINE, attachQuick, markFound, quickFound, quickTotal } from './slalomquick.js';
+export * from './slalomquick.js';
 export * from './slalomimpact.js';
 export * from './slalomreal.js';
 export { BEND_LOOK } from './slalomart.js';
@@ -279,6 +281,7 @@ export default class Slalom {
     sharpSettle();   // a run left part way still counts toward how sharply the next is drawn
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
+    attachQuick(this.S);   // hidden quick lines (QLINE, slalomquick.js): only a run in the game has them
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
     if (this.S.mode === 'open') wildLoad();   // (the wild things' recordings, ready before they're wanted)
@@ -711,6 +714,12 @@ export default class Slalom {
         const T = S.ticks || (S.ticks = []);
         T.push({ x: S.x, y: S.y, side: e.bank ? e.bank.side : 0, at: S.time });
         if (T.length > 40) T.splice(0, T.length - 10);     // (the Open hill never ends)
+      }
+      // a hidden quick line held: a tick pops up there; the first time on this course it says so
+      if (e.quick) {
+        const T = S.ticks || (S.ticks = []);
+        T.push({ x: S.x, y: S.y, side: 0, at: S.time });
+        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.shell.toast('You found a quick line!');
       }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
@@ -1468,6 +1477,7 @@ export default class Slalom {
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],
           // (the skill ceiling: once any Diamond is won, how many fastest lines you've beaten)
+          ...(QLINE.on && quickFound(courses.length) > 0 ? [['Quick lines found', `${quickFound(courses.length)} of ${quickTotal(courses.length)}`]] : []),
           ...(LINE.on && count(4) > 0 ? [[LINE.name + 's beaten', `${courses.filter((s, i) => lineBeaten({ mode: 'course', course: i + 1 })).length} of ${courses.length}`]] : []),
           ['Finishes', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
           ['Every gate, no falls', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
