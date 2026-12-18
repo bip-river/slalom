@@ -1060,7 +1060,7 @@ export function drawScene(g, view, S, o) {
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   P.setDpr(dpr);
-  { const W = windOf(S, S.time || 0); P.FLAG.blow = W ? W.x : null; }   // the run's one wind (REAL.wind)
+  { const W = windOf(S, S.time || 0); P.BLOW.x = W ? W.x : null; }   // the run's one wind (REAL.wind)
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
   // a gust shakes snow off the trees it crosses (a little motion, Jack's pick)
   if (S.gusts && S.gusts.length && !S.ended && P.LIFE.shake && !o.calm) {

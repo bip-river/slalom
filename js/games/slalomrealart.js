@@ -1,6 +1,6 @@
 // How the life-like things of REAL (slalomreal.js) look (Jack, 2026-12-18: "go with your read").
 // Drawn from slalomart.js; each one only when its dial is on.
-import { layer, SNOW, LIFE, FLAG } from './slalompaper.js';
+import { layer, SNOW, LIFE, FLAG, BLOW } from './slalompaper.js';
 import * as K from './slalomkit.js';
 
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -37,7 +37,7 @@ export function drawPanel(g, u, color, side, fade, t = 0, n = 0, tilt = null, fl
     g.beginPath(); g.moveTo(a[0] - 0.12 * u, a[1] - 1.2 * u); g.lineTo(b[0] - 0.12 * u, b[1] + 0.2 * u); g.stroke();
   }
   // the panel: its corners on the two poles, its edges billowing in the wind and after a brush
-  const bl = FLAG.blow, wind = (LIFE.wind ? FLAG.wind * (bl == null ? 1 : 0.45 + 0.65 * Math.min(1.6, Math.abs(bl))) : 0) * (1 - limp);
+  const bl = BLOW.x, wind = (LIFE.wind ? FLAG.wind * (bl == null ? 1 : 0.45 + 0.65 * Math.min(1.6, Math.abs(bl))) : 0) * (1 - limp);
   const bil = (wind * Math.sin(t * (bl == null ? 5 : 4 + 3 * Math.min(1.6, Math.abs(bl))) + n) * 0.22 + flap * Math.sin(t * 22) * 0.7) * u;
   const ftop = 1 - P.top / H, fbot = 1 - P.bottom / H;
   let a = inner(ftop), b = outer(ftop), c = outer(fbot), d = inner(fbot);

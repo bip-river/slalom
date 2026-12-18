@@ -10,7 +10,7 @@
 // banner sagging between padded posts. Nothing here changes what you can hit.
 
 import { sprite } from './slalomtrees.js';
-import { FLAG } from './slalompaper.js';
+import { BLOW } from './slalompaper.js';
 
 
 const fract = v => v - Math.floor(v);
@@ -244,9 +244,9 @@ export function drawFinish(g, u, sx, y, t, font, colors) {
   }
   // the banner: its top and bottom sag toward the middle, ripple in the wind
   const top = y - 6.8 * u, bot = y - 2.9 * u, sagT = 0.55 * u, sagB = 0.95 * u, k = 16;
-  // (in the run's one wind, FLAG.blow, the cloth moves faster and more the harder it blows)
-  const bw = FLAG.blow == null ? 1 : 0.5 + 0.8 * Math.min(1.6, Math.abs(FLAG.blow)), bf = FLAG.blow == null ? 2.2 : 1.6 + 1.6 * Math.min(1.6, Math.abs(FLAG.blow));
-  const at = (i, base, sag) => { const f = i / k; return base + sag * Math.sin(Math.PI * f) + Math.sin(t * bf + f * 9 * Math.sign(FLAG.blow || 1)) * 0.12 * bw * u * Math.sin(Math.PI * f); };
+  // (in the run's one wind, BLOW.x, the cloth moves faster and more the harder it blows)
+  const bw = BLOW.x == null ? 1 : 0.5 + 0.8 * Math.min(1.6, Math.abs(BLOW.x)), bf = BLOW.x == null ? 2.2 : 1.6 + 1.6 * Math.min(1.6, Math.abs(BLOW.x));
+  const at = (i, base, sag) => { const f = i / k; return base + sag * Math.sin(Math.PI * f) + Math.sin(t * bf + f * 9 * Math.sign(BLOW.x || 1)) * 0.12 * bw * u * Math.sin(Math.PI * f); };
   const cloth = () => {
     g.beginPath(); g.moveTo(L + 0.5 * u, at(0, top, sagT));
     for (let i = 1; i <= k; i++) g.lineTo(L + 0.5 * u + (W - u) * i / k, at(i, top, sagT));
