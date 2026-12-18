@@ -257,7 +257,11 @@ test('a ramp carries the skier over the log; missing the ramp means hitting it',
   assert.ok(!beside.ev.some(e => e.jump));
 });
 
-test('the course of the day is the same all day, changes with the day, and can be run clean', () => {
+test('the course of the day is the same all day, changes with the day, and can be run clean (as through 0.32.0)', async () => {
+  // (the longer days, DLEN, are checked in slalomdailylength.test.mjs)
+  const { setDlen, DLEN_V1, DLEN_READ } = await import('../js/games/slalom.js');
+  setDlen(DLEN_V1);
+  try {
   assert.deepEqual(newDaily(20261208), newDaily(20261208));
   assert.notDeepEqual(newDaily(20261208).gates, newDaily(20261209).gates);
   assert.equal(dayOf(new Date(2026, 11, 8)), 20261208);
@@ -272,10 +276,14 @@ test('the course of the day is the same all day, changes with the day, and can b
     assert.ok(valid(JSON.parse(JSON.stringify(S))));
   }
   assert.ok(seen.size >= 14, `a month of days uses most of the new things: ${seen.size}`);
+  } finally { setDlen(DLEN_READ); }
 });
 
-test('medals: the line’s own time is gold, and slower times earn less', () => {
-  // (the first two courses give medals more easily: a gentle start)
+test('medals: the line’s own time is gold, and slower times earn less', async () => {
+  // (the first two courses give medals more easily: a gentle start; Today's course as through
+  // 0.32.0, its medal room fixed: DLEN)
+  const { setDlen, DLEN_V1, DLEN_READ } = await import('../js/games/slalom.js');
+  setDlen(DLEN_V1);
   const one = newCourse(1);
   assert.equal(medal(one, par(one) + 2), 3, 'gentle start');
   for (const S of [newCourse(3), newCourse(9), newCourse(12), newDaily(20261208)]) {
@@ -289,6 +297,7 @@ test('medals: the line’s own time is gold, and slower times earn less', () => 
     assert.ok(medalTime(S, 3) < medalTime(S, 2) && medalTime(S, 2) < medalTime(S, 1));
     assert.equal(medal(S, medalTime(S, 1)), 1);
   }
+  setDlen(DLEN_READ);
 });
 
 test('the ghost is found along its run, shows only when near, and knows when it reached each gate', async () => {

@@ -8,6 +8,9 @@ const mem = new Map();
 globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
 const M = await import('../js/games/slalom.js');
 const { stats } = await import('../js/core/store.js');
+// (these hold the daily courses as through 0.32.0; the longer days, DLEN, are checked in
+// slalomdailylength.test.mjs)
+M.setDlen(M.DLEN_V1);
 
 const ski = S => { for (let i = 0; i < 60 * 300 && !S.ended; i++) { M.steer(S, M.follow(S)); M.step(S, 1 / 60); } return S; };
 
