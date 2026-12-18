@@ -588,3 +588,12 @@ html.sl-night .rt-banner:not(.sl-mapstart), .rt-banner.sl-dark { --ink: #e9eef2;
 /* TIDY.fin 'short': the finish card's title on one line, smaller if it must be ("Every gate, no
    falls!", "Hairpin Alley finished"), so the medal and time stay the first thing you see. */
 html.td-fin-short .dialog:has(.sl-finish) h2 { white-space: nowrap; overflow: hidden; font-size: clamp(14px, 4.6vw, 20px); letter-spacing: .08em; }   /* (fitTitle in slalom.js makes a long one smaller) */
+
+/* REMIX (2026-12-18): a mirrored remix shows the slope flipped (the game draws words flipped back
+   so they read; its pictures are drawn flipped). Course | Remix sits at the top of a course's start card. */
+.sl-canvas.sl-mirror { transform: scaleX(-1); }
+.rt-banner .sl-start .sl-remix { margin: 0 auto 8px; }
+/* (a night or dark start card: the picked knob goes slate, as in dark mode. Before, its white knob
+   took the card's near-white ink and the picked word vanished: Free ride at night had it too) */
+html.td-seg-knob.sl-night .rt-banner:not(.sl-mapstart) .set-speed button[aria-checked="true"],
+html.td-seg-knob .rt-banner.sl-dark .set-speed button[aria-checked="true"] { background: #4a5d72; color: #fff; }

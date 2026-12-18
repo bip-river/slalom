@@ -115,6 +115,9 @@ export function load() {
 // slide slows: loudest at first, fading as it stops), loop (loop the file for dur) }
 const ALWAYS = new Set(['beep', 'go', 'finish', 'miss', 'tick']);
 let recent = [];      // start times (s) of the sounds just played, for EASE.most
+// A mirrored remix shows the hill flipped, so what sounds on the left comes from the right.
+let panSide = 1;
+export const setPanFlip = on => { panSide = on ? -1 : 1; };
 export function play(name, o = {}) {
   const b = bufs.get(name), dst = out();
   if (!dst) return;
@@ -136,7 +139,7 @@ export function play(name, o = {}) {
     let head = g;
     if (o.lp && o.lp < 16000) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; f.connect(g); head = f; }
     let tail = g;
-    if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
+    if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan * panSide)); g.connect(p); tail = p; }
     src.connect(head); tail.connect(dst.out);
     if (o.dur) {
       // a slide slowing evenly: its loudness falls with the speed (a curve), gone at the stop

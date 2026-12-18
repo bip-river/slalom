@@ -190,6 +190,7 @@ export function vignette(make, opts = {}) {
     const cx = Math.max(0, Math.min(ow - w, camx));
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
+    if (S.mirror) g.setTransform(-1, 0, 0, 1, c.width, 0);   // (a mirrored remix: the picture flipped, its labels not)
     g.drawImage(off, Math.round(cx * dpr), 0, c.width, c.height, 0, 0, c.width, c.height);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (sh.mode === 'slow' && sh.slow && rateNow() < 1) tag(g, 'Slow motion');
