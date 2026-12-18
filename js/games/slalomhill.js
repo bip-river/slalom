@@ -1640,9 +1640,66 @@ export function lookFeed(S) {
 // unit). Hairpin Alley (14): the rock just right of gate 35's top flag (Jack, 2026-12-18, circled
 // in his screenshot). Everything else on the course stays exactly where it was.
 export const CLEARED = { 14: [{ kind: 'rock', x: 63.8, y: 1490.2 }] };
-// A set course is the same every time: its seed is its number.
-export const newCourse = n => {
-  const S = newRun('course', n, 7919 * n + 101);
+// Course remixes (Jack, 2026-12-18: "filling the gaps ... course remixes"; first built as PR 12,
+// closed Dec 15, rebuilt on 0.32.0): each course has one remix, the same course in a new costume,
+// with its own medals, best and ghost.
+//   on      remixes exist (REMIX_V1: none)
+//   unlock  what opens a course's remix: 'bronze', 'gold' or 'diamond' on the course itself, or
+//           'open' (always, for trying them)
+//   mirror  the hill seen in a mirror: drawn flipped, steering flipped with it (the rules never
+//           know: the run underneath is the course's own)
+//   light   the remix's light by the course's own ('day' for none; 'same' keeps it)
+//   byRun   a day course's light by its run instead (null: light.day for all), so the remixes
+//           don't all go dark
+//   wide    gate-width factor; fast: extra speed (by run: tighter and faster on Green than on
+//           Double black, which is already tight: WIDE_BY / FAST_BY scale them, 1 = as set)
+//   layout  'same' (the course you know) or 'new' (a fresh layout of the same idea)
+//   chal    the course's own challenge on its remix too (false: three goals)
+export const REMIX_V1 = {
+  on: false, unlock: 'gold', mirror: true, layout: 'same', chal: false,
+  light: { day: 'night', dawn: 'dusk', dusk: 'dawn', night: 'dawn', nightfall: 'dawn' },
+  byRun: { Green: 'dusk', Blue: 'night', Black: 'dawn', 'Double black': 'night', Backcountry: 'dusk', Spring: 'dawn' },
+  wide: 0.9, fast: 3, by: { Green: 1, Blue: 1, Black: 1, 'Double black': 1, Backcountry: 1, Spring: 1 },
+  // the most extra speed a course's remix takes, where more would spoil it: on Frozen Lake's ice
+  // the hint line slid into a gate, and on Big Air and The Summit it flew past the landing zones
+  // (measured: tools/remix/caps.mjs; a test holds every remix clean on the hint line)
+  cap: { 9: 1.5, 21: 1.5, 24: 2 },
+};
+export const REMIX = { ...REMIX_V1, on: true };
+export const setRemix = o => Object.assign(REMIX, o);
+export const REMIX_AT = { bronze: 1, silver: 2, gold: 3, diamond: 4 };
+const runNameOf = n => allRuns()[runOf(n)];
+// a remix's light (null for day)
+export function remixLight(n) {
+  const own = specOf(n).light || null, run = runNameOf(n);
+  const v = !own && REMIX.byRun && REMIX.byRun[run] ? REMIX.byRun[run] : (REMIX.light || {})[own || 'day'];
+  return v === 'same' || v == null ? own : v === 'day' ? null : v;
+}
+// how much the remix tightens and speeds its course: the dials, scaled by run
+export function remixHarder(n) {
+  const k = REMIX.by && REMIX.by[runNameOf(n)] != null ? REMIX.by[runNameOf(n)] : 1, cap = REMIX.cap && REMIX.cap[n] != null ? REMIX.cap[n] : Infinity;
+  return { wide: 1 - (1 - REMIX.wide) * k, fast: Math.min(cap, REMIX.fast * k) };
+}
+export function remixSpec(n) {
+  const sp = specOf(n), h = remixHarder(n), light = remixLight(n);
+  return { ...sp, wide: (sp.wide || 1) * h.wide, fast: (sp.fast || 0) + h.fast, light: light || undefined };
+}
+// A set course is the same every time: its seed is its number. remix: its remix (REMIX).
+export const newCourse = (n, remix = false) => {
+  const rx = !!remix && REMIX.on, fresh = rx && REMIX.layout === 'new';
+  // a fresh layout is set from the remix's own dials; the same layout is the course as set, its
+  // gates narrowed where they stand and its speed raised after (so nothing on it moves)
+  const S = fresh ? newRun('course', n, 7919 * n + 101 + 4099, remixSpec(n)) : newRun('course', n, 7919 * n + 101);
+  if (rx) {
+    S.remix = true;
+    if (REMIX.mirror) S.mirror = true;
+    if (!fresh) {
+      const h = remixHarder(n), light = remixLight(n);
+      if (light) S.light = light; else delete S.light;
+      S.fast = (S.fast || 0) + h.fast;
+      for (const g of S.gates) for (const a of [g, g.alt, g.alt2]) if (a && a.w > 0 && g.kind !== 'single' && g.kind !== 'closed') a.w = Math.round(a.w * h.wide * 100) / 100;
+    }
+  }
   const off = CLEARED[n];
   if (off) S.obs = S.obs.filter(o => !off.some(c => c.kind === o.kind && Math.abs(c.x - o.x) < 0.5 && Math.abs(c.y - o.y) < 0.5));
   // (a course whose natural shapes are another seed's, to ski clean on the hint line: SHAPE_SEEDS)

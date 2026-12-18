@@ -18,8 +18,11 @@ for (let n = 7; n <= 12; n++) {
   await page.evaluate(n => window.slalom.game.setRun('course', n), n);
   await page.waitForTimeout(250);
   const banner = await G(() => document.querySelector('.rt-banner').textContent);
-  console.log(`course ${n}:`, banner);
-  ok(n === 12 ? /everything/i.test(banner) : /\d+ gates\. \S.{20,}/.test(banner), `course ${n} says what is new`);
+  const shot = await G(() => !!document.querySelector('.rt-banner .sl-start canvas'));
+  console.log(`course ${n}:`, banner, shot ? '(+ its picture)' : '');
+  // (TIDY, 0.18.0: the gate count is in the top bar, and a course whose picture says the new thing
+  // in its own words shows no sentence too)
+  ok(n === 12 ? /everything/i.test(banner) : /[A-Z][^.]{15,}\./.test(banner) || shot, `course ${n} says what is new`);
   if (n === 7) await page.screenshot({ path: `${SHOTS}/slalom-c7-start.png` });
   await page.locator('.rt-banner').click();
   // wait for the new thing to be in view
@@ -70,7 +73,7 @@ ok(/Flag Alley/.test(blue) && /Gold|of 4 goals|of 3 goals/.test(blue), 'the list
 await page.screenshot({ path: `${SHOTS}/slalom-list.png` });
 await page.click('.sm-row >> text=Flag Alley');
 await page.waitForTimeout(400);
-await page.click('.btn >> text=Go');
+await page.locator('.sl-mapstart .sl-go').click();   // (the map's course card is the slope's start card since 0.32.0)
 await page.waitForTimeout(300);
 ok(await G(() => window.slalom.game.S.mode === 'course' && !window.slalom.game.loop.held), 'Go from the card starts the course');
 await page.click('.tool >> text=Courses');
@@ -78,15 +81,15 @@ await page.waitForTimeout(300);
 ok(await G(() => !!document.querySelector('.sm-list')), 'Courses opens the list it was left on');
 await page.click('.sm-row >> text=Today');
 await page.waitForTimeout(400);
-await page.click('.btn >> text=Close');
+await page.locator('.sl-mapstart-x').click();
 await page.waitForTimeout(200);
-await page.click('.sm-close');
+if (await page.locator('.sm-close').count()) await page.click('.sm-close');
 await page.waitForTimeout(200);
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(300);
 await page.click('.sm-row >> text=Today');
 await page.waitForTimeout(400);
-await page.click('.btn >> text=Go');
+await page.locator('.sl-mapstart .sl-go').click();   // (the map's course card is the slope's start card since 0.32.0)
 await page.waitForTimeout(300);
 ok(await G(() => window.slalom.game.S.mode === 'daily' && window.slalom.game.S.feat.length >= 1), 'today’s course is set');
 await page.screenshot({ path: `${SHOTS}/slalom-today.png` });

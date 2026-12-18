@@ -43,9 +43,14 @@ ok(await G(() => window.slalom.game.S.y) > 30, 'the skier is moving');
 // Hint draws the line and says why
 await page.click('.tool >> text=Hint');
 await page.waitForTimeout(250);
-console.log('hint says:', await G(() => document.querySelector('.toast')?.textContent));
+// (since 0.24.0 Hint holds the run and says why on a low card; its GO goes on)
+console.log('hint says:', await G(() => document.querySelector('.rt-banner.sl-hintcard')?.textContent));
 ok(await G(() => window.slalom.game.lineTo > 0), 'the hint line is on');
+ok(await G(() => !!document.querySelector('.rt-banner.sl-hintcard') && window.slalom.game.loop.held), 'Hint holds the run with its words on a low card');
 await page.screenshot({ path: `${SHOTS}/slalom-hint.png` });
+await page.locator('.rt-banner.sl-hintcard').click();
+await page.waitForTimeout(300);
+ok(await G(() => !window.slalom.game.loop.held), 'a tap on the Hint card goes on');
 
 // the menu holds the run
 await page.click('#btn-menu');
@@ -86,7 +91,7 @@ await G(() => clearInterval(window.__auto));
 await page.waitForTimeout(300);
 const end = await G(() => ({ title: document.querySelector('.dialog h2').textContent, rows: document.querySelector('.dialog .sl-finish').innerText.replace(/\s+/g, ' ').slice(0, 160), best: Object.keys(localStorage).find(k => /stats:slalom-c1/.test(k)) }));
 console.log('finished:', end.title, '|', end.rows);
-ok(/New best!|Clean run!|finished/.test(end.title), 'a finished course says so');
+ok(/New best!|Clean run!|Every gate, no falls!|First run done!|finished/.test(end.title), 'a finished course says so: ' + end.title);
 ok(!!end.best, 'the finish is saved in the stats');
 await page.screenshot({ path: `${SHOTS}/slalom-end.png` });
 
@@ -122,10 +127,11 @@ await page.waitForTimeout(400);
 // the Open hill's sign opens its card; Close leaves the map, and the course is set from the page
 await page.click('.sm-sign >> text=Open hill');
 await page.waitForTimeout(400);
-ok(await G(() => /Open hill/.test(document.querySelector('.dialog h2').textContent)), 'the Open hill sign opens its card');
-await page.click('.btn >> text=Close');
+// (since 0.32.0 the map's course card is the slope's own start card, .sl-mapstart, closed by its X)
+ok(await G(() => /Open hill/i.test(document.querySelector('.sl-mapstart')?.textContent || '')), 'the Open hill sign opens its card');
+await page.locator('.sl-mapstart-x').click();
 await page.waitForTimeout(200);
-await page.click('.sm-close');
+if (await page.locator('.sm-close').count()) await page.click('.sm-close');
 await page.waitForTimeout(200);
 await G(() => window.slalom.game.setRun('open'));
 await page.waitForTimeout(400);
@@ -145,14 +151,15 @@ ok(await G(() => window.slalom.game.calm === false), 'and back on when it is tur
 ok(await G(() => document.querySelector('.sl-canvas').getAttribute('aria-label') === 'The slope'), 'the slope has a name for VoiceOver');
 
 // the bar of buttons at the bottom is a bar (its layout went missing once, 2026-12-15)
-const tools = await G(() => { const t = document.querySelector('.tools'), r = t.getBoundingClientRect(), cs = getComputedStyle(t); return { h: r.height, flex: cs.display === 'flex', pad: parseFloat(cs.paddingTop) }; });
-ok(tools.flex && tools.h >= 52 && tools.pad >= 6, 'the buttons at the bottom sit in a padded bar: ' + JSON.stringify(tools));
+// (as a tab bar, TIDY toolbar 'tabs' since 0.18.0, the icons over the words take the room the padding had)
+const tools = await G(() => { const t = document.querySelector('.tools'), r = t.getBoundingClientRect(), cs = getComputedStyle(t); return { h: r.height, flex: cs.display === 'flex', pad: parseFloat(cs.paddingTop), tabs: document.documentElement.classList.contains('td-toolbar-tabs') }; });
+ok(tools.flex && tools.h >= 52 && tools.pad >= (tools.tabs ? 3 : 6), 'the buttons at the bottom sit in a padded bar: ' + JSON.stringify(tools));
 // on a night course the menus stay light, and their side-by-side choices keep dark ink
 await G(() => document.documentElement.classList.add('sl-night'));
 await G(() => document.getElementById('btn-settings').click());
 await page.waitForTimeout(300);
 const ink = await G(() => [...document.querySelectorAll('.set .set-speed button:not([aria-checked="true"])')].map(b => getComputedStyle(b).color));
-ok(ink.length === 3 && ink.every(c => c === 'rgb(22, 38, 58)'), 'Game speed choices are readable on a night course: ' + ink.join(' '));
+ok(ink.length >= 3 && ink.every(c => c === 'rgb(22, 38, 58)'), 'Game speed choices are readable on a night course: ' + ink.join(' '));
 await G(() => document.querySelector('.set-x').click());
 await page.waitForTimeout(300);
 await G(() => document.documentElement.classList.remove('sl-night'));

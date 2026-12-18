@@ -207,6 +207,7 @@ export function spotPicture(S0, tape, falls, opts = {}) {
     const cx = clamp(camx, 0, ow - w);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
+    if (C.mirror) g.setTransform(-1, 0, 0, 1, c.width, 0);   // (a mirrored remix: the picture flipped)
     g.drawImage(off, Math.round(cx * dpr), 0, c.width, c.height, 0, 0, c.width, c.height);
   };
   // still: the moment at y (t from the tape when it got there)

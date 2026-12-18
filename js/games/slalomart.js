@@ -1101,7 +1101,26 @@ function warmAhead(S, u, dpr, top, bottom) {
   N.warmRelief(bottom, ahead);
   for (const p of S.patches || []) if (p.kind === 'berm' && p.y + p.ry > top && p.y - p.ry < ahead + scr) warmBerm(p, u, dpr, p.y - p.ry);
 }
+// REMIX.mirror: a mirrored remix is drawn as always and shown flipped (the slope's canvas by css,
+// a picture's by drawing it flipped); words drawn on the snow (gate signs, START, FINISH, chips)
+// are drawn flipped back so they still read, each about its own anchor, left and right alignment
+// swapped with it. flipWords(g) wraps a context once; drawScene turns it on for a mirrored run.
+const SWAP = { left: 'right', right: 'left', start: 'end', end: 'start' };
+export function flipWords(g) {
+  if (!g || g.flipWords) return g && g.flipWords;
+  const raw = g.fillText.bind(g), f = { on: false };
+  g.fillText = (t, x, y, mw) => {
+    if (!f.on) return mw == null ? raw(t, x, y) : raw(t, x, y, mw);
+    const a = g.textAlign;
+    g.save(); g.translate(x, y); g.scale(-1, 1); if (SWAP[a]) g.textAlign = SWAP[a];
+    if (mw == null) raw(t, 0, 0); else raw(t, 0, 0, mw);
+    g.restore();
+  };
+  g.flipWords = f;
+  return f;
+}
 export function drawScene(g, view, S, o) {
+  flipWords(g).on = !!S.mirror;
   const { w, h, dpr, unit: u } = view;
   const top = o.y - (h * (SKIER_AT - (o.at || 0))) / u;   // the distance down the hill at the top of the screen (o.at: VIEW lifts the skier near top speed)
   const sy = y => (y - top) * u, sx = x => x * u;
@@ -1562,6 +1581,7 @@ export function drawScene(g, view, S, o) {
   const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;
   if (st) {
     g.save();
+    if (S.mirror) { g.translate(w, 0); g.scale(-1, 1); }   // (a mirrored remix's slope is shown flipped; the strip still reads start to finish, left to right)
     g.fillStyle = 'rgba(30,44,58,.28)'; g.fillRect(0, 0, w, sh);
     g.fillStyle = 'rgba(201,165,91,.85)'; g.fillRect(0, 0, w * st.at, sh);
     for (const [f, k] of st.gates) {

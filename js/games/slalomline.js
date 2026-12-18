@@ -76,20 +76,20 @@ function* lineSteps(S) {
   return g;
 }
 export function lineOf(S) {
-  if (!S || S.mode !== 'course') return null;
+  if (!S || S.mode !== 'course' || S.remix) return null;   // (a remix has no fastest line: its lines are the course's)
   const key = lineKey(S);
   if (!lines.has(key)) { need(key); if (!lines.has(key)) { const it = lineSteps(S); let r; do r = it.next(); while (!r.done); } }
   return lines.get(key);
 }
 export function warmLine(S, pri = 2e7) {
-  if (!S || S.mode !== 'course' || !(S.course >= 1 && S.course <= lastCourse())) return;
+  if (!S || S.mode !== 'course' || S.remix || !(S.course >= 1 && S.course <= lastCourse())) return;
   const key = lineKey(S);
   if (!lines.has(key)) job(key, () => lineSteps({ mode: 'course', course: S.course }), pri);
 }
 // The fastest line's time: the deeper search's, or the game's own fastest if that is quicker.
 export const lineTime = S => { const g = lineOf(S); const f = fastest(S); return Math.round(Math.min(g ? g.time : Infinity, f) * 100) / 100; };
 // Whether the line shows on this course yet (have: the medal held there).
-export const lineShows = (S, have) => LINE.on && S && S.mode === 'course' && !S.practice && (LINE.show === 'always' || have >= (LINE.show === 'gold' ? 3 : 4));
+export const lineShows = (S, have) => LINE.on && S && S.mode === 'course' && !S.practice && !S.remix && (LINE.show === 'always' || have >= (LINE.show === 'gold' ? 3 : 4));
 // Whether a time beats it: a clean run at full game speed, under it (or within LINE.within).
 export const beatsLine = (S, t) => !S.missed && !S.falls && !(S.assist && S.assist < 1) && t <= lineTime(S) * (LINE.beat === 'within' ? 1 + LINE.within : 1) + 1e-9;
 // Kept: whether you have beaten it on a course (store key per course and layout).
@@ -126,7 +126,7 @@ export function runStretches(S, tape, count = SPLITS.count) {
   return t;
 }
 // Your best time over each stretch, kept per course: a run's stretches lower it where quicker.
-const bestKey = S => 'slalom:stretch:c' + S.course + ':' + SPLITS.count;
+const bestKey = S => 'slalom:stretch:c' + S.course + (S.remix ? 'r' : '') + ':' + SPLITS.count;
 export const bestStretches = S => store.get(bestKey(S), null);
 export function keepStretches(S, times) {
   // (only clean runs at full game speed count, so a missed gate's seconds never stand in it)
@@ -151,7 +151,7 @@ export function splitsOf(S, mine, theirs, best = null) {
 }
 // How close a time came to the fastest line, in words ("0.9% off the fastest line").
 export function closeWords(S, t, have) {
-  if (!CLOSE.on || !S || S.mode !== 'course') return '';
+  if (!CLOSE.on || !S || S.mode !== 'course' || S.remix) return '';
   if (have < (CLOSE.from === 'diamond' ? 4 : CLOSE.from === 'gold' ? 3 : 0)) return '';
   const L = lineTime(S), d = t - L, name = LINE.name.toLowerCase();
   if (d <= 0) return `${Math.abs(d).toFixed(2)} s under the ${name}!`;

@@ -423,12 +423,22 @@ export const subOf = (s, marks, long) => (!s.open ? s.why : marks === 'full' ? [
 const lookOf = s => (s.run === 'daily' ? (s.like != null && RUN_LOOK[s.like] ? RUN_LOOK[s.like] : { mark: 'flag' }) : s.run === 'open' ? { mark: 'bowl' } : RUN_LOOK[s.run]);
 // A run's mark on its own (the top bar shows it by the course's name): run is 0-5, 'daily' or 'open'.
 export const runMark = (run, size = 20) => markSvg(lookOf({ run }), size);
-const labelOf = s => [s.name, s.runName, s.open ? '' : s.why, s.medal ? ['', 'bronze', 'silver', 'gold', 'Diamond'][s.medal] + ' medal' : '', s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]} goals` : ''].filter(Boolean).join(', ');
+const labelOf = s => [s.name, s.runName, s.open ? '' : s.why, s.medal ? ['', 'bronze', 'silver', 'gold', 'Diamond'][s.medal] + ' medal' : '', s.best, s.goals && s.goals[1] ? `${s.goals[0]} of ${s.goals[1]} goals` : '',
+  s.open && s.rx ? 'remix open' + (s.rx.medal ? ', remix ' + ['', 'bronze', 'silver', 'gold', 'Diamond'][s.rx.medal] : '') + (s.rx.best ? ' ' + s.rx.best : '') : ''].filter(Boolean).join(', ');
+const RX_SVG = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M2 4h7.2M7.4 2.2 9.2 4 7.4 5.8M10 8H2.8M4.6 6.2 2.8 8l1.8 1.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // the enamel plate: the run's mark on white, ringed in its medal's metal, goal pips under it
 function plateOf(s) {
   const p = el('span', 'sm-plate' + (s.medal ? ' m' + s.medal : ''));
   p.innerHTML = markSvg(lookOf(s), 24, s.open ? null : '#9aa5b1');
   if (s.medal) p.style.setProperty('--sm-ring', MEDAL_COL[s.medal]);
+  // REMIX: a small mirrored-arrows badge on the plate's shoulder once the course's remix is open,
+  // ringed in the remix's own medal
+  if (s.open && s.rx) {
+    const b = el('span', 'sm-rx' + (s.rx.medal ? ' m' + s.rx.medal : ''));
+    b.innerHTML = RX_SVG;
+    if (s.rx.medal) b.style.setProperty('--sm-ring', MEDAL_COL[s.rx.medal]);
+    p.append(b);
+  }
   if (s.open && s.goals && s.goals[1]) {
     const pips = el('span', 'sm-pips');
     for (let j = 0; j < s.goals[1]; j++) pips.append(el('i', j < s.goals[0] ? 'on' : null));
@@ -508,6 +518,7 @@ function listView(signs, look, pick, runNames) {
     t.append(el('b', null, s.name));
     const sub = !s.open ? '' : subOf(s, 'full', true);
     if (sub) t.append(el('small', null, sub));
+    if (s.open && s.rx) t.append(el('small', 'sm-rxline', 'Remix' + (s.rx.best ? ': ' + s.rx.best + (s.rx.medal ? ' · ' + ['', 'Bronze', 'Silver', 'Gold', 'Diamond'][s.rx.medal] : '') : ' open')));
     return t;
   };
   const row = s => {
