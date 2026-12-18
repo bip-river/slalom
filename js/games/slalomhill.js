@@ -1137,6 +1137,8 @@ export function addGate(S) {
     gate.out = { x: r1(gate.x - sd * o), y: r1(gate.y + D / 2) };
     G.cs = sd;
   }
+  // Giant Slalom and Super-G gates are panels, two poles a side with cloth between (REAL.panels draws them)
+  if (!gate.kind && !alt && (sig === 'giant' || sig === 'superg')) gate.panel = 1;
   if (G.pondNext) gate.setup = true;       // the gate that sets a pond up
   if (G.onMound) { gate.mound = true; G.onMound = false; }
   if (what === 'delay') gate.delay = true;
