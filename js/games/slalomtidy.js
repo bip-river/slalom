@@ -68,6 +68,7 @@ export const WORDS = {
   fastEnoughClean: ['Fast enough: now every gate, no falls', 'Fast enough! Now every gate, no falls'],
   fastEnoughSpeed: ['Fast enough: now at full game speed', 'Fast enough! Now at full game speed'],
   challengeNext: [c => `Challenge: ${c}.`, c => `Next: ${c}.`],
+  bankCount: [(n, of) => `You rode ${n} of ${of}.`, (n, of) => (n ? `You rode ${n} of ${of}.` : `You rode none of the ${of}.`)],
   allDone: ['Everything here is done. Beat your best.', 'You’ve won everything here. Now beat your best.'],
   nextGates: [(n, s) => `Next: every gate. You missed ${n} (+${s} s).`, (n, s) => `Next: make every gate. You missed ${n} (+${s} s).`],
   nextNoFalls: ['Next: a run with no falls.', 'Next: a run with no falls.'],

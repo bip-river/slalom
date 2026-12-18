@@ -41,7 +41,11 @@ export function tally(S, ev, dt) {
   if (!(S.air > 0) && !S.down) {
     const on = under(S);
     if (on === 'deep') T.deep += dt;
-    if (on === 'berm') { const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y)); if (p && !T.berms.includes(p.y)) T.berms.push(p.y); }
+    if (on === 'berm') {
+      const p = S.patches.find(q => q.kind === 'berm' && inPatch(q, S.x, S.y));
+      // (a bank counted: said once, so the game can mark it as it happens: BANK_COUNT.tick)
+      if (p && !T.berms.includes(p.y)) { T.berms.push(p.y); ev.push({ bank: { x: p.x, y: p.y, side: p.side }, n: T.berms.length }); }
+    }
   }
 }
 // Each course's own challenge: what it asks, and whether a finished run did it.
@@ -49,6 +53,8 @@ export const count = (S, k) => (S[k] || []).length;
 const zones = S => (S.ramps || []).filter(r => r.zone).length;
 const berms = S => (S.patches || []).filter(p => p.kind === 'berm').length;
 const NO_TOUCH = { text: 'Touch no flag', ok: (S, T) => !T.touch };
+// A challenge that counts things (banks) also says how many a run got: count(S, T) -> [got, of].
+const EVERY_BANK = { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S), count: (S, T) => [T.berms.length, berms(S)], banks: true };
 export const CHALLENGES = {
   open: { text: 'No gate missed, no flag touched', ok: (S, T) => !S.missed && !T.touch },
   birch: NO_TOUCH,
@@ -66,8 +72,8 @@ export const CHALLENGES = {
   alley: NO_TOUCH,
   fork3: { text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks },
   rollers: { text: 'Fly off every crest', ok: (S, T) => T.hop >= count(S, 'crests') },
-  gully: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
-  cornice: { text: 'Ride every bank', ok: (S, T) => T.berms.length >= berms(S) },
+  gully: EVERY_BANK,
+  cornice: EVERY_BANK,
   narrows: { text: 'Brush no tree', ok: (S, T) => !T.stumble && !S.falls },
   kickers: { text: 'Land in every zone', ok: (S, T) => T.zone >= zones(S) },
   lamp: NO_TOUCH,
@@ -84,13 +90,42 @@ export const CHALLENGES = {
   bridge: { text: 'Cross every creek on its narrow bridge', ok: (S, T) => (T.narrowBr || 0) >= (S.creekCount || 0) && !S.falls },
 };
 export const challengeOf = S => (S.mode === 'course' ? CHALLENGES[S.sig] || null : null);
+// The bank count (Jack, 2026-12-18, on The Gully's "Ride every bank": "may not be possible for a
+// human player"). Measured: it is (a simulated player a quarter second late rode all 22 in 28 of
+// 30 runs, when it swung as wide as the hint line), and reaction time hardly matters: how wide you
+// swing does. What was missing was any way to see it: a run that rode 21 banks looked like one
+// that rode 5. His pick: show the count.
+//   tick      'banks' a small tick pops by each bank as it counts, on a course whose challenge counts
+//                     banks (and on the Open hill while a banks goal is open); 'off' as through 0.26.0
+//   card      the finish card says how many: "You rode 21 of 22."
+//   practice  the banks you missed are slips in Practice, like a missed gate
+export const BANK_COUNT_V1 = { tick: 'off', card: false, practice: false };
+export const BANK_COUNT_READ = { tick: 'banks', card: true, practice: true };
+export const BANK_COUNT = { ...BANK_COUNT_READ };
+export const setBankCount = o => Object.assign(BANK_COUNT, o);
+// whether this run marks each bank as it counts (S.goalBanks: the app, for an Open hill goal)
+export const ticksBanks = S => BANK_COUNT.tick === 'banks' && !!((S.mode === 'course' && (CHALLENGES[S.sig] || {}).banks) || S.goalBanks);
+// The banks passed but never ridden, top to bottom, on a course whose challenge counts them.
+export function missedBanks(S) {
+  if (!BANK_COUNT.practice || S.practice) return [];
+  const c = challengeOf(S);
+  if (!c || !c.banks) return [];
+  const got = (S.tally && S.tally.berms) || [];
+  return (S.patches || []).filter(p => p.kind === 'berm' && !got.includes(p.y) && p.y + p.ry < S.y).sort((a, b) => a.y - b.y);
+}
+// "Next: ride every bank. You rode 21 of 22."
+const counted = (S, c) => {
+  if (!BANK_COUNT.card || !c.count) return '';
+  const [n, of] = c.count(S, S.tally || { berms: [] });
+  return ' ' + say('bankCount', n, of);
+};
 export const challengeDone = S => { const c = challengeOf(S); return !!(c && S.ended && c.ok(S, S.tally || {})); };
 // The nearest next goal after a run, in one line.
 export function nextGoal(S, s, ladder = false) {
   if (!timed(S)) return '';
   if (ladder) {                    // the ladder shows the medals: say only what it doesn't
     const c = challengeOf(S);
-    if (c && !s.challenge && !c.ok(S, S.tally || {})) return say('challengeNext', c.text.toLowerCase());
+    if (c && !s.challenge && !c.ok(S, S.tally || {})) return say('challengeNext', c.text.toLowerCase()) + counted(S, c);
     return (s.medal || 0) >= topMedal() ? say('allDone') : '';
   }
   const t = total(S), have = s.medal || 0, top = topMedal();
@@ -104,7 +139,7 @@ export function nextGoal(S, s, ladder = false) {
     if (gap > 0 && gap <= 3) return say('nextClose', MEDALS[m], gap.toFixed(1));
   }
   const c = challengeOf(S);
-  if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.`;
+  if (c && !s.challenge && !c.ok(S, S.tally || {})) return `Next: ${c.text.toLowerCase()}.` + counted(S, c);
   if (have < top) return `Next: ${MEDALS[have + 1].toLowerCase()} at ${fmtRun(medalTime(S, have + 1))}.`;
   return say('allDone');
 }

@@ -56,7 +56,8 @@ import {
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
-  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
+  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
+  missedBanks, ticksBanks
 } from './slalomscore.js';
 
 export * from './slalomhill.js';
@@ -276,6 +277,8 @@ export default class Slalom {
     // the Open hill's goals not yet done, for the word as each is done
     const os = S.mode === 'open' && !S.free ? stats.get('slalom-open') : null;
     this.goalsLeft = os ? openGoals(os.goalLevel || 0).filter(g => !(os.goalDone || []).includes(g.id)) : null;
+    // (an open banks goal: each bank is marked as it counts, as on The Gully: BANK_COUNT)
+    S.goalBanks = !!(this.goalsLeft && this.goalsLeft.some(g => g.id === 'banks'));
     this.pickGhost();
     this.fit();
     this.refresh();
@@ -620,6 +623,12 @@ export default class Slalom {
         }
       }
       if (e.jump) this.trail.push({ gap: true, x: S.x, y: S.y });
+      // a bank counted: a tick pops beside it and snow puffs off the skis (BANK_COUNT, slalomart.js)
+      if (e.bank && ticksBanks(S)) {
+        const T = S.ticks || (S.ticks = []);
+        T.push({ x: S.x, y: S.y, side: e.bank.side, at: S.time });
+        if (T.length > 40) T.splice(0, T.length - 10);     // (the Open hill never ends)
+      }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
@@ -872,7 +881,7 @@ export default class Slalom {
         const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
         if (S.mode === 'course' && marks.length) { const c = CARD.chips(marks.map(i => (/^Gold /.test(goals[i].text) ? { ...goals[i], text: 'Gold' } : goals[i])), false, marks.map(i => fresh[i]), at); c.classList.add('sl-marks'); bits.push(c); }
         // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
-        if (TIDY.practice !== 'button' || S.missed || S.falls) bits.push(this.practiceLine(S, this.falls));
+        if (TIDY.practice !== 'button' || S.missed || S.falls || (missedBanks(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
           title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,

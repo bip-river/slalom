@@ -1096,6 +1096,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 22,
    "finish": 1,
    "gate+last+made+streak": 26
   },
@@ -1116,6 +1117,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 22,
    "finish": 1,
    "gate+last+made+streak": 26
   },
@@ -1136,6 +1138,7 @@
   "score": null,
   "medal": 1,
   "events": {
+   "bank+n": 22,
    "fall+hit": 1,
    "finish": 1,
    "gate+last+made+streak": 26,
@@ -1160,6 +1163,7 @@
   "score": null,
   "medal": 0,
   "events": {
+   "bank+n": 2,
    "bend+hit+wobble": 1,
    "fall+hit": 6,
    "finish": 1,
@@ -1580,6 +1584,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 3,
    "finish": 1,
@@ -1604,6 +1609,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 3,
    "finish": 1,
@@ -1628,6 +1634,7 @@
   "score": null,
   "medal": 0,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 3,
    "fall+hit": 1,
@@ -1688,6 +1695,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "crest+jump": 3,
    "finish": 1,
    "gate+last+made+streak": 18,
@@ -1712,6 +1720,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "crest+jump": 3,
    "finish": 1,
    "gate+last+made+streak": 18,
@@ -1736,6 +1745,7 @@
   "score": null,
   "medal": 1,
   "events": {
+   "bank+n": 2,
    "crest+jump": 3,
    "finish": 1,
    "gate+last+made+streak": 18,
@@ -1990,6 +2000,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 4,
    "crest+jump": 5,
    "finish": 1,
    "gate+last+made+streak": 31,
@@ -2012,6 +2023,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 4,
    "crest+jump": 5,
    "finish": 1,
    "gate+last+made+streak": 31,
@@ -2034,6 +2046,7 @@
   "score": null,
   "medal": 0,
   "events": {
+   "bank+n": 4,
    "crest+jump": 5,
    "finish": 1,
    "gate+last+made+streak": 31,
@@ -2189,6 +2202,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 2,
    "finish": 1,
@@ -2214,6 +2228,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 2,
    "finish": 1,
@@ -2239,6 +2254,7 @@
   "score": null,
   "medal": 0,
   "events": {
+   "bank+n": 2,
    "cornice+jump": 2,
    "crest+jump": 2,
    "edge+side": 7,
@@ -3270,6 +3286,7 @@
   "score": null,
   "medal": 4,
   "events": {
+   "bank+n": 4,
    "finish": 1,
    "gate+last+made+streak": 20
   },
@@ -3290,6 +3307,7 @@
   "score": null,
   "medal": 0,
   "events": {
+   "bank+n": 4,
    "edge+side": 19,
    "fall+hit+ridge": 15,
    "fall+hit": 2,
@@ -3366,6 +3384,7 @@
   "score": 134,
   "medal": null,
   "events": {
+   "bank+n": 3,
    "elk+visit": 1,
    "gate+last+made+streak": 134,
    "visit+x": 2
@@ -3387,6 +3406,7 @@
   "score": 127,
   "medal": null,
   "events": {
+   "bank+n": 3,
    "elk+visit": 1,
    "fall+hit": 1,
    "gate+last+made+streak": 128,
@@ -3432,6 +3452,7 @@
   "score": 171,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "bridge+narrow": 3,
    "crest+jump": 1,
    "elk+visit": 1,
@@ -3509,6 +3530,7 @@
   "score": 235,
   "medal": null,
   "events": {
+   "bank+n": 2,
    "bridge+narrow": 2,
    "cornice+jump": 2,
    "crest+jump": 5,
@@ -3535,6 +3557,7 @@
   "score": 190,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "creek+fall+hit": 1,
    "crest+jump": 3,
    "gate+last+made+streak": 102,
@@ -3651,6 +3674,7 @@
   "score": 172,
   "medal": null,
   "events": {
+   "bank+n": 2,
    "bridge+narrow": 2,
    "crest+jump": 1,
    "elk+visit": 1,
@@ -3674,6 +3698,7 @@
   "score": 129,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "creek+fall+hit": 1,
    "crest+jump": 1,
    "elk+visit": 1,
@@ -3721,6 +3746,7 @@
   "score": 238,
   "medal": null,
   "events": {
+   "bank+n": 7,
    "bear": 6,
    "bridge+narrow": 2,
    "cornice+jump": 2,
@@ -3750,6 +3776,7 @@
   "score": 165,
   "medal": null,
   "events": {
+   "bank+n": 4,
    "creek+fall+hit": 1,
    "crest+jump": 5,
    "elk+visit": 1,
@@ -3801,6 +3828,7 @@
   "score": 132,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "bridge+narrow": 2,
    "crest+jump": 1,
    "gate+last+made+streak": 132
@@ -3822,6 +3850,7 @@
   "score": 118,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "creek+fall+hit": 1,
    "gate+last+made+streak": 120,
    "mode+pole+square": 25,
@@ -3868,6 +3897,7 @@
   "medal": null,
   "events": {
    "animal+hit+react+where": 1,
+   "bank+n": 10,
    "bear": 6,
    "bridge+narrow": 4,
    "crest+jump": 1,
@@ -3894,6 +3924,7 @@
   "score": 123,
   "medal": null,
   "events": {
+   "bank+n": 4,
    "bridge+narrow": 1,
    "creek+fall+hit": 2,
    "gate+last+made+streak": 94,
@@ -3940,6 +3971,7 @@
   "medal": null,
   "events": {
    "animal+hit+react+where": 1,
+   "bank+n": 10,
    "bear": 6,
    "bridge+narrow": 3,
    "crest+jump": 2,
@@ -3970,6 +4002,7 @@
   "score": 109,
   "medal": null,
   "events": {
+   "bank+n": 1,
    "creek+fall+hit": 1,
    "gate+last+made+streak": 21,
    "hit+stumble+wobble": 2,

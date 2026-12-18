@@ -736,6 +736,41 @@ function bankSpray(g, u, S) {
   g.restore();
 }
 
+// A bank counted (BANK_COUNT, slalomscore.js): where she was as it counted, a small white disc
+// with a tick pops up just out on the wall, rises a little and fades; a puff of snow bursts off
+// the skis there. Drawn by the run's clock, so a replay of the run shows them at the same moments.
+// (Called with the canvas at the skier, mx, my.)
+export const BANK_TICK = { life: 1.1, pop: 0.15, r: 2.1, out: 4, rise: 3, ink: '#2d5f86' };
+function bankTicks(g, u, S, mx, my) {
+  const T = BANK_TICK;
+  for (const t of S.ticks) {
+    const e = S.time - t.at;
+    if (e < 0 || e > T.life) continue;
+    const x0 = (t.x - mx) * u, y0 = (t.y - my) * u;
+    // the puff: grains thrown out toward the wall's lip, gone in under half a second
+    if (e < 0.45) {
+      g.fillStyle = '#ffffff';
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9 - 0.5) * 2.4, d = (1 + e * 16) * (0.7 + 0.5 * hash(i * 5 + t.at)) * u;
+        g.globalAlpha = (1 - e / 0.45) * 0.9;
+        g.beginPath(); g.arc(x0 + t.side * Math.cos(a) * d, y0 + Math.sin(a) * d * 0.8, (0.3 + 0.25 * hash(i + t.at)) * u, 0, 7); g.fill();
+      }
+    }
+    // the tick
+    const pop = Math.min(1, e / T.pop), k = 0.55 + 0.45 * (1 - (1 - pop) * (1 - pop)) + 0.12 * Math.sin(Math.min(1, e / (T.pop * 2)) * Math.PI);
+    const fade = e < T.life * 0.55 ? 1 : 1 - (e - T.life * 0.55) / (T.life * 0.45);
+    const x = x0 + t.side * T.out * u, y = y0 - (1.5 + T.rise * Math.min(1, e / T.life)) * u, r = T.r * u * k;
+    g.save(); g.globalAlpha = Math.max(0, fade);
+    g.shadowColor = 'rgba(22,38,58,.35)'; g.shadowBlur = 0.8 * u; g.shadowOffsetY = 0.25 * u;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = T.ink; g.lineWidth = 0.5 * u * k; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - 0.95 * r * 0.55, y + 0.05 * r); g.lineTo(x - 0.15 * r, y + 0.45 * r); g.lineTo(x + 0.55 * r, y - 0.45 * r); g.stroke();
+    g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
 // A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
 // walls down its sides, grooming lines up the face, and the shadow thrown below the lip
 // (longer than a flat ramp's: the lip stands up off the slope).
@@ -1382,6 +1417,8 @@ export function drawScene(g, view, S, o) {
         }
         g.globalAlpha = 1;
       }
+      // a bank counted (BANK_COUNT): a tick pops up on its wall and snow puffs off the skis
+      if (S.ticks && S.ticks.length) bankTicks(g, u, S, mx, my);
       const pw = pondAt(S, o.y);
       if (pw && S.down > 0 && S.fall && S.fall.what === 'pond') inPond(g, u, S, k * u);
       else if (pw && S.down === 0 && !(S.air > 0)) {

@@ -18,7 +18,7 @@
 //   order  'course' (top to bottom, as you skied it) | 'worst' (the stretch with the most slips first)
 import { el, clamp, reducedMotion } from '../core/util.js';
 import { TUNE, WIDE, sigOf } from './slalomhill.js';
-import { SPOTS, SPOT_THING, gateIndexAt, ghostPlace, ghostTimeAt, spotsOf, thingY } from './slalomscore.js';
+import { SPOTS, SPOT_THING, gateIndexAt, ghostPlace, ghostTimeAt, missedBanks, spotsOf, thingY } from './slalomscore.js';
 import { drawScene, SKIER_AT } from './slalomart.js';
 
 export const PICK_V1 = { spots: 'named', pic: 'none', layout: 'chips', bar: 'slider', place: 'shown', order: 'course', words: 'slipped' };
@@ -33,9 +33,11 @@ export const MERGE = { gates: 2, span: 3, most: 5 };
 // the picture: how long it holds at the end of a replay, and how much of the run before the slip it shows
 export const PIC = { hold: 0.8, lead: 1.2, after: 1.3, ratio: 0.56 };
 
-// "Missed a gate", "Missed 2 gates", "Fell", "Fell twice", "Missed a gate and fell"
-export function slipLabel(m, f) {
-  const miss = m ? 'Missed ' + (m === 1 ? 'a gate' : `${m} gates`) : '';
+// "Missed a gate", "Missed 2 gates", "Fell", "Fell twice", "Missed a gate and fell", and on a
+// course whose challenge counts banks (BANK_COUNT.practice): "Missed a bank", "Missed a gate and 2 banks"
+export function slipLabel(m, f, b = 0) {
+  const what = [m ? (m === 1 ? 'a gate' : `${m} gates`) : '', b ? (b === 1 ? 'a bank' : `${b} banks`) : ''].filter(Boolean).join(' and ');
+  const miss = what ? 'Missed ' + what : '';
   const fell = f ? (f === 1 ? 'fell' : f === 2 ? 'fell twice' : `fell ${f} times`) : '';
   const s = miss && fell ? `${miss} and ${fell}` : miss || fell;
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -51,6 +53,7 @@ export function slipSpots(S, falls = []) {
   const n = S.gates.length, ev = [];
   S.gates.forEach((g, i) => { if (g.state === 2) ev.push({ i: i + 1, y: g.y, miss: true }); });
   for (const f of falls) ev.push({ i: gateIndexAt(S, f.y), y: f.y, fall: true });
+  for (const p of missedBanks(S)) ev.push({ i: gateIndexAt(S, p.y), y: p.y, bank: true });
   ev.sort((a, b) => a.y - b.y);
   const out = [];
   for (const e of ev) {
@@ -66,8 +69,8 @@ export function slipSpots(S, falls = []) {
     out.splice(j + 1, 1);
   }
   return out.map(q => {
-    const m = q.ev.filter(e => e.miss).length, f = q.ev.length - m, y = q.ev[0].y;
-    return { label: slipLabel(m, f), k: clamp(q.i0 - SPOTS.before, 1, n), why: m ? 'miss' : 'fall', y, y1: q.ev[q.ev.length - 1].y, m, f, where: whereWord(S, y) };
+    const m = q.ev.filter(e => e.miss).length, b = q.ev.filter(e => e.bank).length, f = q.ev.length - m - b, y = q.ev[0].y;
+    return { label: slipLabel(m, f, b), k: clamp(q.i0 - SPOTS.before, 1, n), why: m ? 'miss' : f ? 'fall' : 'bank', y, y1: q.ev[q.ev.length - 1].y, m, f, b, where: whereWord(S, y) };
   });
 }
 
@@ -83,22 +86,24 @@ export function pickSpots(S, falls = []) {
   }
   const out = slipSpots(S, falls);
   // the course's new thing, unless a slip is already there; on a run with no slips, the last stretch too
-  if (ty != null && !out.some(q => Math.abs(q.y - ty) < 30)) out.push({ label: 'The ' + SPOT_THING[sig], k: clamp(gateIndexAt(S, ty) - SPOTS.before, 1, n), why: 'thing', y: ty, y1: ty, where: whereWord(S, ty) });
+  // (on The Gully, once the banks you missed are spots of their own, "The banks" says nothing more)
+  if (ty != null && !out.some(q => Math.abs(q.y - ty) < 30) && !(SPOT_THING[sig] === 'banks' && out.some(q => q.b))) out.push({ label: 'The ' + SPOT_THING[sig], k: clamp(gateIndexAt(S, ty) - SPOTS.before, 1, n), why: 'thing', y: ty, y1: ty, where: whereWord(S, ty) });
   if (!out.some(q => q.why !== 'thing') && n > SPOTS.last + 2) {
     const g = S.gates[n - SPOTS.last];
     out.push({ label: 'The last stretch', k: clamp(n - SPOTS.last + 1 - SPOTS.before, 1, n), why: 'last', y: g.y, y1: S.gates[n - 1].y, where: 'Near the finish' });
   }
   out.sort((a, b) => a.y - b.y);
-  if (PICK.order === 'worst') out.sort((a, b) => ((b.m || 0) + (b.f || 0)) - ((a.m || 0) + (a.f || 0)));
+  if (PICK.order === 'worst') out.sort((a, b) => ((b.m || 0) + (b.f || 0) + (b.b || 0)) - ((a.m || 0) + (a.f || 0) + (a.b || 0)));
   return out;
 }
 // the words on the finish card's practice button
 export function pickWords(S, falls = []) {
-  const m = S.gates.some(g => g.state === 2), f = falls.length > 0;
-  if (PICK.spots === 'named' || (!m && !f)) return null;
+  const m = S.gates.some(g => g.state === 2), f = falls.length > 0, b = missedBanks(S).length > 0;
+  if (PICK.spots === 'named' || (!m && !f && !b)) return null;
   if (PICK.words === 'tricky') return 'Practice the tricky parts';
   if (PICK.words === 'again') return 'Try those parts again';
-  return m && f ? 'Practice where you slipped' : m ? 'Practice where you missed' : 'Practice where you fell';
+  if (b && !m && !f) return 'Practice the banks you missed';
+  return (m || b) && f ? 'Practice where you slipped' : m ? 'Practice where you missed' : 'Practice where you fell';
 }
 
 // ---- the picture -------------------------------------------------------------------------
@@ -124,6 +129,7 @@ export function spotPicture(S0, tape, falls, opts = {}) {
   let C;
   try { C = structuredClone(S0); } catch { C = S0; }
   const fin = C.gates.map(q => ({ state: q.state, at: q.at, hit: q.hit, flap: q.flap }));
+  const banks = missedBanks(S0);     // (BANK_COUNT.practice: the banks never ridden, ringed like a missed gate)
   const T = tape && tape.y && tape.y.length > 1 ? tape : null;
   const tEnd = T ? (T.y.length - 1) * 0.1 : 0;
   // where the skier was at time t (tape), or, off the tape, on the gates' middle line
@@ -162,12 +168,17 @@ export function spotPicture(S0, tape, falls, opts = {}) {
   const paint = (p, trail, still, marks) => {
     const o = { x: p.x, y: p.y, trail, at: lift, calm: true };
     drawScene(og, view, C, o);
-    if (marks) {
-      // your slips ringed in red: the gate you missed, the place you fell
+    if (marks || (play && banks.length)) {
+      // your slips ringed in red: the gate you missed, the place you fell (and a bank you never
+      // rode, all through the replay: it's the place, not a moment)
       const u = view.unit, top = p.y - (h * (SKIER_AT - lift)) / u, sy = y => (y - top) * u, sx = x => x * u;
       og.save(); og.setTransform(dpr, 0, 0, dpr, 0, 0);
       og.strokeStyle = '#c8322a'; og.lineWidth = 2.5; og.setLineDash([]);
-      for (const q of C.gates) if (q.state === 2 && q.y > top - 6 && q.y < top + h / u + 6) { og.beginPath(); og.ellipse(sx(q.x), sy(q.y) - 2 * u, (q.w / 2 + 3) * u, 5.5 * u, 0, 0, 7); og.stroke(); }
+      if (marks) for (const q of C.gates) if (q.state === 2 && q.y > top - 6 && q.y < top + h / u + 6) { og.beginPath(); og.ellipse(sx(q.x), sy(q.y) - 2 * u, (q.w / 2 + 3) * u, 5.5 * u, 0, 0, 7); og.stroke(); }
+      // a bank you never rode: its wall ringed, dashed (it's the bank, not a gate, you missed)
+      og.setLineDash([5, 4]);
+      for (const p of banks) if (p.y > top - p.ry && p.y < top + h / u + p.ry) { og.beginPath(); og.ellipse(sx(p.x + p.side * p.rx * 0.45), sy(p.y), p.rx * 0.7 * u, p.ry * 0.8 * u, 0, 0, 7); og.stroke(); }
+      og.setLineDash([]);
       og.restore();
     }
     const want = (aim != null && Math.abs(aim.y - p.y) < 30 ? (p.x + aim.x) / 2 : p.x) * view.unit - w / 2;
@@ -202,11 +213,14 @@ export function spotPicture(S0, tape, falls, opts = {}) {
   const show = (spot, mode = PICK.pic) => {
     stop();
     const mg = C.gates.find((q, i) => fin[i].state === 2 && q.y >= spot.y - 1 && q.y <= (spot.y1 ?? spot.y) + 1);
-    aim = mg ? { x: mg.x, y: mg.y } : null;
+    const mb = mg ? null : banks.find(p => p.y >= spot.y - 1 && p.y <= (spot.y1 ?? spot.y) + 1);
+    aim = mg ? { x: mg.x, y: mg.y } : mb ? { x: mb.x + mb.side * mb.rx * 0.45, y: mb.y } : null;
     const t0 = T ? ghostTimeAt(T, spot.y) : null, t1 = T ? ghostTimeAt(T, spot.y1 ?? spot.y) : null;
     if (mode !== 'replay' || reducedMotion() || t0 == null) { stillAt(spot.y); return; }
     const fallEnd = falls.filter(f => f.at != null && f.y >= spot.y - 1 && f.y <= (spot.y1 ?? spot.y) + 1).reduce((a, f) => Math.max(a, f.at + TUNE.down + ((f.f && f.f.t) || 0) + 0.6), 0);
-    play = { t0: Math.max(0, t0 - PIC.lead), t1: Math.min(tEnd - 0.12, Math.max((t1 ?? t0) + PIC.after, fallEnd)), t: 0, hold: 0, last: 0 };
+    // (banks only: it stops as she comes off the last bank you missed, so that bank is still in the picture)
+    const tb = spot.why === 'bank' ? ghostTimeAt(T, (spot.y1 ?? spot.y) + 8) : null;
+    play = { t0: Math.max(0, t0 - PIC.lead), t1: Math.min(tEnd - 0.12, tb != null ? Math.max(tb, (t1 ?? t0) + 0.2) : Math.max((t1 ?? t0) + PIC.after, fallEnd)), t: 0, hold: 0, last: 0 };
     play.t = play.t0; camx = null;
     raf = requestAnimationFrame(frame);
   };
@@ -324,7 +338,7 @@ function scrubBar(S, falls, onPick) {
   const fill = el('div', { class: 'sl-scrub-fill' });
   const knob = el('div', { class: 'sl-scrub-knob' });
   track.append(fill);
-  const ys = [...S.gates.filter(g => g.state === 2).map(g => g.y), ...falls.map(f => f.y)];
+  const ys = [...S.gates.filter(g => g.state === 2).map(g => g.y), ...falls.map(f => f.y), ...missedBanks(S).map(p => p.y)];
   for (const y of ys) track.append(el('i', { class: 'sl-scrub-dot', style: `left:${(F.f(y) * 100).toFixed(1)}%` }));
   track.append(knob);
   const hit = el('div', { class: 'sl-scrub', role: 'slider', tabindex: '0', 'aria-label': 'Where to start', 'aria-valuemin': '0', 'aria-valuemax': '100' }, track);
@@ -358,6 +372,7 @@ function stripBar(S, falls, onPick) {
   draw('line', { x1: xAt(0), y1: H / 2, x2: xAt(1), y2: H / 2, class: 'sl-strip-line' });
   S.gates.forEach((g, i) => draw('line', { x1: xAt(fOf(i + 1)), x2: xAt(fOf(i + 1)), y1: H / 2 - 6, y2: H / 2 + 6, class: g.state === 2 ? 'sl-strip-miss' : 'sl-strip-gate' }));
   for (const f of falls) draw('circle', { cx: xAt(fY(f.y)), cy: H / 2, r: 4, class: 'sl-strip-fall' });
+  for (const p of missedBanks(S)) draw('circle', { cx: xAt(fY(p.y)), cy: H / 2, r: 3, class: 'sl-strip-fall' });
   const sig = S.mode === 'course' ? sigOf(S.course) : null, ty = sig && SPOT_THING[sig] ? thingY(S) : null;
   if (ty != null) draw('path', { d: `M${xAt(fY(ty))} ${H / 2 - 13} l5 6 h-10 z`, class: 'sl-strip-thing' });
   const range = el('input', { type: 'range', class: 'sl-strip-pick', min: '1', max: String(n), step: '1', value: '1', 'aria-label': 'Where to start' });
