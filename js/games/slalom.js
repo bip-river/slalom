@@ -66,6 +66,7 @@ export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
 export * from './slalomimpact.js';
+export * from './slalomreal.js';
 export { BEND_LOOK } from './slalomart.js';
 export * from './slalompractice.js';
 

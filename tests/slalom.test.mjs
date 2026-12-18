@@ -105,7 +105,8 @@ test('the open hill goes on, gets faster, and ends after three chances', () => {
   assert.ok(!S.ended, 'the line keeps a run alive: ' + JSON.stringify({ made: S.made, missed: S.missed, falls: S.falls }));
   assert.ok(S.made > 150);
   assert.ok(S.speed > 60);
-  assert.ok(S.gates.length < 30 && S.obs.length < 120, 'what is behind is forgotten');
+  // (what's more than 90 behind is forgotten; how much is ahead depends on the stretch she's in)
+  assert.ok(S.gates[0].y >= S.y - 91 && S.obs[0].y >= S.y - 91 && S.gates.length < 30, 'what is behind is forgotten');
   const T = ski(newRun('open', 0, 99), 600, () => WIDE / 2);
   assert.ok(T.ended);
   assert.equal(T.missed + T.falls, CHANCES);
