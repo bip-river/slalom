@@ -14,8 +14,9 @@ import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
 import * as RA from './slalomrealart.js';
+import * as HE from './slalomheart.js';
 import { REAL, pitchAt, peopleAt, sunPhase, sunShadow, windOf } from './slalomreal.js';
-import { setBeastLook } from './slalombeast.js';
+import { setBeastLook, drawQuad } from './slalombeast.js';
 import { job, need, pending, nearTo } from './slalomwork.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
@@ -1017,7 +1018,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   // the Open hill's own lights: floodlights and windows at the lift stations, the groomer's
   // lamps thrown down the hill ahead of it, a warming hut's windows
   if (NIGHT_SEE.on && !lampOnly) seeHazards(d, S, sx, sy, u, w, top, bottom);
-  const more = lampOnly ? [] : worksLights(S, top, bottom);
+  const more = lampOnly ? HE.heartLights(S, top, bottom) : [...worksLights(S, top, bottom), ...HE.heartLights(S, top, bottom)];
   for (const p of more) {
     if (p.beam) { d.save(); d.translate(sx(p.x), sy(p.y)); d.rotate(-p.beam.ang); d.scale(0.42, 1); hole(0, p.beam.len * 0.5 * u, p.beam.len * 0.62 * u, p.a); d.restore(); }
     else hole(sx(p.x), sy(p.y), p.r * u, p.a * mix(0.75, 1));
@@ -1207,6 +1208,7 @@ export function drawScene(g, view, S, o) {
   const surfAt = (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   // TRIES: your last tries at this course, faint under today's tracks, a scuff where you fell
   if (o.tries && o.tries.length) pastTries(g, u, o.tries, o.triesAlpha || 0.3, sx, sy, top, bottom);
+  if (o.old) HE.drawOldTrack(g, u, o.old, sx, sy, top, bottom, o.y);   // her best run, an old track (slalomheart.js)
   N.tracks(g, u, o.trail, o, S.down, sx, sy, surfAt);
   // where the skis slid sideways on ice: a broad scraped smear, white on the
   // grey-blue, across the way the skier was going
@@ -1266,7 +1268,7 @@ export function drawScene(g, view, S, o) {
   // the finish
   if (S.finish != null && S.finish < bottom + (REAL.crowd.on ? 40 : 10)) {
     const y = sy(S.finish);
-    if (REAL.crowd.on && S.mode !== 'open') RA.drawCrowd(g, u, sx, sy, S.finish, S, S.time || 0, REAL.crowd.level);
+    if (REAL.crowd.on && S.mode !== 'open') RA.drawCrowd(g, u, sx, sy, S.finish, S, S.time || 0, REAL.crowd.level, o.crowd);
     K.drawFinish(g, u, sx, y, S.time, `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
   }
 
@@ -1296,6 +1298,7 @@ export function drawScene(g, view, S, o) {
   // everything standing on the snow, far to near
   const things = [];
   if (company) for (const v of CO.things(S, sx, sy, u, top, bottom)) things.push(v);
+  for (const v of HE.heartThings(S, sx, sy, u, top, bottom)) things.push(v);   // the torches at the season's end
   const night = darkOf(S, o);
   // cloud shadows drifting over a sunny slope (REAL.clouds)
   if (REAL.clouds.on && !night && (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3)))) {
@@ -1320,7 +1323,7 @@ export function drawScene(g, view, S, o) {
   // against, while she's down, so you see her and not only its branches)
   for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: (t.bend && S.time - t.bend.at < 0.7) || (S.down > 0 && S.fall && S.fall.o === t) ? Math.min(t.y, o.y - 0.02) : t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
-  if (o.ghost && o.ghost.show > 0.01 && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
+  if (o.ghost && (o.ghost.show > 0.01 || (HE.HEART.lead.on && HE.HEART.lead.always)) && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   for (const c of S.cornices || []) if (c.y > top - 24 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
   // an Open hill lift's two stations, where its riders get on and off
@@ -1501,7 +1504,10 @@ export function drawScene(g, view, S, o) {
     } else if (it.edge) {
       E.cornice(g, u, it.edge, sx, sy);
     } else if (it.ghost) {
-      wisp(g, u, o.ghost, sx, sy);
+      // (HEART.lead: the pace you chase is the fox, slalomheart.js)
+      const lf = HE.leadFox(S, o.ghost);
+      if (lf) { g.translate(sx(lf.x), sy(lf.y)); drawQuad(g, lf, x => (x - lf.x) * u, y => (y - lf.y) * u, u * lf.sc, { T: S.time, night: darkOf(S, o) > 0.55 ? 1 : 0 }); }
+      else wisp(g, u, o.ghost, sx, sy);
     }
     g.restore();
   }

@@ -13,6 +13,7 @@ import {
 import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
 import { foxClear, visitStep } from './slalomvisits.js';
+import { heartStep } from './slalomheart.js';
 import { pitchTop, scrubOf, skidStep } from './slalomreal.js';
 import { IMPACT, fallFrom, hitAnimal, hitThing, meet, severity, STUFF, wobStep } from './slalomimpact.js';
 
@@ -120,6 +121,7 @@ function struck(S, v, ev) {
 export function step(S, dt) {
   const ev = stepOn(S, dt);
   if (S.mode === 'open') foxClear(S, dt);   // (the fox keeps clear of where she is now)
+  else if (S.mode === 'course') heartStep(S, dt);   // (the one fox you come to know: slalomheart.js)
   return ev;
 }
 function stepOn(S, dt) {
