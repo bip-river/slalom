@@ -137,8 +137,8 @@ html.sl-night .bar-btn:active, html.sl-night .tool:active { background: #ffffff1
 html.sl-night .status span { color: #9fb0bd; }
 html.sl-night .status b { color: var(--snow); }
 html.sl-night .play { background: #1b2433; }
-html.sl-night .rt-banner { background: #0f1a2bd6; color: var(--snow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px #000a, 0 0 0 1px #f7f9fb1a; }
-html.sl-night .rt-banner i:not(.sl-go) { color: var(--race-hi); }
+html.sl-night .rt-banner:not(.sl-mapstart) { background: #0f1a2bd6; color: var(--snow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px #000a, 0 0 0 1px #f7f9fb1a; }
+html.sl-night .rt-banner:not(.sl-mapstart) i:not(.sl-go) { color: var(--race-hi); }
 
 /* The phone in dark mode: sheets, dialogs, Settings and guides go dark (not the slope, the
    trail map, or the bars over the slope). */
@@ -328,12 +328,12 @@ html.sl-night .sl-count.sl-go b { color: #ff5a4e; }
 .rt-banner .sl-free { width: min(100%, 260px); margin: 2px auto 0; background: #16263a14; box-shadow: inset 0 0 0 1px #16263a1f; }
 .rt-banner .sl-free button { color: #16263a; white-space: nowrap; }
 .rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
-html.sl-night .rt-banner .sl-free { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
-html.sl-night .rt-banner .sl-free button { color: #e9eef2; }
-html.sl-night .rt-banner .sl-free button[aria-checked="true"] { color: #fff; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-free { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-free button { color: #e9eef2; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-free button[aria-checked="true"] { color: #fff; }
 /* OPEN_START: where a Scored run starts, under the switch, a little smaller so four fit */
 .rt-banner .sl-from-label { margin: 10px 0 4px; font: 600 12px/1 Jost, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #16263a99; }
-html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-from-label { color: #e9eef299; }
 .rt-banner .sl-free.sl-from { width: min(100%, 330px); margin-top: 0; }
 .rt-banner .sl-free.sl-from button { min-height: 36px; padding: 2px 4px; font-size: 14px; line-height: 1.05; white-space: normal; overflow-wrap: normal; }   /* (a long name, "Double black", goes on two lines inside its button, never past it) */
 .rt-banner .sl-start .sl-free + .sl-chips, .rt-banner .sl-start .sl-from + .sl-chips { margin-top: 10px; }
@@ -352,9 +352,9 @@ html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
 .sl-modes button[aria-checked="true"] { background: #c8322a0f; box-shadow: inset 0 0 0 2.5px var(--race, #c8322a); }
 .sl-modes button[aria-checked="true"] b { color: var(--race, #c8322a); }
 .sl-modes button[aria-checked="true"] b::before { content: '● '; font-size: 12px; vertical-align: 2px; }
-html.sl-night .rt-banner .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
-html.sl-night .rt-banner .sl-modes button[aria-checked="true"], html.sl-night .rt-banner .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
-html.sl-night .rt-banner .sl-modes button[aria-checked="true"] b { color: #ff8a7c; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
+html.sl-night .rt-banner:not(.sl-mapstart) .sl-modes button[aria-checked="true"] b { color: #ff8a7c; }
 @media (prefers-color-scheme: dark) {
   .dialog .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
   .dialog .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
@@ -565,3 +565,26 @@ button.ss-card:active { transform: translateY(1px); }
 .sm-title .sm-season { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 500; opacity: .7; margin-top: 1px; }
 /* the challenge's count on the finish card, above Practice (2026-12-18) */
 .sl-finish .sl-next { margin: 6px 0 2px; text-align: center; font-size: 15px; line-height: 1.35; }
+
+
+/* The Courses card (TIDY.mapcard 'start', slalom.js mapStart): the slope's own start card over the
+   map, with a ✕ in its corner; dark on a dusk or night course whatever the course behind is. */
+.sl-mapscrim { position: absolute; inset: 0; z-index: 30; background: #16263a59; }
+.sl-mapstart { padding-top: 20px; }
+.sl-mapstart-x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 99px; background: none; color: inherit; opacity: .7; cursor: pointer; }
+.sl-mapstart-x:active { opacity: 1; background: #16263a14; }
+/* (the goal's words light on the dark card: the frame's own light inks) */
+html.sl-night .rt-banner:not(.sl-mapstart), .rt-banner.sl-dark { --ink: #e9eef2; --ink-soft: #9fb0bd; }
+.rt-banner.sl-dark { background: #0f1a2bd6; color: var(--snow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 30px #000a, 0 0 0 1px #f7f9fb1a; }
+.rt-banner.sl-dark i:not(.sl-go) { color: var(--race-hi); }
+.rt-banner.sl-dark .sl-free { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
+.rt-banner.sl-dark .sl-free button { color: #e9eef2; }
+.rt-banner.sl-dark .sl-free button[aria-checked="true"] { color: #fff; }
+.rt-banner.sl-dark .sl-from-label { color: #e9eef299; }
+.rt-banner.sl-dark .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
+.rt-banner.sl-dark .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
+.rt-banner.sl-dark .sl-modes button[aria-checked="true"] b { color: #ff8a7c; }
+
+/* TIDY.fin 'short': the finish card's title on one line, smaller if it must be ("Every gate, no
+   falls!", "Hairpin Alley finished"), so the medal and time stay the first thing you see. */
+html.td-fin-short .dialog:has(.sl-finish) h2 { white-space: nowrap; overflow: hidden; font-size: clamp(14px, 4.6vw, 20px); letter-spacing: .08em; }   /* (fitTitle in slalom.js makes a long one smaller) */

@@ -10,12 +10,19 @@
 //   goals    'four' | 'next' | 'none'  four goal chips and the challenge's sentence, or one line: your next goal
 //   bar      'show' | 'hide'       the top bar (Gate 1 of 16, Time 0:00.0, For bronze) while the card is up
 //   tools    'all' | 'courses'     the bottom buttons while the card is up (Retry and Hint do nothing there)
+//   mapcard  'dialog' | 'start'    a course tapped in Courses: its own card (four chips, the challenge's
+//                                  sentence, Best, Close and Go), or the very start card the slope shows
+//   open     'full' | 'short'      the Open hill's card: a paragraph a mode tile and the three goals as a
+//                                  checklist, or one short line a tile and only your next goal
+//   daily    'full' | 'short'      Today's course: its date, run, gates and new things; or the run and things
 // Finish card
 //   title    'today' | 'honest'    today: "New best!" even on your first run; honest: a first run isn't a best
 //   ladder   'full' | 'next'       every medal, or only your run and the next medal
 //   marks    'all' | 'fresh'       the four goals as marks, or only a goal you won this run
 //   practice 'line' | 'button'     a quiet grey line, or a real button (only after a miss or a fall)
 //   tip      'keep' | 'cut'        the one-time Home Screen tip on the first finish in Safari
+//   fin      'today' | 'short'     "New medal!" under a new medal and "Challenge done!" under its ticked
+//                                  mark; or neither (they repeat what's there), and the title on one line
 // The look (css/theme.css, html.td-<key>-<value>)
 //   primary  'today' | 'red'       the main button: navy on cards, red only for GO; or red everywhere
 //   second   'today' | 'raised'    other buttons: a faint grey outline, or white, a firm outline and a lift
@@ -26,18 +33,20 @@
 // Words
 //   say      'today' | 'plain'     the words players read: today's, or plain, talking to you (WORDS)
 export const TIDY_V1 = {
-  count: 'keep', words: 'keep', goals: 'four', bar: 'show', tools: 'all',
+  count: 'keep', words: 'keep', goals: 'four', bar: 'show', tools: 'all', mapcard: 'dialog', open: 'full', daily: 'full', fin: 'today',
   title: 'today', ladder: 'full', marks: 'all', practice: 'line', tip: 'keep',
   primary: 'today', second: 'today', info: 'today', toolbar: 'today', seg: 'fill', sheet: 'today',
   say: 'today',
 };
 export const TIDY_READ = {
-  count: 'cut', words: 'auto', goals: 'next', bar: 'hide', tools: 'courses',
-  title: 'honest', ladder: 'next', marks: 'fresh', practice: 'button', tip: 'keep',
+  count: 'cut', words: 'auto', goals: 'next', bar: 'hide', tools: 'courses', mapcard: 'start', open: 'short', daily: 'short', fin: 'short',
+  title: 'honest', ladder: 'next', marks: 'fresh', practice: 'button', tip: 'cut',
   primary: 'red', second: 'raised', info: 'flat', toolbar: 'tabs', seg: 'knob', sheet: 'solid',
   say: 'plain',
 };
 // Jack's picks (options page, 2026-12-17 1:00 PM MT): every read, and plain words for every line.
+// 2026-12-18 (Jack: "these start screens are too busy", then "1a 2b 3a"): the Courses card, the Open
+// hill card, Today's course line and the finish card's repeats and Home Screen tip joined them.
 export const TIDY = { ...TIDY_READ };
 
 // The look's dials as classes on <html>, so css/theme.css can follow them.
