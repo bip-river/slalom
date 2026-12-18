@@ -101,6 +101,12 @@ const TOOL_FACE = {
 };
 const PRAC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>';
 
+// The Open hill's two ways to ski, and what each means, on its cards (Jack, 2026-12-18)
+const OPEN_MODES = [
+  [false, 'Scored', n => `Make as many gates as you can. ${n === 3 ? 'Three' : n} misses or falls end your run.`],
+  [true, 'Free ride', () => 'No score. Ski as long as you like.'],
+];
+
 export default class Slalom {
   constructor(ctx) {
     this.ctx = ctx;
@@ -310,8 +316,8 @@ export default class Slalom {
   intro() {
     const S = this.S, s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
-      if (S.free) return 'No chances, no score. Nothing ends it: ski as long as you like, at the pace you pick.';
-      return `${tell('chances', CHANCES)}${S.from ? ` The ${fmtNum(S.from)} gates above count toward your score.` : ''}`;
+      // (the mode tiles on its card say what each way means: Jack, 2026-12-18)
+      return '';
     }
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
     const feat = S.feat || [];
@@ -387,48 +393,61 @@ export default class Slalom {
   segRow(cls, label, opts, pick) {
     const row = el('div', { class: cls + ' set-speed', role: 'radiogroup', 'aria-label': label });
     for (const [val, name, on] of opts) {
-      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!on), text: name });
+      const b = Array.isArray(name)
+        ? el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!on) }, el('b', { text: name[0] }), el('small', { text: name[1] }))
+        : el('button', { type: 'button', role: 'radio', 'aria-checked': String(!!on), text: name });
       b.addEventListener('click', e => { e.stopPropagation(); pick(val); });
       row.append(b);
     }
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
     return row;
   }
-  // The Open hill's start card: Scored | Free ride; for a Scored run, where to start (once your
-  // best reaches deeper) and its three goals as chips. v: what's picked (the run's own, by
-  // default); act: what a tap does. The trail map's card shows the same pieces (mapOpenBox).
+  // The Open hill's start card. Jack (2026-12-18): the words read ambiguous and lacked context,
+  // and the pieces were hard to tell apart. So each piece says what it is: two mode tiles, each with
+  // what it means; a labeled row of settings with a line on what it does; the goals as a checklist
+  // under their own heading. v: what's picked (the run's own, by default); act: what a tap does.
+  // The trail map's card shows the same pieces (mapOpenBox).
   openCard(v = null, act = null) {
-    const S = this.S, box = el('div', { class: 'sl-start' });
+    const S = this.S, box = el('div', { class: 'sl-start sl-opencard' });
     v = v || { free: !!S.free, from: S.from || 0, cap: S.cap || FREE.cap };
     act = act || { free: f => this.setFree(f), start: n => this.setStart(n), pace: n => this.setFreePace(n) };
-    box.append(this.freeSwitch(v.free, act.free).firstChild);
-    if (v.words) box.append(el('p', { class: 'sl-open-words', text: v.words }));
+    const st = stats.get('slalom-open');
+    box.append(this.modeTiles(v.free, act.free));
     if (v.free) {
-      // FREE: the pace it holds at
-      box.append(el('div', { class: 'sl-from-label', text: FREE_CLIMB.on ? 'Climbs to' : 'Pace' }));
-      box.append(this.segRow('sl-free sl-from', 'Pace', FREE.paces.map(([n, name]) => [n, name, v.cap === n]), act.pace));
+      // FREE: the level it gets harder up to, then holds at
+      box.append(this.setting(FREE_CLIMB.on ? 'Gets harder until' : 'Pace', FREE_CLIMB.on ? 'Then it stays that hard.' : '',
+        this.segRow('sl-free sl-from', FREE_CLIMB.on ? 'Gets harder until' : 'Pace', FREE.paces.map(([n, name]) => [n, name, v.cap === n]), act.pace)));
       return box;
     }
-    const st = stats.get('slalom-open'), starts = openStarts(st.bestScore);
+    if (st.bestScore) box.append(el('p', { class: 'sl-open-best', text: `Your best: ${fmtNum(st.bestScore)} gates` }));
+    const starts = openStarts(st.bestScore);
     if (starts.length > 1) {
-      box.append(el('div', { class: 'sl-from-label', text: 'Start at' }));
-      box.append(this.segRow('sl-free sl-from', 'Start at', starts.map(([n, name]) => [n, name, v.from === n]), act.start));
+      // OPEN_START: each start by its gate, and the run it's as hard as
+      box.append(this.setting('Start from', 'The gates you skip still count.',
+        this.segRow('sl-free sl-from', 'Start from', starts.map(([n, name]) => [n, n ? [`Gate ${n}`, name] : 'Top', v.from === n]), act.start)));
     }
     const L = st.goalLevel || 0, done = st.goalDone || [];
-    box.append(CARD.chips(openGoals(L).map(g => ({ text: g.text, done: done.includes(g.id) }))));
+    const list = el('ul', { class: 'sl-goallist' });
+    for (const g of openGoals(L)) {
+      const on = done.includes(g.id);
+      list.append(el('li', { class: on ? 'done' : '' }, el('span', { class: 'sl-box', 'aria-hidden': 'true', text: on ? '✓' : '' }), el('span', { text: g.text }), on ? el('span', { class: 'sl-vh', text: ' (done)' }) : ''));
+    }
+    box.append(el('div', { class: 'sl-setting sl-goals' }, el('div', { class: 'sl-from-label', text: 'Goals' }), list));
     return box;
   }
-  // The trail map's Open hill card: Scored | Free ride and the rest, picked right there, so Go
-  // starts what you picked (Jack, 2026-12-18: from the map, the pick could only be reached by
-  // starting a run and tapping Retry). Taps here only keep the pick; the run behind the map
-  // (perhaps a Free ride under way) is left alone until Go.
+  // a labeled setting on the Open hill's card: its name, its buttons, and a line on what it does
+  setting(label, note, row) {
+    return el('div', { class: 'sl-setting' }, el('div', { class: 'sl-from-label', text: label }), row, note ? el('p', { class: 'sl-setting-note', text: note }) : '');
+  }
+  // The trail map's Open hill card: the same pieces, picked right there, so Go starts what you
+  // picked (Jack, 2026-12-18: from the map, the pick could only be reached by starting a run and
+  // tapping Retry). Taps here only keep the pick; the run behind the map (perhaps a Free ride
+  // under way) is left alone until Go.
   mapOpenBox() {
     const box = el('div', { class: 'sl-start sl-mapcard sl-mapopen' });
     const show = () => {
-      const free = freeOn();
-      const best = stats.get('slalom-open').bestScore;
       box.replaceChildren(...this.openCard(
-        { free, from: this.openFrom(), cap: freePace(), words: free ? 'It never ends. No chances, no score.' : `It never ends. ${CHANCES} chances: your score is the gates you make.${best ? ` Best: ${fmtNum(best)} gates.` : ''}` },
+        { free: freeOn(), from: this.openFrom(), cap: freePace() },
         {
           free: f => { store.set('opt:slalom:free', !!f); show(); },
           start: n => { store.set('opt:slalom:openFrom', n | 0); show(); },
@@ -438,16 +457,18 @@ export default class Slalom {
     show();
     return box;
   }
-  // FREE: Scored | Free ride, on the Open hill's start card (taps here don't start the run).
-  freeSwitch(on = !!this.S.free, pick = f => this.setFree(f)) {
-    const row = el('div', { class: 'sl-free set-speed', role: 'radiogroup', 'aria-label': 'Open hill' });
-    for (const [free, name] of [[false, 'Scored'], [true, 'Free ride']]) {
-      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(on === free), text: name });
+  // FREE: the two ways to ski the Open hill, as tiles that say what each means (taps here don't
+  // start the run)
+  modeTiles(on, pick) {
+    const row = el('div', { class: 'sl-modes', role: 'radiogroup', 'aria-label': 'How to ski the Open hill' });
+    for (const [free, name, what] of OPEN_MODES) {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(on === free) },
+        el('b', { text: name }), el('span', { text: what(CHANCES) }));
       b.addEventListener('click', e => { e.stopPropagation(); pick(free); });
       row.append(b);
     }
     for (const t of ['pointerdown', 'pointerup', 'touchstart']) row.addEventListener(t, e => e.stopPropagation());
-    return el('div', { class: 'sl-start' }, row);
+    return row;
   }
   setFreePace(n) {
     store.set(freeKey(), n | 0);
