@@ -72,7 +72,8 @@ test('quick: holding most of one says so, once a run', () => {
   assert.equal(ev.filter(e => e.quick === q).length, 1);
 });
 
-test('quick: a run in the game has them; Today’s course and the Open hill do not', () => {
+test('quick: a run in the game has them; Today’s course, the Open hill and a remix do not', () => {
   assert.ok(M.attachQuick(M.newCourse(8)).quick.length > 0);
   assert.equal(M.attachQuick(M.newDaily(M.dayOf())).quick, undefined);
+  assert.equal(M.attachQuick(M.newCourse(8, true)).quick, undefined, 'not on a remix');
 });

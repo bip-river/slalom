@@ -285,6 +285,13 @@ body.sl-mapped #status, body.sl-mapped #tools { display: none; }
 .sl-wrap .rt-banner.sl-hintcard span { font-size: 15px; line-height: 1.35; }
 .sl-wrap .rt-banner.sl-hintcard i.sl-go { min-height: 44px; margin-top: 4px; }
 html.sl-night .sl-wrap .rt-banner.sl-hintcard { background: #0f1a2bd6; }
+/* REMIX: the remix badge on a course's plate (ringed in the remix's medal once won) */
+.sm-rx { position: absolute; right: -6px; top: -6px; width: 13px; height: 13px; border-radius: 50%; background: #16263a; color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1.5px #fff; }
+.sm-rx[class*=" m"] { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--sm-ring); }
+.sm-rx svg { display: block; }
+.sm-page.far .sm-rx { opacity: 0; }
+.sm-rxline { opacity: .85; }
+.sm-row .sm-plate { position: relative; }
 
 /* The skill ceiling (slalomline.js, 2026-12-18): the fastest line's rung above Diamond, how close
    you came, and where the time went. */

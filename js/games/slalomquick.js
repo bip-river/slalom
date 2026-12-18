@@ -20,7 +20,7 @@
 // 0 hidden to 1 plain; found: a tick where you held one, "You found a quick line!" the first
 // time on a course, and a count in Statistics; line: the fastest line rides them (when that
 // skis clean and quicker). Nothing tells a player they exist: you spot one, or see the fastest
-// line's ghost take one after Diamond. Courses only (not Today's course or the Open hill).
+// line's ghost take one after Diamond. Courses only (not Today's course, the Open hill or a course's remix).
 // QLINE_V1 is the game as through 0.34.0: none.
 import { store } from '../core/store.js';
 import { QUICKS } from './slalomquicks.js';
@@ -37,7 +37,8 @@ export function stripsOf(c) {
   return list.slice(0, QLINE.count).map((q, i) => ({ i, y0: q.y0, y1: q.y0 + q.xs.length - 1, xs: q.xs, half: QLINE.half, top: QLINE.look === 'ice' ? 1 : QLINE.top, look: QLINE.look, rode: 0, seen: 0 }));
 }
 export function attachQuick(S) {
-  if (!QLINE.on || !S || S.mode !== 'course') { if (S) delete S.quick; return S; }
+  // (not on a remix: mirrored, narrower and faster, its lines are not the course's)
+  if (!QLINE.on || !S || S.mode !== 'course' || S.remix) { if (S) delete S.quick; return S; }
   S.quick = stripsOf(S.course);
   if (!S.quick.length) delete S.quick;
   return S;
