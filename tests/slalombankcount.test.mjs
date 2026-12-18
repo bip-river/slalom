@@ -14,7 +14,23 @@ const inside = S => { const r = M.BANK.ride; M.BANK.ride = -3; const a = M.follo
 
 test('bank count: Jack\'s pick is the default (2026-12-18)', () => {
   assert.deepEqual(M.BANK_COUNT, M.BANK_COUNT_READ);
-  assert.deepEqual(M.BANK_COUNT_READ, { tick: 'every', until: 'won', card: true, practice: true, which: 'all' });
+  assert.deepEqual(M.BANK_COUNT_READ, { tick: 'banks', until: 'won', card: true, practice: true, which: 'all', cue: ['bar', 'spray'] });
+});
+
+test('bank count: in the run, banks only, as marks under the strip and spray, no badge (Jack, 9:12 AM)', () => {
+  assert.ok(!M.BANK_COUNT.cue.includes('badge'));
+  for (const [sig, k] of [['fork3', 'fork'], ['rollers', 'crest'], ['kickers', 'zone'], ['bridge', 'bridge'], ['pond', 'pond']]) assert.equal(M.ticksOn(M.newCourse(sigN(sig)), k), false, sig);
+  // the strip: a dot for each bank, filled as ridden, hollow once passed without it
+  const S = M.newCourse(GULLY);
+  assert.deepEqual(M.stripOf(S).banks.map(b => b[1]), Array(22).fill(0));
+  ski(S, inside);
+  const marks = M.stripOf(S).banks.map(b => b[1]);
+  assert.equal(marks.filter(k => k === 1).length, S.tally.berms.length);
+  assert.equal(marks.filter(k => k === 2).length, 22 - S.tally.berms.length);
+  assert.ok(marks.includes(2));
+  // none on a course whose challenge isn't banks, nor once it's won
+  assert.equal(M.stripOf(M.newCourse(19)).banks, undefined);
+  const W = M.newCourse(GULLY); W.chalWon = true; assert.equal(M.stripOf(W).banks, undefined);
 });
 
 test('bank count: each bank says so once, as it counts', () => {
@@ -85,7 +101,8 @@ const wob = S => M.follow(S) + 7 * Math.sin(S.time * 2.3);     // a skier who we
 const run = (n, aim) => { const S = M.newCourse(n), ticks = {}; for (const e of ski(S, aim)) if (e.tick) ticks[e.tick] = (ticks[e.tick] || 0) + 1; return { S, ticks }; };
 const sigN = sig => { for (let n = 1; n <= 40; n++) { try { if (M.newCourse(n).sig === sig) return n; } catch { /* none */ } } return null; };
 
-test('count: each "every one of" challenge ticks what it counts, and only its own', () => {
+test('count: each "every one of" challenge ticks what it counts, and only its own (with tick every)', () => {
+  M.setBankCount(M.BANK_COUNT_EVERY);
   for (const [sig, k] of [['fork3', 'fork'], ['rollers', 'crest'], ['kickers', 'zone'], ['bridge', 'bridge'], ['pond', 'pond']]) {
     const n = sigN(sig), { S, ticks } = run(n, M.follow), c = M.challengeOf(S);
     const [got, of] = c.every.count(S, S.tally);

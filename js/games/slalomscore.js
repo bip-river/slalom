@@ -163,10 +163,17 @@ export const challengeOf = S => (S.mode === 'course' ? CHALLENGES[S.sig] || null
 //   card      the finish card says how close you came: "You rode 21 of 22." / "You touched 2 flags."
 //   practice  the ones missed, and where you slipped, are spots in Practice
 //   which     'all' every challenge counts on the card and in Practice; 'banks' only banks
-export const BANK_COUNT_V1 = { tick: 'off', until: 'always', card: false, practice: false, which: 'banks' };
-export const BANK_COUNT_BANKS = { tick: 'banks', until: 'always', card: true, practice: true, which: 'banks' };
-export const BANK_COUNT_READ = { tick: 'every', until: 'won', card: true, practice: true, which: 'all' };
-export const BANK_COUNT = { ...BANK_COUNT_READ };
+//   cue       how a thing counted shows in the run: any of 'badge' (a tick badge pops up beside
+//             her), 'spray' (a burst of snow off the bank's lip), 'bar' (its notch under the strip
+//             at the top fills blue; hollow once passed without it)
+// (Jack, 2026-12-18 9:12 AM MT, on the tick badge: "only needed for banks and nothing else. Also,
+// they are somewhat intrusive and distracting." Now banks only, and no badge: marks under the
+// strip you can glance up at, and a burst of snow off the wall, as real carving throws.)
+export const BANK_COUNT_V1 = { tick: 'off', until: 'always', card: false, practice: false, which: 'banks', cue: [] };
+export const BANK_COUNT_BANKS = { tick: 'banks', until: 'always', card: true, practice: true, which: 'banks', cue: ['badge'] };
+export const BANK_COUNT_EVERY = { tick: 'every', until: 'won', card: true, practice: true, which: 'all', cue: ['badge'] };
+export const BANK_COUNT_READ = { tick: 'banks', until: 'won', card: true, practice: true, which: 'all', cue: ['bar', 'spray'] };
+export const BANK_COUNT = { ...BANK_COUNT_READ, cue: [...BANK_COUNT_READ.cue] };
 export const setBankCount = o => Object.assign(BANK_COUNT, o);
 // which of a challenge's counts are on (BANK_COUNT.which)
 const counts = c => !!c && (BANK_COUNT.which === 'all' || !!c.banks);
@@ -401,7 +408,13 @@ export function stripOf(S, paceY = null) {
   if (!timed(S) || !(S.finish > 0)) return null;
   return {
     at: clamp(S.y / S.finish, 0, 1), gates: S.gates.map(g => [g.y / S.finish, g.state || 0]), pace: paceY != null ? clamp(paceY / S.finish, 0, 1) : null,
+    ...(BANK_COUNT.cue.includes('bar') && ticksOn(S, 'bank') ? { banks: bankMarks(S) } : {}),
   };
+}
+// each bank under the strip: [where, 1 ridden | 2 passed without riding it | 0 still to come]
+function bankMarks(S) {
+  const rode = (S.tally && S.tally.berms) || [];
+  return (S.patches || []).filter(p => p.kind === 'berm').map(p => [p.y / S.finish, rode.includes(p.y) ? 1 : S.y > p.y + p.ry ? 2 : 0]);
 }
 
 // ---------- start and finish cards (element 22; Jack's picks) ----------
