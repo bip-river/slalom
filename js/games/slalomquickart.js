@@ -15,11 +15,11 @@ export function drawQuick(g, u, S, sx, sy, top, bottom, dark = 0) {
     const y0 = Math.max(q.y0, Math.floor(top) - 2), y1 = Math.min(q.y1 - 1, Math.ceil(bottom) + 2);
     if (y1 <= y0) continue;
     g.save();
-    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineCap = 'butt'; g.lineJoin = 'round';
     // drawn in short pieces, each as strong as its place along the strip allows (the fading ends)
     const piece = (y, fn) => { const a = Math.min(1, (y - q.y0) / FADE, (q.y1 - y) / FADE); if (a > 0) fn(a); };
-    const path = (ya, yb, dx) => { g.beginPath(); for (let y = ya; y <= yb + 1e-6; y += 1) { const x = stripX(q, Math.min(y, q.y1 - 0.01)); if (x == null) continue; const X = sx(x + dx), Y = sy(y); y === ya ? g.moveTo(X, Y) : g.lineTo(X, Y); } };
-    const k = QLINE.show * (dark > 0.5 ? 0.7 : 1);
+    const path = (ya, yb, dx) => { g.beginPath(); for (let y = ya; y <= yb + 0.6 + 1e-6; y = y + 1 > yb + 0.6 && y < yb + 0.6 ? yb + 0.6 : y + 1) { const x = stripX(q, Math.min(y, q.y1 - 0.01)); if (x == null) continue; const X = sx(x + dx), Y = sy(y); y === ya ? g.moveTo(X, Y) : g.lineTo(X, Y); } };
+    const k = Math.min(1, QLINE.show * 1.5) * (dark > 0.5 ? 0.7 : 1);
     for (let y = y0; y < y1; y += 3) {
       const yb = Math.min(y1, y + 3);
       piece(y + 1.5, a => {
@@ -30,18 +30,18 @@ export function drawQuick(g, u, S, sx, sy, top, bottom, dark = 0) {
           g.strokeStyle = `rgba(120,165,205,${0.5 * A})`; g.lineWidth = Math.max(0.6, 0.12 * u); path(y, yb, q.half * 0.85); g.stroke();
         } else if (q.look === 'crust') {
           g.strokeStyle = `rgba(250,252,255,${0.85 * A})`; g.lineWidth = q.half * 2 * u; path(y, yb, 0); g.stroke();
-          g.strokeStyle = `rgba(214,224,238,${0.5 * A})`; g.lineWidth = q.half * 2.2 * u; g.globalCompositeOperation = 'destination-over'; path(y, yb, 0); g.stroke(); g.globalCompositeOperation = 'source-over';
+          g.strokeStyle = `rgba(186,202,224,${0.7 * A})`; g.lineWidth = q.half * 2.3 * u; g.globalCompositeOperation = 'destination-over'; path(y, yb, 0); g.stroke(); g.globalCompositeOperation = 'source-over';
           // wind ripples across it
-          g.strokeStyle = `rgba(170,186,210,${0.55 * A})`; g.lineWidth = Math.max(0.5, 0.1 * u);
+          g.strokeStyle = `rgba(140,160,190,${0.7 * A})`; g.lineWidth = Math.max(0.5, 0.1 * u);
           g.beginPath();
           for (let yy = Math.ceil(y); yy < yb; yy += 1) { const x = stripX(q, yy); if (x == null) continue; const w = q.half * (0.55 + 0.35 * Math.sin(yy * 1.7)); g.moveTo(sx(x - w), sy(yy)); g.quadraticCurveTo(sx(x), sy(yy - 0.45), sx(x + w), sy(yy + 0.1)); }
           g.stroke();
         } else {
           // rut: packed and polished, a touch darker and bluer than the snow round it
-          g.strokeStyle = `rgba(196,210,228,${0.7 * A})`; g.lineWidth = q.half * 2 * u; path(y, yb, 0); g.stroke();
+          g.strokeStyle = `rgba(168,188,214,${0.75 * A})`; g.lineWidth = q.half * 2 * u; path(y, yb, 0); g.stroke();
           g.strokeStyle = `rgba(236,243,251,${0.6 * A})`; g.lineWidth = q.half * 0.8 * u; path(y, yb, -0.3); g.stroke();
           // the two fine grooves of the skis that held it
-          g.strokeStyle = `rgba(128,150,180,${0.6 * A})`; g.lineWidth = Math.max(0.6, 0.11 * u);
+          g.strokeStyle = `rgba(96,122,158,${0.75 * A})`; g.lineWidth = Math.max(0.7, 0.13 * u);
           for (const d of [-0.38, 0.38]) { path(y, yb, d); g.stroke(); }
         }
       });
