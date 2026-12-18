@@ -59,7 +59,8 @@ export const setFog = o => Object.assign(FOG, o);
 // aurora does: a quiet arc, a folded band with rays, curtains one behind another, or now and then
 // a storm (bright, quick, its lower edge pink, red above). kinds: how often each, among them.
 // A shooting star now and then on such a night. Only to look at.
-export const SKY = { on: true, sky: 0.25, v1: false, kinds: { arc: 0.4, band: 0.3, curtains: 0.2, storm: 0.1 } };
+// force: one kind all night, every night (for the preview page and tests)
+export const SKY = { on: true, sky: 0.25, v1: false, force: '', kinds: { arc: 0.4, band: 0.3, curtains: 0.2, storm: 0.1 } };
 export const SKY_V1 = { on: true, sky: 0.6, v1: true };
 export const setSky = o => Object.assign(SKY, o);
 // how thick the white is at y on the hill (0 none .. FOG.thick)
@@ -75,6 +76,7 @@ const DAY = 250, DARK0 = 132, DARK1 = 232;   // (where it's dark enough to see t
 export function auroraOf(S, n) {
   if (!SKY.on) return null;
   const night = Math.floor(n / DAY), p = n - night * DAY, r = i => hash(S.seed * 0.31 + night * 7.1 + i * 1.37);
+  if (SKY.force) return { kind: SKY.force, k: 1, act: SKY.force === 'storm' ? 0.8 : SKY.force === 'arc' ? 0 : 0.3 + 0.3 * Math.sin(n * 0.2), night, seed: Math.floor(r(4) * 97) };
   if (hash(S.seed * 0.17 + night * 3.3) >= SKY.sky) return null;
   if (SKY.v1) return p > DARK0 && p < DARK1 ? { kind: 'v1', k: 1, act: 0, night } : null;
   let pick = r(0) * Object.values(SKY.kinds).reduce((a, b) => a + b, 0), kind = 'arc';

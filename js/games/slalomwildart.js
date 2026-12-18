@@ -302,14 +302,14 @@ export function drawFogMarks(g, u, pts, color, k, time) {
 // (the oxygen line) through most of it, a yellow-green at its brightest foot; a storm's lower edge
 // pink and its tops red, a band's tops a faint violet. Worked out on a small grid each frame and
 // drawn up soft, with its light on the snow. a: how much of the night it is (0..1). D: the display.
-const AUR = { w: 96, h: 60, top: 0.52 };   // (the grid; how far down the screen the sky's light reaches)
+const AUR = { w: 96, h: 60, top: 0.44 };   // (the grid; how far down the screen the sky's light reaches)
 const LOOKS = {
   // n curtains; foot: where the lowest edge sits (0 top .. 1 bottom of the grid); tall: their height;
   // rays: how strong the rays; fold: how deep the folds; speed: how quick; bright; pink, red, violet
   arc: { n: 1, foot: 0.6, tall: 0.07, rays: 0.06, fold: 0.012, curve: 0.22, speed: 0.25, bright: 0.6, violet: 0, red: 0, pink: 0 },
-  band: { n: 1, foot: 0.62, tall: 0.13, rays: 0.6, fold: 0.032, curve: 0.12, speed: 0.5, bright: 0.85, violet: 0.3, red: 0, pink: 0 },
-  curtains: { n: 3, foot: 0.7, tall: 0.12, rays: 0.7, fold: 0.05, curve: 0.08, speed: 0.6, bright: 0.85, violet: 0.25, red: 0.15, pink: 0 },
-  storm: { n: 2, foot: 0.74, tall: 0.22, rays: 0.9, fold: 0.07, curve: 0.05, speed: 1.4, bright: 1.15, violet: 0, red: 0.7, pink: 0.6 },
+  band: { n: 1, foot: 0.62, tall: 0.09, rays: 0.6, fold: 0.032, curve: 0.12, speed: 0.5, bright: 0.85, violet: 0.3, red: 0, pink: 0 },
+  curtains: { n: 2, foot: 0.7, tall: 0.085, rays: 0.7, fold: 0.05, curve: 0.08, speed: 0.6, bright: 0.85, violet: 0.25, red: 0.15, pink: 0 },
+  storm: { n: 2, foot: 0.74, tall: 0.15, rays: 0.9, fold: 0.07, curve: 0.05, speed: 1.4, bright: 1.15, violet: 0, red: 0.7, pink: 0.6 },
 };
 let grid = null;
 // the rays (fixed, so they drift rather than flicker): where along (0..1), width (columns), how
@@ -336,10 +336,10 @@ export function drawAurora(g, w, h, a, time, D = { kind: 'v1', k: 1, act: 0, see
         if (dx > -2.5 && dx < 2.5) ry += q.b * Math.exp(-dx * dx) * (0.6 + 0.4 * Math.sin(t * q.s + q.p));
       }
       ry = Math.min(1.6, ry);
-      const ray = (1 - L.rays * 0.55) + L.rays * ry * 0.9, patch = 0.55 + 0.45 * Math.sin(x * 0.06 + t * 0.15 + ph * 4) * Math.sin(x * 0.023 - t * 0.07 + ph);
+      const ray = (1 - L.rays * 0.75) + L.rays * ry * 0.9, patch = 0.55 + 0.45 * Math.sin(x * 0.06 + t * 0.15 + ph * 4) * Math.sin(x * 0.023 - t * 0.07 + ph);
       const col = lum * ray * patch, hh = tall * (0.7 + 0.9 * L.rays * Math.min(1, ry));
       if (col < 0.01) continue;
-      const y0 = Math.max(0, Math.floor(edge - hh * 3.2)), y1 = Math.min(H - 1, Math.ceil(edge + 1.5));
+      const y0 = Math.max(0, Math.floor(edge - hh * 2.6)), y1 = Math.min(H - 1, Math.ceil(edge + 1.5));
       for (let y = y0; y <= y1; y++) {
         const u = edge - y;                   // rows above the lower edge
         let f;
@@ -356,7 +356,7 @@ export function drawAurora(g, w, h, a, time, D = { kind: 'v1', k: 1, act: 0, see
     }
   }
   const px = grid.img.data;
-  for (let i = 0, j = 0; i < W * H; i++, j += 4) { px[j] = Math.min(255, R[i] * 210); px[j + 1] = Math.min(255, G[i] * 210); px[j + 2] = Math.min(255, B[i] * 210); px[j + 3] = 255; }
+  for (let i = 0, j = 0; i < W * H; i++, j += 4) { px[j] = Math.min(255, R[i] * 180); px[j + 1] = Math.min(255, G[i] * 180); px[j + 2] = Math.min(255, B[i] * 180); px[j + 3] = 255; }
   grid.g.putImageData(grid.img, 0, 0);
   g.save(); g.globalCompositeOperation = 'lighter';
   // its light on the snow first: a faint wash, brighter up the hill (pink in a storm)
