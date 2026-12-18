@@ -1039,6 +1039,8 @@ export function addGate(S) {
     what = S.mix ? feat[(G.k = (G.k || 0) + 1) % feat.length] : feat[Math.floor(rnd(S) * feat.length)];
     // The summit is a journey: a few gates of each pair of things, in turn, as night falls.
     if (S.sig === 'summit') { const c = SUMMIT[Math.min(SUMMIT.length - 1, Math.floor((G.n - 2) / 5))]; what = c[(G.k || 0) % c.length]; }
+    // Today's course in legs (DLEN.legs): each of its things in turn, then (three or more) all together
+    if (S.legs && S.count > 2) { const L = S.legs.length, parts = L + (L >= 3 ? 1 : 0), leg = Math.min(parts - 1, Math.floor((G.n - 2) * parts / (S.count - 2))); if (leg < L) what = S.legs[leg]; }
     if (what === 'tight' && S.count && G.n >= S.count - 1) what = null;      // a pair needs a gate after it
     if (what === 'flush' && S.count && G.n >= S.count - 4) what = null;
   }
@@ -1446,7 +1448,7 @@ export function newRun(mode, course, seed, spec = null) {
     if (sp.mix) S.mix = true;
     // Dials for a course's difficulty: extra speed, a gate-width factor, and the share of
     // gates that bring a new thing. None of the first twelve courses sets them.
-    for (const k of ['fast', 'wide', 'p', 'dyx', 'swingx', 'sig', 'gold']) if (sp[k] != null) S[k] = sp[k];
+    for (const k of ['fast', 'wide', 'p', 'dyx', 'swingx', 'sig', 'gold', 'legs']) if (sp[k] != null) S[k] = sp[k];
     S.cornices = []; S.ridges = []; S.creeks = []; S.walls = []; S.flats = []; S.slush = []; S.ponds = []; S.gusts = [];
     for (let i = 0; i < sp.gates; i++) addGate(S);
     S.finish = S.gen.y + RUNOUT;
@@ -1638,9 +1640,66 @@ export function lookFeed(S) {
 // unit). Hairpin Alley (14): the rock just right of gate 35's top flag (Jack, 2026-12-18, circled
 // in his screenshot). Everything else on the course stays exactly where it was.
 export const CLEARED = { 14: [{ kind: 'rock', x: 63.8, y: 1490.2 }] };
-// A set course is the same every time: its seed is its number.
-export const newCourse = n => {
-  const S = newRun('course', n, 7919 * n + 101);
+// Course remixes (Jack, 2026-12-18: "filling the gaps ... course remixes"; first built as PR 12,
+// closed Dec 15, rebuilt on 0.32.0): each course has one remix, the same course in a new costume,
+// with its own medals, best and ghost.
+//   on      remixes exist (REMIX_V1: none)
+//   unlock  what opens a course's remix: 'bronze', 'gold' or 'diamond' on the course itself, or
+//           'open' (always, for trying them)
+//   mirror  the hill seen in a mirror: drawn flipped, steering flipped with it (the rules never
+//           know: the run underneath is the course's own)
+//   light   the remix's light by the course's own ('day' for none; 'same' keeps it)
+//   byRun   a day course's light by its run instead (null: light.day for all), so the remixes
+//           don't all go dark
+//   wide    gate-width factor; fast: extra speed (by run: tighter and faster on Green than on
+//           Double black, which is already tight: WIDE_BY / FAST_BY scale them, 1 = as set)
+//   layout  'same' (the course you know) or 'new' (a fresh layout of the same idea)
+//   chal    the course's own challenge on its remix too (false: three goals)
+export const REMIX_V1 = {
+  on: false, unlock: 'gold', mirror: true, layout: 'same', chal: false,
+  light: { day: 'night', dawn: 'dusk', dusk: 'dawn', night: 'dawn', nightfall: 'dawn' },
+  byRun: { Green: 'dusk', Blue: 'night', Black: 'dawn', 'Double black': 'night', Backcountry: 'dusk', Spring: 'dawn' },
+  wide: 0.9, fast: 3, by: { Green: 1, Blue: 1, Black: 1, 'Double black': 1, Backcountry: 1, Spring: 1 },
+  // the most extra speed a course's remix takes, where more would spoil it: on Frozen Lake's ice
+  // the hint line slid into a gate, and on Big Air and The Summit it flew past the landing zones
+  // (measured: tools/remix/caps.mjs; a test holds every remix clean on the hint line)
+  cap: { 9: 1.5, 21: 1.5, 24: 2 },
+};
+export const REMIX = { ...REMIX_V1, on: true };
+export const setRemix = o => Object.assign(REMIX, o);
+export const REMIX_AT = { bronze: 1, silver: 2, gold: 3, diamond: 4 };
+const runNameOf = n => allRuns()[runOf(n)];
+// a remix's light (null for day)
+export function remixLight(n) {
+  const own = specOf(n).light || null, run = runNameOf(n);
+  const v = !own && REMIX.byRun && REMIX.byRun[run] ? REMIX.byRun[run] : (REMIX.light || {})[own || 'day'];
+  return v === 'same' || v == null ? own : v === 'day' ? null : v;
+}
+// how much the remix tightens and speeds its course: the dials, scaled by run
+export function remixHarder(n) {
+  const k = REMIX.by && REMIX.by[runNameOf(n)] != null ? REMIX.by[runNameOf(n)] : 1, cap = REMIX.cap && REMIX.cap[n] != null ? REMIX.cap[n] : Infinity;
+  return { wide: 1 - (1 - REMIX.wide) * k, fast: Math.min(cap, REMIX.fast * k) };
+}
+export function remixSpec(n) {
+  const sp = specOf(n), h = remixHarder(n), light = remixLight(n);
+  return { ...sp, wide: (sp.wide || 1) * h.wide, fast: (sp.fast || 0) + h.fast, light: light || undefined };
+}
+// A set course is the same every time: its seed is its number. remix: its remix (REMIX).
+export const newCourse = (n, remix = false) => {
+  const rx = !!remix && REMIX.on, fresh = rx && REMIX.layout === 'new';
+  // a fresh layout is set from the remix's own dials; the same layout is the course as set, its
+  // gates narrowed where they stand and its speed raised after (so nothing on it moves)
+  const S = fresh ? newRun('course', n, 7919 * n + 101 + 4099, remixSpec(n)) : newRun('course', n, 7919 * n + 101);
+  if (rx) {
+    S.remix = true;
+    if (REMIX.mirror) S.mirror = true;
+    if (!fresh) {
+      const h = remixHarder(n), light = remixLight(n);
+      if (light) S.light = light; else delete S.light;
+      S.fast = (S.fast || 0) + h.fast;
+      for (const g of S.gates) for (const a of [g, g.alt, g.alt2]) if (a && a.w > 0 && g.kind !== 'single' && g.kind !== 'closed') a.w = Math.round(a.w * h.wide * 100) / 100;
+    }
+  }
   const off = CLEARED[n];
   if (off) S.obs = S.obs.filter(o => !off.some(c => c.kind === o.kind && Math.abs(c.x - o.x) < 0.5 && Math.abs(c.y - o.y) < 0.5));
   // (a course whose natural shapes are another seed's, to ski clean on the hint line: SHAPE_SEEDS)
@@ -1661,8 +1720,22 @@ const EASY = ['single', 'deep', 'ice', 'tight', 'jump'];
 // things from one deck shuffled for the week, so no thing comes twice in those four days; Friday's
 // two are any but Thursday's. Each weekday plays like a run, shown as its mark on Today's sign and
 // card. v: the version of the daily courses (a day's best from an older version is not today's).
-export const DAILY = { v: 2 };
+export const DAILY = { v: 3 };
 const DECK = [...EASY, 'delay'];
+// DLEN (Jack, 2026-12-18, "1abc 2b 3a"): Today's course was over too fast, had too little in it and
+// wasn't worth coming back for; the weekend was even shorter than a set course. Now each day is
+// fitted to seconds on the hint line, rising through the week to a long Sunday (secs, Sun..Sat,
+// within fit of it), deals more things (things, Sun..Sat) that come in turn as legs, then all of
+// them together in a last leg when there are three or more (legs), and its medals give as much
+// more room as the course is longer than a set one (grow: 1 in step with ref seconds, 0 fixed).
+// DLEN_V1: as through 0.32.0 (20 to 24 gates, a thing or two, fixed medal room).
+export const DLEN_V1 = { on: false, secs: [0, 0, 0, 0, 0, 0, 0], things: [3, 1, 1, 2, 2, 2, 3], legs: false, fit: 0, grow: 0, ref: 27 };
+export const DLEN_READ = { on: true, secs: [60, 35, 38, 41, 44, 48, 53], things: [4, 2, 2, 3, 3, 3, 4], legs: true, fit: 0.06, grow: 1, ref: 27 };
+export const DLEN = structuredClone(DLEN_READ);
+export const setDlen = o => { Object.assign(DLEN, structuredClone(o)); DAILY.v = DLEN.on ? 3 : 2; };
+// seconds a gate takes on the hint line, by weekday (measured on 0.32.0): the first guess at a length
+const PICKED = new Map();
+const PER_GATE = [1.0, 1.3, 1.3, 1.3, 1.15, 1.2, 0.95];
 const LIKE = [3, 0, 0, 1, 1, 1, 2];        // Sun..Sat: Double black, Green, Green, Blue, Blue, Blue, Black
 export const weekdayOf = day => new Date(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100).getDay();
 // days since 1 January 1970 (a Thursday), for the week a date is in
@@ -1679,35 +1752,63 @@ export function weekDeck(day) {
 }
 const DEALT = { 1: [0, 1], 2: [1, 2], 3: [2, 4], 4: [4, 6] };   // Mon..Thu: the deck's slice
 // (Friday to Sunday: draw `again` > 0 gives another pick, for a day whose first won't ski clean)
+// (DLEN: Monday to Thursday deal on round the week's deck, so no thing comes two days running)
+const dealtOf = wd => { let a = 0; for (let d = 1; d < wd; d++) a += DLEN.things[d]; return [a, a + DLEN.things[wd]]; };
+const thingsOf = wd => (DLEN.on ? DLEN.things[wd] : WEEK[wd].n);
 export function dailyThings(day, again = 0) {
   const wd = weekdayOf(day), w = WEEK[wd];
+  if (DEALT[wd] && DLEN.on) { const deck = weekDeck(day), [a, b] = dealtOf(wd), out = []; for (let i = a; i < b; i++) if (!out.includes(deck[i % deck.length])) out.push(deck[i % deck.length]); return out; }
   if (DEALT[wd]) return weekDeck(day).slice(...DEALT[wd]);
   const h = { rs: (day * 13 + 5 + again * 104729) | 0 };
   rnd(h);
-  const thu = wd === 5 ? weekDeck(day).slice(...DEALT[4]) : [];
-  const pool = thingsNow().filter(f => !thu.includes(f)), feat = [];
-  while (feat.length < w.n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
+  const thu = wd === 5 ? (DLEN.on ? dailyThings(day - 1) : weekDeck(day).slice(...DEALT[4])) : [];
+  const pool = thingsNow().filter(f => !thu.includes(f)), feat = [], n = Math.min(thingsOf(wd), pool.length);
+  while (feat.length < n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
   return feat;
 }
 export function newDaily(day) {
-  const w = WEEK[weekdayOf(day)], h = { rs: day | 0 };
+  const wd = weekdayOf(day), w = WEEK[wd], h = { rs: day | 0 };
   rnd(h);
   const pool = w.any || w.fast ? thingsNow() : EASY.slice();
-  const { n, any, ...dials } = w;
+  const { n: n0, any, ...dials } = w, n = thingsOf(wd);
+  // DLEN: the length is fitted to seconds; a first guess, then a redraw with as many more or fewer
+  // gates as it was long or short (up to three times), each redraw a try of its own
+  const want = DLEN.on ? DLEN.secs[wd] : 0;
+  let gates = want ? Math.round(want / PER_GATE[wd]) - 2 + Math.floor(rnd(h) * 5) : 0, fits = 0;
   // the same day always gives the same course; one the hint line can't ski clean is
   // drawn again (Jack's rule: every course clean on the hint line); with the deck, a weekday keeps
   // its things and only the layout is drawn again, a weekend day picks again every fourth draw
-  const tries = 16;
+  const tries = DLEN.on ? 40 : 16;
+  const make = (k, g, order) => {
+    const S = newRun('daily', 0, (day * 31 + 7 + k * 977) | 0, { ...dials, gates: g, feat: order, mix: n > 2, ...(DLEN.on && DLEN.legs && order.length > 1 ? { legs: order } : {}) });
+    S.day = day;
+    return S;
+  };
+  // (a day's draw is found once: the next ask lays the same draw again, without skiing them all)
+  const key = day + JSON.stringify([DLEN, DODGE.on, SETTER]), found = PICKED.get(key);
+  if (found) return make(found.k, found.gates, found.order);
+  const keep = (k, S, order) => { PICKED.set(key, { k, gates: S.count, order }); if (PICKED.size > 30) PICKED.delete(PICKED.keys().next().value); return S; };
   for (let k = 0; ; k++) {
     const dealt = dailyThings(day, k >> 2);
     const feat = dealt.slice();
     while (feat.length < n) { const f = pool[Math.floor(rnd(h) * pool.length)]; if (!feat.includes(f)) feat.push(f); }
-    const S = newRun('daily', 0, (day * 31 + 7 + k * 977) | 0, { ...dials, gates: 20 + Math.floor(rnd(h) * 5), feat: Object.keys(FEATURES).filter(f => feat.includes(f)), mix: n > 2 });
-    S.day = day;
-    if (k >= tries) return S;
+    const order = Object.keys(FEATURES).filter(f => feat.includes(f));
+    const S = make(k, want ? gates : 20 + Math.floor(rnd(h) * 5), order);
+    if (k >= tries) return keep(k, S, order);
     // clean on the straight line (as before DODGE, so the same days) and on the line round deep snow
-    const clean = bent => { const T = structuredClone(S); if (!bent) T.noDodge = true; for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); } return !T.falls && !T.missed && !T.touched; };
-    if (clean(false) && (!DODGE.on || !S.patches.some(p => p.kind === 'deep') || clean(true))) return S;   // no flag brushed either (2026-12-15)
+    // (stops at the first slip: that draw is drawn again anyway)
+    const ok = T => !T.falls && !T.missed && !T.touched;
+    const ski = bent => { const T = structuredClone(S); if (!bent) T.noDodge = true; for (let i = 0; i < 60 * 300 && !T.ended && ok(T); i++) { steer(T, follow(T)); step(T, 1 / 60); } return T; };
+    const T = ski(false), clean = ok(T);
+    if (want) {
+      // how long it is (or, stopped past halfway, would be) on the hint line; too long or short:
+      // more or fewer gates next draw (a clean one of the wrong length is drawn again, six times at most)
+      const far = T.ended || T.y > S.finish / 2, secs = T.ended ? T.time : T.time * S.finish / T.y;
+      const off = far && Math.abs(secs - want) > want * DLEN.fit;
+      if (off) gates = Math.max(8, Math.round(gates * want / secs));
+      if (off && clean && fits++ < 6) continue;
+    }
+    if (clean && (!DODGE.on || !S.patches.some(p => p.kind === 'deep') || ok(ski(true)))) return keep(k, S, order);   // no flag brushed either (2026-12-15)
   }
 }
 export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();

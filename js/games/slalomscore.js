@@ -7,10 +7,10 @@ import { REAL, PITCH_SEEDS } from './slalomreal.js';
 import { fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import {
-  BANKS, BANKS_MORE, BERM, CHANCES, CTUNE, DAILY, FLATS, GHOST_V, ICE, ICY, LANDED, PENALTY, POND, RUNS, SETTER, SIGS,
+  BANKS, BANKS_MORE, BERM, CHANCES, REMIX, CTUNE, DAILY, DLEN, FLATS, GHOST_V, ICE, ICY, LANDED, PENALTY, POND, RUNS, SETTER, SIGS,
   SKIM, SLUSH, TIGHT, WALL, WIDE, allRuns, chancesLeft, coursesOf, dayOf, grade, inPatch, lastCourse,
   layoutTag, likeOf, newCourse, newDaily, onFlat, openScore, passed, runOf, sigOf, specOf, timed,
-  weekdayName
+  weekdayName, REMIX_AT, remixLight, remixHarder
 } from './slalomhill.js';
 import { follow, steer, step, total, under } from './slalomski.js';
 import { job, need } from './slalomwork.js';
@@ -146,7 +146,7 @@ export const CHALLENGES = {
     every: { tick: 'bridge', count: (S, T) => [T.narrowBr || 0, S.creekCount || 0], said: (n, of) => `You took ${n} of ${of}.`, slips: (S, T) => spots(T, 'wide') },
   },
 };
-export const challengeOf = S => (S.mode === 'course' ? CHALLENGES[S.sig] || null : null);
+export const challengeOf = S => (S.mode === 'course' && (!S.remix || REMIX.chal) ? CHALLENGES[S.sig] || null : null);
 // The count (Jack, 2026-12-18). First The Gully's "Ride every bank": "may not be possible for a
 // human player". Measured: it is (a simulated player a quarter second late rode all 22 in 28 of 30
 // runs, when it swung as wide as the hint line), and reaction time hardly matters: how wide you
@@ -260,9 +260,13 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 // up, so the times are ready before they're wanted. Asked for sooner, they're found at once, as
 // before; the answers are the same either way.)
 const pars = new Map();
-const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
+// a remix's medal times and ghosts are its own, and follow its dials
+export const remixTag = S => (S && S.remix ? 'r' + JSON.stringify([REMIX.mirror, REMIX.layout, REMIX.wide, REMIX.fast, REMIX.by, REMIX.cap, REMIX.light, REMIX.byRun]) : '');
+const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 const PIECE = 240;    // steps of the skier between pauses, worked between frames
-const freshOf = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course));
+// The same run again from the start (a remix stays a remix).
+export const again = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course, !!S.remix));
+const freshOf = again;
 function* parSteps(S) {
   const key = parKey(S);
   if (pars.has(key)) return pars.get(key);
@@ -304,7 +308,7 @@ export function stillAim(S) {
 // The fastest line the game finds (for Diamond): the same skier, taking each gate at
 // its edge, the string pulled tight. Only a clean run counts; else the line's own time.
 const fasts = new Map();
-const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
+const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 function* fastSteps(S) {
   const key = fastKey(S);
   if (fasts.has(key)) return fasts.get(key);
@@ -329,18 +333,21 @@ export function fastest(S) {
 export function warmMedals(S, pri = 1e7) {
   if (!S || !((S.mode === 'course' && S.course >= 1 && S.course <= lastCourse()) || (S.mode === 'daily' && S.day > 0))) return;
   const key = fastKey(S);
-  if (!fasts.has(key)) { const T = { mode: S.mode, course: S.course, day: S.day }; job('medals:' + key, () => fastSteps(T), pri); }
+  if (!fasts.has(key)) { const T = { mode: S.mode, course: S.course, day: S.day, ...(S.remix ? { remix: true } : {}) }; job('medals:' + key, () => fastSteps(T), pri); }
 }
 export const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const MARGIN = [0, 8, 3.5, 1];             // seconds over par that still earn bronze, silver, gold
 // Gentle start: the first two courses give their medals more easily.
 const GENTLE = [0, 14, 7, 2.5];
 const marginOf = (S, m) => {
-  if (S.mode === 'course' && S.course <= 2) return GENTLE[m];
+  if (S.mode === 'course' && S.course <= 2 && !S.remix) return GENTLE[m];   // (a remix is never gentle)
   // (Today's course on a weekend wins gold as close to par as the Black and Double black courses do)
+  if (S.mode === 'daily' && DLEN.on && DLEN.grow) return dailyMargin(S, m) * Math.max(1, 1 + DLEN.grow * (par(S) / DLEN.ref - 1));
   if (m === 3 && S.mode === 'daily' && S.gold != null) return S.gold;
   return m === 3 && S.mode === 'course' && specOf(S.course).gold != null ? specOf(S.course).gold : MARGIN[m];
 };
+// (a longer Today's course gives its medals room in step with its length: DLEN.grow)
+const dailyMargin = (S, m) => (m === 3 && S.gold != null ? S.gold : MARGIN[m]);
 export const topMedal = () => 4;
 const diamondAt = S => {
   const gold = par(S) + marginOf(S, 3), f = fastest(S), half = gold - SETTER.dpos * (gold - f);
@@ -547,9 +554,10 @@ export function fmtRun(t) {
 // ---------- saves, runs that open, the map's signs, ghosts ----------
 
 export const courseKey = n => 'slalom-c' + n + layoutTag(n);
-export const keyOf = (mode, course) => (mode === 'course' ? courseKey(course) : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
+export const keyOf = (mode, course, remix = false) => (mode === 'course' ? courseKey(course) + (remix ? 'r' : '') : mode === 'daily' ? 'slalom-daily' : 'slalom-open');
 export const courseName = course => SIGS[sigOf(course)].name;
-export const nameOf = (mode, course) => (mode === 'course' ? courseName(course) : mode === 'daily' ? 'Today’s course' : 'Open hill');
+export const remixName = course => courseName(course) + ' remix';
+export const nameOf = (mode, course, remix = false) => (mode === 'course' ? (remix ? remixName(course) : courseName(course)) : mode === 'daily' ? 'Today’s course' : 'Open hill');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 // "Every gate ✓  No falls ✓  Gold –"
 export const listOf = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
@@ -574,7 +582,21 @@ export function dailyLine(s, day = dayOf()) {
   const d = (s.days || 0) >= 2 ? `Days skied: ${fmtNum(s.days)}.` : '';
   return [y, d].filter(Boolean).join(' ');
 }
-export const statsOf = (mode, course) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course)));
+export const statsOf = (mode, course, remix = false) => (mode === 'daily' ? dailyStats() : stats.get(keyOf(mode, course, remix)));
+// A course's remix opens with REMIX.unlock on the course itself (its medal, this season).
+export const remixOpen = n => REMIX.on && n >= 1 && n <= lastCourse() && (REMIX.unlock === 'open' || (stats.get(courseKey(n)).medal || 0) >= (REMIX_AT[REMIX.unlock] || 3));
+// what a course's remix changes, in plain words: "Mirrored, at night, with tighter gates, a touch faster."
+const LIGHT_WORDS = { night: 'at night', dusk: 'at dusk', dawn: 'at first light', nightfall: 'into the night' };
+export function remixWords(n) {
+  const own = specOf(n).light || null, light = remixLight(n), h = remixHarder(n), out = [];
+  if (REMIX.mirror) out.push('mirrored');
+  if (light !== own) out.push(light ? LIGHT_WORDS[light] || 'in other light' : 'by day');
+  if (REMIX.layout === 'new') out.push('new gates');
+  if (h.wide < 0.97) out.push('tighter gates'); else if (h.wide > 1.03) out.push('wider gates');
+  if (h.fast >= 0.5) out.push('a touch faster');
+  const t = listOf(out);
+  return t ? t[0].toUpperCase() + t.slice(1) + '.' : 'The same course.';
+}
 // A course's three goals (Jack's picks, 2026-12-11): every gate, no falls, gold. A clean run
 // from before there were goals counts for the first two.
 export const GOALS = ['Every gate', 'No falls', 'Gold'];
@@ -627,9 +649,12 @@ export function mapSigns(here = {}) {
     const open = runOpen(r), why = open ? '' : lockWhy(r);
     ns.forEach((n, k) => {
       const s = stats.get(courseKey(n)), met = goalsMet(s);
+      // (REMIX: an open remix's own medal and best ride along on its course's sign)
+      const x = remixOpen(n) ? stats.get(keyOf('course', n, true)) : null;
       out.push({ id: n, run: r, k, n: ns.length, name: courseName(n), runName: r < RUNS.length ? runName + ' run' : runName, open, why,
         medal: s.medal || 0, goals: s.won > 0 ? [met.filter(Boolean).length, met.length] : null, best: s.bestTime != null ? fmtRun(s.bestTime) : '',
-        here: here.mode === 'course' && here.course === n });
+        here: here.mode === 'course' && here.course === n,
+        ...(x ? { rx: { medal: x.medal || 0, best: x.bestTime != null ? fmtRun(x.bestTime) : '' } } : {}) });
     });
   });
   const d = dailyStats(), o = stats.get('slalom-open');
@@ -758,9 +783,9 @@ export const paceMode = () => {
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
 export function paceGhost(S, m = 3) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day + JSON.stringify(DLEN) : S.course) + remixTag(S) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid]);
   if (!paces.has(key)) {
-    const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course), xs = [], ys = [];
+    const T = again(S), xs = [], ys = [];
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }
     xs.push(T.x); ys.push(T.y);
     // its own clock runs the hint line's raw time stretched so that, with the same bonuses, it finishes on the medal time
@@ -788,7 +813,7 @@ export const PRACTICE_START = { lead: 1.2, roll: 1 };
 export const PRACTICE_START_V1 = { lead: 0, roll: 1 };
 export const setPracticeStart = o => Object.assign(PRACTICE_START, o);
 export function practiceRun(S0, k) {
-  const T = S0.mode === 'daily' ? newDaily(S0.day) : newCourse(S0.course);
+  const T = again(S0);
   k = clamp(k | 0, 1, T.gates.length);
   for (let i = 0; i < 60 * 300 && T.next < k - 1 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
   // the clock starts again at 0, so every moment stamped on the way down moves back with it
@@ -848,16 +873,16 @@ export function ghostTimeAt(G, y) {
 // One course (or one day's course): what QUICK and TRIES keep things by.
 // a kept daily run is today's course only if it was skied on today's version of the daily courses
 export const sameDaily = (kept, S) => kept.day === S.day && (kept.v || 1) === DAILY.v;
-export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course);
+export const runKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + (S.remix ? 'r' : '');
 // where a finished run is kept as a ghost (exported for the sweep's test)
-export const ghostKeyOf = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course));
+export const ghostKeyOf = S => 'slalom:ghost:' + (S.mode === 'daily' ? 'daily' : 'c' + S.course + (GHOST_V[S.course] ? 'v' + GHOST_V[S.course] : '') + layoutTag(S.course) + (S.remix ? 'r' : ''));
 // A course relaid gets a new ghost key (GHOST_V, layoutTag), and its old ghost would stay in
 // storage for good. Once a launch, every kept ghost no course can use any more is cleared.
 // storage: localStorage, or a stand-in in the tests. Returns the keys cleared.
 export function sweepGhosts(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return [];
   const NS = 'slalom:', live = new Set([ghostKeyOf({ mode: 'daily' })]);
-  for (let n = 1; n <= lastCourse(); n++) live.add(ghostKeyOf({ mode: 'course', course: n }));
+  for (let n = 1; n <= lastCourse(); n++) { live.add(ghostKeyOf({ mode: 'course', course: n })); live.add(ghostKeyOf({ mode: 'course', course: n, remix: true })); }
   const gone = [];
   try {
     for (let i = 0; i < storage.length; i++) {

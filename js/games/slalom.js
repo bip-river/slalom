@@ -24,7 +24,7 @@ import { storyNode } from './slalomstory.js';
 import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, palEnd, storyDue, finaleLine } from './slalomheart.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
-import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
+import { play as sfx, carveAt, load as sfxLoad, setPanFlip } from '../core/sfx.js';
 import { actionSound, surfaceOf, placeSound } from './slalomsfx.js';
 import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
@@ -42,8 +42,8 @@ import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
-  BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
-  dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, FREE_RIDE, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
+  BANKS, BANKS_MORE, CHANCES, DAILY, DLEN, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
+  dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, FREE_RIDE, REMIX, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
@@ -59,8 +59,9 @@ import {
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
-  BANK_COUNT, challengeSlips, ticksOn
+  BANK_COUNT, challengeSlips, ticksOn, remixOpen, remixWords, remixName
 } from './slalomscore.js';
+import { LINE, SPLITS, beatsLine, closeWords, keepStretches, lineBeaten, lineOf, lineShows, lineTime, markBeaten, runStretches, splitsOf, stretchGate, stretchTimes, warmLine } from './slalomline.js';
 import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
 export * from './slalomhill.js';
@@ -69,6 +70,9 @@ export * from './slalomscore.js';
 export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
+export * from './slalomline.js';
+import { QLINE, attachQuick, markFound, quickFound, quickTotal } from './slalomquick.js';
+export * from './slalomquick.js';
 export * from './slalomimpact.js';
 export * from './slalomreal.js';
 export { BEND_LOOK } from './slalomart.js';
@@ -103,6 +107,14 @@ export function goButton(node) {
 }
 
 // TIDY.ladder 'next': only your run and the next medal you don't hold (or, holding them all, the top one)
+// The fastest line as a rung above Diamond (slalomline.js), once Diamond is yours there.
+function withLine(S, L, have, beaten) {
+  const t = L.you.time, lt = lineTime(S), next = have >= topMedal() && !beaten;
+  const need = !next ? '' : (S.missed || S.falls) && t <= lt ? 'The same, with every gate and no falls' : t > lt ? `${(Math.max(0.01, Math.round((t - lt) * 100) / 100)).toFixed(2)} s faster` : '';
+  L.rungs.unshift({ m: 5, name: LINE.name, time: lt, held: beaten, next, need, note: '' });
+  let at = L.rungs.findIndex(q => q.time >= t);
+  L.you.at = at < 0 ? L.rungs.length : at;
+}
 function nextRungs(L) {
   let k = L.rungs.findIndex(q => q.next);
   if (k < 0) k = 0;
@@ -116,6 +128,9 @@ const TOOL_FACE = {
   courses: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 19.5 9 8l3.5 6 2.5-3.5 6.5 9z"/><path d="M7.4 10.8 9 12l1.6-1.4"/></g></svg>',
 };
 const PRAC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>';
+
+// REMIX: the start picture gives up this much height to Course | Remix, so the card still fits
+const REMIX_ROOM = 46;
 
 // The Open hill's two ways to ski, and what each means, on its cards (Jack, 2026-12-18)
 const OPEN_MODES = [
@@ -136,6 +151,7 @@ export default class Slalom {
     const mode = store.get('opt:slalom:mode', 'course');
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
+    this.remix = store.get('opt:slalom:remix', false) === true;   // REMIX: the course's remix is picked
     this.ghostMode = paceMode();
     this.practiceAt = 0;            // PRACTICE: the gate the runs start from, 0 for whole runs
     this.trail = [];
@@ -204,7 +220,7 @@ export default class Slalom {
       'Spring: Opens with bronze on every Blue course too. Flats are nearly level and stop you. Skate across: flick your thumb a little one way, then the other, again and again.\n' +
       'Slush is heavy wet snow: yank your thumb and it grabs your skis, so steer smooth and round.\n' +
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
-      'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
+      (DLEN.on ? 'Today’s course: One more course, new every day: shortest and easiest on Monday, longest and hardest on Sunday. Its new things come one at a time, then all together.' : 'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.') + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
       `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its card on the trail map, its start card or in the menu: no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
       'Anything that interrupts a run holds it until you tap. ' + (HINTS.button === 'hold' ? 'Hint stops the run and draws the way a good run takes through the next gates, in beads that bunch up where it slows, with a word on what’s coming. Tap the snow to go on. In Settings, Hint line can show it by itself: after a slip (a missed gate or a fall) or always.' + (HINTS.card ? ' It also shows through the first gates as each run starts.' : '') + (HINTS.diamond ? ' Diamond needs a run without Hint and with Hint line not set to Always.' : '') + ' ' : 'Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. ') + 'The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
@@ -220,7 +236,7 @@ export default class Slalom {
     if (valid(saved) && !saved.ended && (saved.mode !== 'daily' || saved.day === dayOf())) {
       this.S = saved;
       this.mode = saved.mode;
-      if (saved.mode === 'course') this.course = saved.course;
+      if (saved.mode === 'course') { this.course = saved.course; this.remix = !!saved.remix; }
       this.tape = null;            // a run picked up part way is not kept as a ghost
       this.build();
     } else this.newRun();
@@ -269,8 +285,9 @@ export default class Slalom {
     }
     this.loop.hold();
     sharpSettle();   // a run left part way still counts toward how sharply the next is drawn
-    this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
+    this.S = this.mode === 'course' ? newCourse(this.course, this.remix && remixOpen(this.course)) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
+    attachQuick(this.S);   // hidden quick lines (QLINE, slalomquick.js): only a run in the game has them
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
     // a heart (slalomheart.js): the one fox, if this course has a meeting; her best run as an old track
@@ -289,6 +306,7 @@ export default class Slalom {
     // this course's medal times, and the next course's, found between frames (slalomwork.js)
     warmMedals(this.S);
     if (this.S.mode === 'course' && nextCourse(this.S.course) != null) warmMedals({ mode: 'course', course: nextCourse(this.S.course) }, 2e7);
+    if (this.S.mode === 'course' && !this.S.remix && remixOpen(this.S.course)) warmMedals({ mode: 'course', course: this.S.course, remix: true }, 3e7);
   }
 
   build() {
@@ -309,12 +327,12 @@ export default class Slalom {
     // (an open banks goal: each bank is marked as it counts, as on The Gully: BANK_COUNT)
     S.goalBanks = !!(this.goalsLeft && this.goalsLeft.some(g => g.id === 'banks'));
     // (a course whose challenge is already won: its ticks stay off, and Practice offers no more of it)
-    S.chalWon = S.mode === 'course' && !!statsOf(S.mode, S.course).challenge;
+    S.chalWon = S.mode === 'course' && !!statsOf(S.mode, S.course, S.remix).challenge;
     this.pickGhost();
     this.fit();
     this.refresh();
     // the top bar names the course you're on, with its run's mark (Jack, 2026-12-14)
-    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course), runMark(S.mode === 'course' ? runOf(S.course) : S.mode === 'daily' ? likeOf(S.day) : S.mode));
+    if (this.shell.title) this.shell.title(nameOf(S.mode, S.course, S.remix), runMark(S.mode === 'course' ? runOf(S.course) : S.mode === 'daily' ? likeOf(S.day) : S.mode));
     this.draw(0);
     this.stopCount();
     if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
@@ -322,7 +340,7 @@ export default class Slalom {
     // a gentle start: on your first run of the first two courses the hint line shows itself.
     // HINTS.card: the line through the first gates shows on the start card and the 3-2-1 too.
     const pick = hintLine();
-    if ((S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) || (HINTS.card && pick !== 'off') || pick === 'always') this.showHint(true);
+    if ((S.mode === 'course' && S.course <= 2 && !S.remix && !(statsOf(S.mode, S.course).played > 0)) || (HINTS.card && pick !== 'off') || pick === 'always') this.showHint(true);
     if (pick === 'always') S.helped = true;
   }
 
@@ -342,7 +360,7 @@ export default class Slalom {
 
   // What the banner says before a run: the course, and what is new on it.
   intro(S = this.S) {
-    const s = statsOf(S.mode, S.course);
+    const s = statsOf(S.mode, S.course, S.remix);
     if (S.mode === 'open') {
       // (the mode tiles on its card say what each way means: Jack, 2026-12-18)
       return '';
@@ -357,6 +375,8 @@ export default class Slalom {
       const more = dailyLine(s, S.day);
       return `${weekdayName(S.day)}, ${dateOf(S.day)}. Plays like ${RUNS[likeOf(S.day)]}: ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}${more ? ' ' + more : ''}`;
     }
+    // a remix says what it changes (its picture is the course's own)
+    if (S.remix) return `${remixWords(S.course)}${best}`.trim();
     const key = sigOf(S.course), sig = SIGS[key], shot = CARD.SHOTS[key];
     // TIDY.count: "16 gates." (the top bar says it); TIDY.words: the course's sentence, or (auto)
     // only when its picture has no words of its own
@@ -371,7 +391,7 @@ export default class Slalom {
     if (S.started && this.hintSay) this.banner.show('Hint', this.hintSay);
     else if (S.started) this.banner.show('Paused', tell('paused'));
     else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
-    else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    else this.banner.show(nameOf(S.mode, S.course, S.remix), this.intro(), this.introMore());
     // (the held Hint's card sits low and small, so the line it's about stays in sight)
     this.banner.node.classList.toggle('sl-hintcard', !!(S.started && this.hintSay));
     this.carded(!S.started);
@@ -393,16 +413,20 @@ export default class Slalom {
     return s.bestTime != null ? `Beat your best: ${fmtRun(s.bestTime)}` : '';
   }
   // The start card's own pieces: the new thing in a moving picture, and the goals.
-  introMore(S = this.S) {
+  introMore(S = this.S, pickRemix = null) {
     if (S.mode === 'open') return this.openCard();
     if (!timed(S)) return null;
     const box = el('div', { class: 'sl-start' });
+    // REMIX: Course | Remix sits first once the remix is open, the picture giving up its room so the card still fits
+    const rx = S.mode === 'course' && remixOpen(S.course);
+    if (rx) box.append(this.remixSwitch(S, pickRemix || undefined));
     // the course's own shot; once it has been finished, just its moment (Jack's pick 5a, 2026-12-14)
-    const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course).won > 0;
+    const fresh = structuredClone(S), done = S.mode === 'course' && statsOf(S.mode, S.course, S.remix).won > 0;
+    delete fresh.quick;   // (the card's picture never gives a hidden quick line away)
     // as tall as the phone allows: 200 px, less on a short screen, so the whole card fits
-    const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200));
+    const h = Math.round(clamp((typeof innerHeight === 'number' ? innerHeight : 800) * 0.25, 140, 200)) - (rx ? REMIX_ROOM : 0);
     box.append(CARD.vignette(() => structuredClone(fresh), { h, sig: S.mode === 'course' ? sigOf(S.course) : null, short: done }));
-    const s = statsOf(S.mode, S.course);
+    const s = statsOf(S.mode, S.course, S.remix);
     if (TIDY.goals === 'four') box.append(CARD.chips(goalChips(S, s)));
     else if (TIDY.goals === 'next') {
       const g = this.goalLine(S, s);
@@ -516,6 +540,21 @@ export default class Slalom {
     store.set('opt:slalom:free', !!free);
     if (this.mode !== 'open') return;
     if (this.S && this.S.started && !this.S.ended && !this.S.free && passed(this.S) >= 3) { this.draw(0); return; }   // a scored run under way keeps going; the next one follows the pick
+    this.newRun();
+  }
+
+  // REMIX: Course | Remix, on a course's start card once its remix is open (taps here don't start
+  // the run). On the map's card (pick) a tap only changes the card; on the slope it rebuilds the run.
+  remixSwitch(S, pick = rx => this.setRemix(rx)) {
+    const row = this.segRow('sl-free sl-remix', 'Course or its remix', [[false, 'Course', !S.remix], [true, 'Remix', !!S.remix]], pick);
+    return row;
+  }
+  setRemix(rx) {
+    this.remix = !!rx;
+    store.set('opt:slalom:remix', this.remix);
+    if (this.mode !== 'course' || !!(this.S && this.S.remix) === this.remix) return;
+    if (this.S && this.S.started && !this.S.ended && passed(this.S) >= 3) { this.draw(0); return; }   // a run under way keeps going; the next one follows the pick
+    this.practiceAt = 0;
     this.newRun();
   }
 
@@ -644,10 +683,11 @@ export default class Slalom {
     d.at = e.clientX;
     // in the air the move counts for nothing; steering picks up from here on landing
     if (this.S && this.S.air > 0 && STEER.mode !== 'point') { d.x0 = e.clientX; d.tx0 = this.S.tx; d.off = 0; return; }
-    if (STEER.mode === 'point') steer(this.S, (e.clientX - this.canvas.getBoundingClientRect().left) / this.unit);
-    else if (STEER.mode === 'hold') d.off = (e.clientX - d.x0) / this.unit;
+    const m = this.S && this.S.mirror ? -1 : 1;   // a mirrored remix: the hill is shown flipped, so the thumb is too
+    if (STEER.mode === 'point') { const r = this.canvas.getBoundingClientRect(); steer(this.S, (m > 0 ? e.clientX - r.left : r.right - e.clientX) / this.unit); }
+    else if (STEER.mode === 'hold') d.off = m * (e.clientX - d.x0) / this.unit;
     // (plus however far the water has carried the aim since the thumb went down: POND_CARRY)
-    else steer(this.S, d.tx0 + ((this.S.carry || 0) - d.c0) + (e.clientX - d.x0) / this.unit * STEER.ratio);
+    else steer(this.S, d.tx0 + ((this.S.carry || 0) - d.c0) + m * (e.clientX - d.x0) / this.unit * STEER.ratio);
   }
 
   // ----- the run -----
@@ -655,7 +695,7 @@ export default class Slalom {
   tick(dt) {
     const S = this.S;
     dt *= S.assist || 1;           // ASSIST: a slower game, on its own clock
-    if (this.keys && !(S.air > 0)) steer(S, S.tx + this.keys * 95 * dt);
+    if (this.keys && !(S.air > 0)) steer(S, S.tx + (S.mirror ? -1 : 1) * this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0, aloft = S.air > 0;
@@ -710,6 +750,12 @@ export default class Slalom {
         const T = S.ticks || (S.ticks = []);
         T.push({ x: S.x, y: S.y, side: e.bank ? e.bank.side : 0, at: S.time });
         if (T.length > 40) T.splice(0, T.length - 10);     // (the Open hill never ends)
+      }
+      // a hidden quick line held: a tick pops up there; the first time on this course it says so
+      if (e.quick) {
+        const T = S.ticks || (S.ticks = []);
+        T.push({ x: S.x, y: S.y, side: 0, at: S.time });
+        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.shell.toast('You found a quick line!');
       }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
@@ -769,7 +815,7 @@ export default class Slalom {
 
   status() {
     const S = this.S;
-    return topItems(S, timed(S) ? statsOf(S.mode, S.course) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
+    return topItems(S, timed(S) ? statsOf(S.mode, S.course, S.remix) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
   }
 
   refresh() {
@@ -912,12 +958,19 @@ export default class Slalom {
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
-    const before = timed(S) ? statsOf(S.mode, S.course).bestTime : null;   // your best before this run
-    const finale = this.finale = heartEnd(S, timed(S) && !(statsOf(S.mode, S.course).won > 0));   // the season's last run (slalomheart.js)
-    const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
+    const before = timed(S) ? statsOf(S.mode, S.course, S.remix).bestTime : null;   // your best before this run
+    const finale = this.finale = heartEnd(S, timed(S) && !S.remix && !(statsOf(S.mode, S.course).won > 0));   // the season's last run (slalomheart.js)
+    const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course, S.remix)) : [];
+    // the skill ceiling (slalomline.js): your best run as it was before this one, for the
+    // stretches; whether the fastest line was beaten before
+    const bestTape = S.mode === 'course' && !S.practice ? store.get(ghostKeyOf(S)) : null;
+    const hadMedal = timed(S) ? statsOf(S.mode, S.course, S.remix).medal || 0 : 0;
+    const remixWas = S.mode === 'course' && !S.remix && !S.practice ? remixOpen(S.course) : true;
     const rec = this.record(S);
     palEnd(S, { finished: S.y >= S.finish - 1, medal: rec.stats && !S.missed ? rec.stats.medal || 0 : 0 });   // (her fox's trust)
     const story = storyDue(S, { finished: S.y >= S.finish - 1, finale: !!finale });   // (her fox's story: a card, now and then)
+    // REMIX: the run that opens a course's remix says so, once, with a button to it
+    const remixNew = !remixWas && remixOpen(S.course) ? `Its remix is open: ${remixWords(S.course).replace(/^./, c => c.toLowerCase())}` : '';
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
     // the last course of a run while the next run is still shut: on to the first course of this
@@ -942,7 +995,8 @@ export default class Slalom {
       };
       const after = nextCourse(S.course);
       plan(S.course);
-      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); }
+      if (LINE.on) warmLine(S);
+      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); if (LINE.on && (statsOf('course', after).medal || 0) >= 3) warmLine({ mode: 'course', course: after }); }
     }
     // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
     const card = () => {
@@ -962,7 +1016,24 @@ export default class Slalom {
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
         { const sn = story ? storyNode(story) : null; if (sn) bits.push(sn); }
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
-        { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        const tNow = total(S), showLine = lineShows(S, have), wasBeaten = showLine && lineBeaten(S);
+        const beatNow = showLine && !wasBeaten && beatsLine(S, tNow);
+        if (beatNow) markBeaten(S);
+        { const L = ladderOf(S, rec.stats); if (showLine) withLine(S, L, have, wasBeaten || beatNow); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
+        // how close you came (CLOSE), once the course's Diamond is yours
+        { const w = closeWords(S, tNow, have); if (w) bits.push(el('p', { class: 'sl-close', text: w })); }
+        // where the time went (SPLITS): each stretch against your best run as it was before this one
+        if (SPLITS.on && S.mode === 'course' && this.tape && this.tape.x.length) {
+          const mine = runStretches(S, this.tape), best = keepStretches(S, mine);
+          const vs = SPLITS.vs === 'line' && showLine ? lineOf(S) : bestTape && Array.isArray(bestTape.x) ? bestTape : null;
+          // (a kept run carries its own stretches, penalties in; an older one is read from its tape)
+          const theirs = vs ? (Array.isArray(vs.st) && vs.st.length === mine.length ? vs.st : vs.line ? stretchTimes(S, vs) : null) : null;
+          const sp = theirs ? splitsOf(S, mine, theirs, SPLITS.sum ? best : null) : null;
+          if (sp) {
+            const startAt = i => { for (const sc of document.querySelectorAll('.scrim')) sc.remove(); this.practiceAt = Math.max(1, stretchGate(S, i) - 1); this.newRun(); };
+            bits.push(CARD.splits(sp, vs.line ? LINE.name.toLowerCase() : 'your best', fmtRun, SPLITS.tap ? startAt : null));
+          }
+        }
         const at = atOf(rec.medal > 0 ? have : 0);
         // TIDY.marks 'fresh': a goal shows here only the run you win it
         const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
@@ -970,15 +1041,16 @@ export default class Slalom {
         // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
         // the challenge's count ("Next: ride every bank. You rode 16 of 22.") sits up here, above
         // Practice, not at the foot of the card, where a short screen cut it off (2026-12-18)
-        const nextLine = nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
+        // (past Diamond the ladder's fastest line is what's next, so "you've won everything" is not said)
+        const nextLine = showLine && !(wasBeaten || beatNow) && /won everything|Everything here/.test(nextGoal(S, rec.stats, true)) ? '' : nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
         if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
         if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
-          title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
+          title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
-          text: [finale && HEART.finale.line ? finaleLine(seasonNow(localStorage).n) : '', rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
+          text: [finale && HEART.finale.line ? finaleLine(seasonNow(localStorage).n) : '', rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', remixNew, stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
           center: true,
           rows: [
             ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
@@ -988,6 +1060,7 @@ export default class Slalom {
           ...(TIDY.tip !== 'cut' && this.homeTip() ? { fine: HOME_TIP } : {}),
           actions: [
             { label: 'Retry', primary: !more && !toOpen && gap == null, onTap: () => this.newRun() },
+            ...(remixNew ? [{ label: 'Remix', onTap: () => this.setRun('course', S.course, true) }] : []),
             ...(more ? [{ label: 'Next', primary: true, onTap: () => this.setRun('course', after) }] : []),
             ...(gap != null ? [{ label: courseName(gap), primary: true, onTap: () => this.setRun('course', gap) }] : []),
             ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
@@ -1038,7 +1111,7 @@ export default class Slalom {
   // Counts a finished or abandoned run, once. `medal` is set when this run earned a
   // better medal than the course had.
   record(S) {
-    const key = keyOf(S.mode, S.course);
+    const key = keyOf(S.mode, S.course, S.remix);
     const s = S.mode === 'daily' ? dailyStats(S.day) : stats.get(key);
     if (S.recorded || S.practice || S.free) { S.recorded = true; return { best: false, medal: 0, stats: s }; }
     S.recorded = true;
@@ -1063,9 +1136,9 @@ export default class Slalom {
       if (this.tape && this.tape.x.length) {
         const kept = store.get(ghostKeyOf(S));
         if (!kept || !Array.isArray(kept.x) || (S.mode === 'daily' && !sameDaily(kept, S)) || t <= kept.time) {
-          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), x: this.tape.x, y: this.tape.y };
+          const run = { time: t, day: S.day || 0, ...(S.mode === 'daily' ? { v: DAILY.v } : {}), st: runStretches(S, this.tape), x: this.tape.x, y: this.tape.y };
           store.set(ghostKeyOf(S), run);   // (no room: store.set says false, and the run still counts)
-          if (!this.ghost || !this.ghost.pace) this.ghost = run;
+          if (!this.ghost || (!this.ghost.pace && !this.ghost.line)) this.ghost = run;
         }
       }
     } else if (S.mode === 'open') {
@@ -1105,13 +1178,15 @@ export default class Slalom {
     if (!S || !timed(S) || S.practice) return;
     const kept = store.get(ghostKeyOf(S));
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || sameDaily(kept, S))) this.ghost = kept;
-    const won = statsOf(S.mode, S.course).medal || 0;
+    const won = statsOf(S.mode, S.course, S.remix).medal || 0;
     this.ghostVs = 'your best';
     // a new season (slalomseason.js): last season's you, until you beat that time this season
-    const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course).bestTime;
+    const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course, S.remix).bestTime;
     if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = last.vs; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
-    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
+    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); return; }
+    // past Diamond, Medal pace races the fastest line until you beat it (LINE.pace)
+    if (LINE.on && LINE.pace && lineShows(S, won) && !lineBeaten(S)) { const g = lineOf(S); if (g) { this.ghost = g; this.ghostVs = 'the ' + LINE.name.toLowerCase(); } }
   }
 
   // Where the kept run was at this moment of its own clock, with its tail and how strongly
@@ -1129,6 +1204,7 @@ export default class Slalom {
   draw(alpha) {
     const S = this.S;
     if (this.dead || !S || !this.w) return;
+    if (!!S.mirror !== !!this.mirrored) { this.mirrored = !!S.mirror; this.canvas.classList.toggle('sl-mirror', this.mirrored); setPanFlip(this.mirrored); }
     const moving = !this.loop.held && S.down === 0;
     let x = moving ? this.prev.x + (S.x - this.prev.x) * alpha : S.x;
     let y = moving ? this.prev.y + (S.y - this.prev.y) * alpha : S.y;
@@ -1227,6 +1303,7 @@ export default class Slalom {
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
     else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
     else say = 'The next two gates line up. Go through the middle and keep your speed.';
+    if (S.mirror) say = say.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));   // the hill as you see it
     // HINTS.button 'hold': the run holds, and the words sit on the card until you tap the snow
     if (hold && S.started) {
       this.hintSay = say;
@@ -1238,8 +1315,10 @@ export default class Slalom {
     if (this.loop.held) this.draw(0);
   }
 
-  setRun(mode, course = this.course) {
+  setRun(mode, course = this.course, remix = false) {
     this.practiceAt = 0;
+    this.remix = !!remix;
+    store.set('opt:slalom:remix', this.remix);
     this.mode = mode;
     this.course = course;
     store.set('opt:slalom:mode', mode);
@@ -1323,8 +1402,10 @@ export default class Slalom {
   mapPick(s) {
     const mode = s.run === 'daily' ? 'daily' : s.run === 'open' ? 'open' : 'course', n = mode === 'course' ? s.id : this.course;
     if (!s.open) { this.shell.toast(`${lockWhy(s.run).replace(/ to open$/, '')} opens ${runWord(s.run)}.`); return; }
-    const go = () => { this.closeMap(); this.setRun(mode, n); };
-    if (TIDY.mapcard === 'start') { this.mapStart(mode, n, s.name, go); return; }
+    // (REMIX: the course you're on opens as you left it, course or remix; any other as the course, or its remix if its remix sign was tapped)
+    const rx = mode === 'course' && remixOpen(n) && (s.remix != null ? !!s.remix : this.mode === 'course' && this.course === n && this.remix);
+    const go = remix => { this.closeMap(); this.setRun(mode, n, !!remix); };
+    if (TIDY.mapcard === 'start') { this.mapStart(mode, n, s.name, go, rx); return; }
     // the course's card: its picture, best and goals, and Go (which skips the start card: you've just seen it)
     const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
     const st = mode === 'open' ? stats.get('slalom-open') : statsOf(mode, n);
@@ -1339,12 +1420,12 @@ export default class Slalom {
       title: s.name,
       node: box, nodeFirst: true,
       // (the Open hill's words and best are in its box, and change with Scored | Free ride)
-      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, easiest on Monday and hardest on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : null,
+      text: mode === 'course' ? SIGS[sigOf(n)].how : mode === 'daily' ? `A new course every day, ${DLEN.on ? 'shortest and easiest on Monday, longest and hardest' : 'easiest on Monday and hardest'} on Sunday. ${weekdayName(dayOf())}’s plays like ${RUNS[likeOf(dayOf())]}.` : null,
       center: true,
       rows: mode === 'open' ? null : [['Best', best || 'Not yet skied']],
       actions: [
         { label: 'Close' },
-        { label: 'Go', primary: true, onTap: () => { go(); if (this.S && !this.S.started) this.go(); } },
+        { label: 'Go', primary: true, onTap: () => { go(false); if (this.S && !this.S.started) this.go(); } },
       ],
     });
   }
@@ -1353,12 +1434,13 @@ export default class Slalom {
   // other start screens"): a course tapped in Courses gets the very start card the slope shows
   // (its words, its picture, your one next goal, GO), over the map, dark on a night course, with a ✕
   // to keep looking. A tap on the card or GO starts the run there, as on the slope.
-  mapStart(mode, n, name, go) {
+  mapStart(mode, n, name, go, remix = false) {
     this.closeMapCard();
-    const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
+    const S = mode === 'course' ? newCourse(n, remix) : mode === 'daily' ? newDaily(dayOf()) : null;
     const card = el('div', { class: 'rt-banner sl-mapstart' + (darkOf(S) ? ' sl-dark' : ''), role: 'button' });
-    const text = S ? this.intro(S) : '', more = S ? this.introMore(S) : this.mapOpenBox();
-    card.append(el('b', { text: mode === 'course' ? name : nameOf(mode, n) }));
+    // (REMIX: Course | Remix on this card swaps the card for the other, without starting anything)
+    const text = S ? this.intro(S) : '', more = S ? this.introMore(S, rx => { if (!!rx !== !!remix) this.mapStart(mode, n, name, go, !!rx); }) : this.mapOpenBox();
+    card.append(el('b', { text: mode === 'course' ? (remix ? remixName(n) : name) : nameOf(mode, n) }));
     if (text) card.append(el('span', { text }));
     if (more) card.append(el('div', { class: 'rt-more' }, more));
     card.append(el('i', { text: 'Tap to go' }));
@@ -1366,7 +1448,7 @@ export default class Slalom {
     const x = el('button', { class: 'sl-mapstart-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
     x.addEventListener('click', e => { e.stopPropagation(); this.closeMapCard(); });
     card.append(x);
-    card.addEventListener('click', () => { this.closeMapCard(); go(); if (this.S && !this.S.started) this.go(); });
+    card.addEventListener('click', () => { this.closeMapCard(); go(remix); if (this.S && !this.S.started) this.go(); });
     const scrim = el('div', { class: 'sl-mapscrim' }, card);
     scrim.addEventListener('click', e => { if (e.target === scrim) this.closeMapCard(); });
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) scrim.addEventListener(t, e => e.stopPropagation(), { passive: true });
@@ -1402,9 +1484,10 @@ export default class Slalom {
   menu() {
     this.loop.hold();
     return [
-      { label: 'Courses', hint: nameOf(this.mode, this.course), onTap: () => this.pickRun() },
+      { label: 'Courses', hint: nameOf(this.mode, this.course, this.S && this.S.remix), onTap: () => this.pickRun() },
       ...(this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
       { label: 'Start over', onTap: () => this.askNew() },
+      ...(REMIX.on && this.mode === 'course' && remixOpen(this.course) ? [{ label: courseName(this.course), seg: [[false, 'Course'], [true, 'Remix']].map(([rx, name]) => ({ label: name, checked: () => !!(this.S && this.S.remix) === rx, onTap: () => this.setRemix(rx) })) }] : []),
       ...(this.mode === 'open' ? [{ label: 'Open hill', seg: [[false, 'Scored'], [true, 'Free ride']].map(([free, name]) => ({ label: name, checked: () => freeOn() === free, onTap: () => this.setFree(free) })) }] : []),
       { label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) },
       { label: 'Statistics', onTap: () => this.showStats() },
@@ -1452,6 +1535,7 @@ export default class Slalom {
     });
     const courses = Array.from({ length: lastCourse() }, (_, i) => stats.get(courseKey(i + 1))).filter((s, i) => i < 24 || runOf(i + 1) >= RUNS.length);
     const count = m => courses.filter(s => (s.medal || 0) >= m).length;
+    const remixes = courses.map((s, i) => i + 1).filter(n => remixOpen(n));
     const now = pastSeasons(localStorage).length ? ' this season' : '';
     this.shell.dialog({
       title: 'Statistics',
@@ -1462,9 +1546,14 @@ export default class Slalom {
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],
+          // (the skill ceiling: once any Diamond is won, how many fastest lines you've beaten)
+          ...(QLINE.on && quickFound(courses.length) > 0 ? [['Quick lines found', `${quickFound(courses.length)} of ${quickTotal(courses.length)}`]] : []),
+          ...(LINE.on && count(4) > 0 ? [[LINE.name + 's beaten', `${courses.filter((s, i) => lineBeaten({ mode: 'course', course: i + 1 })).length} of ${courses.length}`]] : []),
           ['Finishes', fmtNum(courses.reduce((n, s) => n + s.won, 0))],
           ['Every gate, no falls', fmtNum(courses.reduce((n, s) => n + (s.clean || 0), 0))],
         ] },
+        // REMIX: every remix that's open, its best and medal
+        ...(REMIX.on && remixes.length ? [{ name: 'Remixes' + now, rows: remixes.map(n => { const r = statsOf('course', n, true); return [remixName(n), fmtRun(r.bestTime) + (r.medal ? ' · ' + MEDALS[r.medal] : '')]; }) }] : []),
         { name: 'Today’s course', rows: [
           ['Days skied', fmtNum(daily.days || 0)],
           ['Days with a medal', fmtNum(daily.medals || 0)],

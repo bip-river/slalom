@@ -289,3 +289,35 @@ html.sl-night .sl-wrap .rt-banner.sl-hintcard { background: #0f1a2bd6; }
 .sl-story { margin: 0; width: 100%; max-width: 360px; }
 .sl-story svg { display: block; width: 100%; max-height: 30vh; border-radius: 12px; }
 .sl-story figcaption { font: 500 16px/1.3 Jost, system-ui, sans-serif; text-align: center; margin-top: 6px; }
+
+/* REMIX: the remix badge on a course's plate (ringed in the remix's medal once won) */
+.sm-rx { position: absolute; right: -6px; top: -6px; width: 13px; height: 13px; border-radius: 50%; background: #16263a; color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1.5px #fff; }
+.sm-rx[class*=" m"] { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--sm-ring); }
+.sm-rx svg { display: block; }
+.sm-page.far .sm-rx { opacity: 0; }
+.sm-rxline { opacity: .85; }
+.sm-row .sm-plate { position: relative; }
+
+/* The skill ceiling (slalomline.js, 2026-12-18): the fastest line's rung above Diamond, how close
+   you came, and where the time went. */
+.sl-ldisc.m5 { background: linear-gradient(135deg, #16263a 38%, #f7f9fb 38% 50%, #c8322a 50% 62%, #16263a 62%); }
+.sl-close { margin: 4px 0 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; color: var(--ink-soft, #16263aaa); font-variant-numeric: tabular-nums; }
+.sl-splits { width: min(100%, 300px); margin-top: 8px; text-align: left; }
+.sl-sp-head { font-size: 12.5px; color: var(--ink-soft, #16263aaa); margin: 0 2px 4px; }
+.sl-sp-bar { display: flex; gap: 3px; }
+.sl-sp-part { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 4px 2px; border: 0; border-radius: 8px; background: #16263a10; color: inherit; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sl-sp-part b { font-weight: 600; }
+.sl-sp-part small { font-size: 11px; font-weight: 600; color: #c8322a; margin-top: 1px; }
+.sl-sp-part.up { background: #2d5f861f; color: #2d5f86; }
+.sl-sp-part.down { color: #16263acc; }
+.sl-sp-part.worst { box-shadow: inset 0 0 0 1.5px #c8322a; }
+button.sl-sp-part:active { background: #c8322a18; }
+.sl-sp-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-soft, #16263a88); margin: 3px 4px 0; }
+.sl-sp-sum { margin: 6px 2px 0; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) {
+  .sl-sp-part { background: #ffffff14; }
+  .sl-sp-part.up { background: #7fb4dd26; color: #9cc8ea; }
+  .sl-sp-part.down { color: #f7f9fbcc; }
+  .sl-sp-part small { color: #ff7a6e; }
+  .sl-ldisc.m5 { background: linear-gradient(135deg, #2d5f86 38%, #f7f9fb 38% 50%, #ff7a6e 50% 62%, #2d5f86 62%); }
+}
