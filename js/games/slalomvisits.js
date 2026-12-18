@@ -18,6 +18,7 @@
 
 import { clamp } from '../core/util.js';
 import { lightOpen } from './slalomhill.js';
+import { IMPACT, hitAnimal } from './slalomimpact.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const r1 = v => Math.round(v * 10) / 10;
@@ -193,11 +194,59 @@ function onDeer(it, m, x, y, pad) {
   const k = FAUNA.m, along = (x - m.x) * it.dir;
   return along > -1.2 * k - 0.6 - pad && along < (it.elk ? 2.0 : 2.15) * k + 0.4 + pad && Math.abs(y - m.y) < 0.5 * k + 0.9 + pad;
 }
-// the herd where they are t seconds after setting off
+// the herd where they are t seconds after setting off (one she's hit goes its own way: react)
 function herd(it, t) {
   const out = [];
-  for (let i = 0; i < it.n; i++) out.push({ x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.6 * DEER.elk * (i % 2 ? 1 : -1) });
+  for (let i = 0; i < it.n; i++) {
+    const R = it.react && it.react[i];
+    out.push(R ? { x: R.x, y: R.y, react: R } : { x: it.x0 + it.dir * it.walk * t - it.dir * it.sp * i, y: it.y + 0.7 * t + i * 1.6 * DEER.elk * (i % 2 ? 1 : -1) });
+  }
   return out;
+}
+// An animal she's hit (IMPACT): it keeps its own place and way from then on. kind: flinch (shies
+// a step away and walks on, quicker), stagger (knocked a few steps sideways, legs splayed, then on
+// at a trot), down (off its feet onto its side, a moment, scrambles up and runs). The rest of the
+// herd startles and trots on. R.p: how far through; R.face the way it heads (radians, from +x).
+// (how long each takes, seconds: shove, down on the snow, getting up)
+export const REACT = { flinch: [0.35, 0, 0], stagger: [0.8, 0, 0], down: [0.45, 1.3, 0.7] };
+// after the hit and before it runs: how long it stands and stares at her (s), as big animals do
+export const STARE = { flinch: 0.25, stagger: 0.55, down: 0.35 };
+function startReact(S, it, i, m, a) {
+  const base = herd({ ...it, react: null }, S.time - it.t0);
+  it.react = it.react || [];
+  const away = a ? a.from : 1;
+  it.react[i] = { kind: a ? a.react : 'flinch', where: a ? a.where : 'flank', at: S.time, x: m.x, y: m.y, hit: true,
+    // shoved along the way she was going, and on away from her
+    vx: (a ? a.push[0] : 0) - away * (a && a.react === 'down' ? 4 : 2), vy: a ? a.push[1] + 1.5 : 1.5, fall: -away * it.dir, run: 0, p: 0,
+    // (then off the way it was knocked, away from her: turning round if that's back the way it came)
+    go: 0 };
+  { const R = it.react[i]; R.go = Math.abs(R.vx) > 1 ? Math.sign(R.vx) : Math.sign(m.x - S.x) || it.dir; }
+  // the others startle: they trot on, a little faster
+  for (let j = 0; j < it.n; j++) if (!it.react[j]) { const go = Math.sign(base[j].x - S.x) || it.dir; it.react[j] = { kind: 'startle', at: S.time, x: base[j].x, y: base[j].y, vx: go * it.walk * 1.8, vy: 1.2, run: 1, p: 0, go }; }
+}
+function reactStep(S, it, dt) {
+  for (const R of it.react) {
+    if (!R) continue;
+    const e = S.time - R.at, T = REACT[R.kind] || [0, 0, 0];
+    if (R.kind === 'startle') { R.x += R.vx * dt; R.y += R.vy * dt; R.p = Math.min(1, e / 0.6); continue; }
+    if (e < T[0]) {
+      // shoved: carried along by her push, slowing
+      const k = 1 - e / T[0];
+      R.x += R.vx * k * dt * 2; R.y += R.vy * k * dt * 2;
+      R.p = e / T[0]; R.phase = 'shove';
+    } else if (e < T[0] + T[1]) { R.phase = 'down'; R.p = (e - T[0]) / T[1]; }
+    else if (e < T[0] + T[1] + T[2]) { R.phase = 'up'; R.p = (e - T[0] - T[1]) / T[2]; }
+    else if (e < T[0] + T[1] + T[2] + (STARE[R.kind] || 0)) { R.phase = 'stare'; R.p = (e - T[0] - T[1] - T[2]) / (STARE[R.kind] || 1); }
+    else {
+      // away at a run (or on at a quick walk after a flinch), away from her, off the side of the run
+      R.phase = 'go';
+      const sp = it.walk * (R.kind === 'flinch' ? 1.6 : 2.6);
+      R.run = Math.min(1, (R.run || 0) + dt * 2);
+      R.x += (R.go || it.dir) * sp * R.run * dt; R.y += 1.2 * dt;
+    }
+  }
+  // gone well off the run: the visit is over
+  if (it.react.every(R => !R || R.x < -20 || R.x > 120)) it.y1 = Math.min(it.y1, S.y - 1);
 }
 
 // ---------- the scout: a copy skiing ahead on the hint line ----------
@@ -278,6 +327,68 @@ export function visitStep(S, dt, ev, sim) {
   return hit;
 }
 
+// The fox never touches the skier, or runs over or under her (Jack, 2026-12-17: it's company, not
+// an obstacle). Both are long things seen from above: the fox from the tip of its brush to its
+// nose along the way it runs (slalomfauna.js draws it FAUNA.m x 1.7 to a metre), the skier along
+// her skis. room: how much snow is always left between them, in hill units; ahead: how far ahead
+// (seconds of her sideways speed) it reads where she's going. on: false is as through 0.18.0.
+export const FOX_ROOM = { on: true, room: 2.5, ahead: 0.35 };
+export const setFoxRoom = o => Object.assign(FOX_ROOM, o);
+const FOX_LEN = { back: 0.94, front: 0.64, half: 0.16 };   // (in FAUNA.m x 1.7: brush tip, nose, flank)
+const SKIS = { back: 4.6, front: 5.5, half: 2.2 };       // (hill units: ski tails, tips, shoulders and poles)
+// the fox's and the skier's long axes, as segments, and each one's half width
+export function foxLine(it) {
+  const k = FAUNA.m * 1.7, vx = it.vx || 0, vy = Math.max(1, it.vy || 0), d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d;
+  return [[it.x - ux * FOX_LEN.back * k, it.y - uy * FOX_LEN.back * k], [it.x + ux * FOX_LEN.front * k, it.y + uy * FOX_LEN.front * k], FOX_LEN.half * k];
+}
+export function skierLine(S) {
+  const vx = S.down > 0 ? 0 : S.vx, vy = Math.max(20, S.speed), d = Math.hypot(vx, vy), ux = vx / d, uy = vy / d;
+  return [[S.x - ux * SKIS.back, S.y - uy * SKIS.back], [S.x + ux * SKIS.front, S.y + uy * SKIS.front], SKIS.half];
+}
+// the gap between two segments' nearest points (0 if they cross)
+function segGap(a, b, c, d) {
+  const pt = (p, q, r) => { const dx = r[0] - q[0], dy = r[1] - q[1], L = dx * dx + dy * dy || 1, t = clamp(((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / L, 0, 1); return Math.hypot(p[0] - q[0] - dx * t, p[1] - q[1] - dy * t); };
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return 0;
+  return Math.min(pt(a, c, d), pt(b, c, d), pt(c, a, b), pt(d, a, b));
+}
+// how much snow lies between the fox and the skier (below 0: they overlap)
+export function foxGap(S, it) {
+  const [a, b, w1] = foxLine(it), [c, d, w2] = skierLine(S);
+  return segGap(a, b, c, d) - w1 - w2;
+}
+// Too close: the fox shies away, out to its own side or back up the hill, whichever is the
+// smaller step (never across her), and keeps going that way.
+function keepClear(S, it, dt) {
+  // (its run carries each step, which turns it a little, so it looks again)
+  for (let i = 0; i < 4 && foxGap(S, it) < FOX_ROOM.room; i++) shy(S, it, dt);
+}
+function shy(S, it, dt) {
+  const need = FOX_ROOM.room;
+  const x0 = it.x, y0 = it.y, side = Math.sign(it.x - S.x) || it.side || 1;
+  let best = null;
+  for (let s = 0.25; s <= 40 && !best; s += 0.25) {
+    for (const [dx, dy] of [[side * s, 0], [0, -s], [side * s * 0.7, -s * 0.7]]) {
+      it.x = x0 + dx; it.y = y0 + dy;
+      if (foxGap(S, it) >= need) { best = [dx, dy]; break; }
+    }
+  }
+  if (!best) best = [side * 40, 0];
+  it.x = x0 + best[0]; it.y = y0 + best[1];
+  // (its run carries the step: it doesn't drift straight back in)
+  const vx0 = it.vx, vy0 = it.vy;
+  if (dt > 0) { it.vx += clamp(best[0] / dt * 0.5, -30, 30); it.vy = Math.min(it.vy, S.speed + clamp(best[1] / dt * 0.5, -20, 0)); }
+  // (and, turned by that, still clear: else it keeps the way it was running)
+  if (foxGap(S, it) < need) { it.vx = vx0; it.vy = vy0; }
+}
+
+// After the skier has moved (step() calls this last, every frame, down or up): the fox shies
+// from where she is now, not only where she was.
+export function foxClear(S, dt) {
+  if (!FOX_ROOM.on || !S.visits || S.planner) return;
+  for (const it of S.visits.items) if (it.kind === 'fox' && !it.gone) keepClear(S, it, dt);
+}
+
 const STEP = {
   birds(S, it, dt, ev) {
     if (it.state === 'hid' && S.down === 0 && Math.abs(S.y - it.y) < VISITS.birds.near * 0.8 && Math.abs(S.x - it.x) < VISITS.birds.near) {
@@ -287,44 +398,67 @@ const STEP = {
     return null;
   },
   fox(S, it, dt, ev, at) {
-    let want = it.phase === 'run' ? { x: clamp(S.x + it.side * 14, 5, 95), y: S.y + 1 + 2.5 * Math.sin(S.time * 1.3 + it.seed) } : { x: it.side * 140 + 50, y: it.y + 30 };
-    // (pressed to the edge on its side, it drops back and runs in your tracks a little way behind)
-    if (it.phase === 'run' && Math.abs(want.x - S.x) < 11) want = { x: S.x + it.side * 4, y: S.y - 10 };
+    // (it reads where you're going, not only where you are: FOX_ROOM.ahead seconds of your sideways speed)
+    const lead = S.x + (FOX_ROOM.on ? S.vx * FOX_ROOM.ahead : 0);
+    let want = it.phase === 'run' ? { x: clamp(lead + it.side * 14, 5, 95), y: S.y + 1 + 2.5 * Math.sin(S.time * 1.3 + it.seed) } : { x: it.side * 140 + 50, y: it.y + 30 };
+    // (pressed to the edge on its side, it drops back and runs in your tracks a little way behind,
+    // far enough back that its nose stays clear of your ski tails)
+    if (it.phase === 'run' && Math.abs(want.x - lead) < 11) want = FOX_ROOM.on ? { x: S.x + it.side * 5, y: S.y - 17 } : { x: S.x + it.side * 4, y: S.y - 10 };
     // (and it runs round the trees and rocks, not through them, out in the open where you can see it)
     if (it.phase === 'run') for (const o of S.obs) {
       if (o.kind === 'block' || Math.abs(o.y - it.y - 2) > 6) continue;
       const d = it.x - o.x, room = (o.r || 2) + 3;
       if (Math.abs(d) < room) want.x += (d >= 0 ? 1 : -1) * (room - Math.abs(d)) * 2;
     }
-    if (it.phase === 'run' && (at > it.until || S.down > 0 || S.bear)) { it.phase = 'off'; it.at = S.time; }
+    if (it.phase === 'run' && (at > it.until || S.down > 0 || S.bear)) {
+      it.phase = 'off'; it.at = S.time;
+      // (it peels off on the side it's on, never across her)
+      if (FOX_ROOM.on) it.side = Math.sign(it.x - S.x) || it.side;
+    }
     const sp = it.phase === 'run' ? Math.max(20, S.speed) : Math.max(10, S.speed * 0.5);
     const dx = want.x - it.x, dy = want.y - it.y, d = Math.hypot(dx, dy) || 1;
     const k = it.phase === 'run' ? Math.min(1, dt * 3) : Math.min(1, dt * 2);
     it.vx += ((dx / d) * Math.min(sp * 1.4, d * 4 + sp * 0.3) - it.vx) * k;
     it.vy += ((it.phase === 'run' ? S.speed + dy * 2 : (dy / d) * sp) - it.vy) * k;
-    it.x += it.vx * dt; it.y += it.vy * dt; it.gait += dt * (3 + Math.hypot(it.vx, it.vy) * 0.08);
+    it.x += it.vx * dt; it.y += it.vy * dt;
+    // (never on or through her: Jack, 2026-12-17, "should not have any collision or unrealistic overlap")
+    if (FOX_ROOM.on) keepClear(S, it, dt);
+    it.gait += dt * (3 + Math.hypot(it.vx, it.vy) * 0.08);
     it.y0 = it.y1 = it.y;
     if (it.phase === 'off' && (it.x < -15 || it.x > 115 || S.y - it.y > 120)) it.gone = true;
     return null;
   },
   moose(S, it, dt, ev) {
     if (it.t0 == null && S.y >= it.trig) { it.t0 = S.time; ev.push({ visit: 'moose', elk: !!it.elk }); }
-    if (it.t0 == null || S.down > 0 || S.air > 0) return null;
-    for (const m of herd(it, S.time - it.t0)) if (onDeer(it, m, S.x, S.y, 0)) return { knock: { x: m.x, y: m.y }, kind: it.elk ? 'elk' : 'moose' };
+    if (it.t0 == null) return null;
+    if (it.react) reactStep(S, it, dt);
+    if (S.down > 0 || S.air > 0) return null;
+    const list = herd(it, S.time - it.t0);
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (!onDeer(it, m, S.x, S.y, 0) || (it.react && it.react[i] && it.react[i].hit)) continue;
+      const kind = it.elk ? 'elk' : 'moose';
+      if (!IMPACT.on || !IMPACT.animals.on) return { knock: { x: m.x, y: m.y }, kind };
+      // where she hit it, how fast and how hard (slalomimpact.js): it flinches, staggers or goes down
+      const k = FAUNA.m, mid = { x: m.x + it.dir * 0.45 * k, y: m.y };
+      const r = hitAnimal(S, kind, mid, ev, { vx: m.react ? 0 : it.dir * it.walk, vy: 0.7, dir: it.dir, len: 1.7 * k });
+      startReact(S, it, i, m, r.animal);
+      return r.fall ? { knock: { x: m.x, y: m.y }, kind, fall: r } : null;
+    }
     return null;
   },
   cat(S, it, dt) {
     if (it.y < it.end) it.y = Math.min(it.end, it.y + VISITS.cat.drive * dt);
     if (S.down > 0 || S.air > 0) return null;
     const dx = Math.abs(S.x - it.x);
-    if (dx < 4.6 * CAT_SIZE && S.y > it.y - 6.5 * CAT_SIZE && S.y < it.y + 5.8 * CAT_SIZE) return { knock: { x: it.x, y: it.y }, kind: 'snowcat' };
+    if (dx < 4.6 * CAT_SIZE && S.y > it.y - 6.5 * CAT_SIZE && S.y < it.y + 5.8 * CAT_SIZE && !(it.hitAt > S.time - 1)) { it.hitAt = S.time; return { knock: { x: it.x, y: it.y }, kind: 'snowcat' }; }
     // the corduroy behind it
     if (dx < 4 * CAT_SIZE && S.y > it.top && S.y < it.y - 6.5 * CAT_SIZE) { S.lifeTop = VISITS.cat.fast; S.cord = S.time; }
     return null;
   },
   hut(S, it, dt, ev) {
     if (S.down > 0 || S.air > 0) return null;
-    if (Math.abs(S.x - it.hx) < 3.6 * HUT_SIZE && S.y > it.hy - 3.5 && S.y < it.hy + 1.2) return { knock: { x: it.hx, y: it.hy }, kind: 'hut' };
+    if (Math.abs(S.x - it.hx) < 3.6 * HUT_SIZE && S.y > it.hy - 3.5 && S.y < it.hy + 1.2 && !(it.hitAt > S.time - 1)) { it.hitAt = S.time; return { knock: { x: it.hx, y: it.hy }, kind: 'hut' }; }
     if (!it.used && Math.hypot((S.x - it.x) / YARD.rx, (S.y - it.y) / YARD.ry) < 1) {
       it.used = true;
       const lost = S.missed + S.falls - (S.warm || 0);
@@ -335,7 +469,7 @@ const STEP = {
   },
   stash(S, it, dt, ev) {
     if (S.down > 0 || S.air > 0) return null;
-    for (const t of it.trees) if (Math.abs(t.y - S.y) < 3 && Math.abs(t.x - S.x) < t.r + 0.6) return { knock: { x: t.x, y: t.y }, kind: 'tree' };
+    for (const t of it.trees) if (!t.hit && Math.abs(t.y - S.y) < 3 && Math.abs(t.x - S.x) < t.r + 0.6) { if (IMPACT.on) t.hit = true; return { knock: { x: t.x, y: t.y }, kind: 'tree' }; }
     const inside = S.y > it.y0 && S.y < it.y1 && Math.abs(S.x - it.x) < it.rx + 2;
     if (inside) { S.lifeTop = VISITS.stash.slow; S.powder = S.time; if (!it.in) { it.in = true; ev.push({ visit: 'stash' }); } }
     for (const g of it.gates) {

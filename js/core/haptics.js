@@ -131,6 +131,35 @@ function watch() {
   coverAll();
 }
 
+// a pattern of steps, as the web can (haptics.run)
+const PATTERN = { tick: 0.3 };    // the weakest step an iPhone ticks for
+let timers = [];
+function pattern(steps, name) {
+  if (!steps.length) return false;
+  if (mode() === 'buzz') {
+    const seq = [];
+    let t = 0;
+    for (const st of steps) {
+      if (seq.length) seq.push(Math.max(10, st.at - t));
+      const len = Math.round(6 + 30 * Math.max(0, Math.min(1, st.i)));
+      seq.push(len); t = st.at + len;
+    }
+    try { navigator.vibrate(seq); } catch { /* not allowed just now */ }
+    count++;
+    return true;
+  }
+  if (!surface) return false;
+  for (const id of timers) clearTimeout(id);
+  timers = [];
+  let any = false;
+  for (const st of steps) {
+    if (st.i < PATTERN.tick) continue;
+    if (st.at <= 0) any = surface.tick() || any;
+    else timers.push(setTimeout(() => surface && surface.tick(), st.at));
+  }
+  return any || timers.length > 0 || !!name;
+}
+
 export const haptics = {
   // Is there anything to feel on this device? The setting is offered only if so.
   get available() { return mode() !== ''; },
@@ -197,8 +226,13 @@ export const haptics = {
   },
   // Shown only while a run is going and ticks are on, so taps on cards and menus work as before.
   dragging(on) { if (surface) surface.show(on && isOn()); },
+  // feel: a name ('light'), or { feel, pattern: [{ at (ms), i (0 to 1, strength), s (sharpness) }] }
+  // for something felt by how hard it was (Slalom's hits): Android buzzes each step for a length by
+  // its strength; an iPhone ticks for each step strong enough (one strength, on the thumb's next
+  // movement); an App Store build would play the pattern as written.
   run(feel = 'light') {
     if (!live()) return false;
+    if (feel && typeof feel === 'object') return pattern(feel.pattern || [], feel.feel);
     if (mode() === 'buzz') { try { navigator.vibrate(BUZZ[feel] ?? 10); } catch { /* not allowed just now */ } count++; return true; }
     return surface ? surface.tick() : false;
   },

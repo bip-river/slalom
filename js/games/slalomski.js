@@ -12,7 +12,8 @@ import {
 } from './slalomhill.js';
 import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
-import { visitStep } from './slalomvisits.js';
+import { foxClear, visitStep } from './slalomvisits.js';
+import { IMPACT, fallFrom, hitAnimal, hitThing, meet, severity, STUFF, wobStep } from './slalomimpact.js';
 
 // A course's time with its penalties, to a hundredth.
 // A long jump landed in its zone takes BONUS off.
@@ -57,29 +58,70 @@ export const dip = S => 1 - heightAt(S, S.x, S.y);
 
 // A fall: the skier goes down, sliding on as far as FALL.slide lets them, away from what they
 // hit, but never as far as the next gate. S.fall keeps how, for the drawing.
-function goDown(S, what, from, rise) {
+// st (slalomimpact.js, IMPACT.on): the way down, worked out from the hit: { how, spin, slide, up,
+// gear, dx, hit }. Without it, as through 0.18.0.
+const OBSTACLE_KINDS = new Set(['tree', 'birch', 'rock', 'log', 'tower']);
+function goDown(S, what, from, rise, st = null) {
   S.slip = 0;
-  S.falls++; S.streak = 0; S.flow = 0;
+  S.falls++; S.streak = 0; S.flow = 0; S.wob = null;
+  // (knocked back, or sat down where she met it: set her down uphill of the thing she hit, not in it)
+  if (st && (st.how === 'bounce' || st.how === 'sit') && from && from.y != null && from.y > S.y - 1 && OBSTACLE_KINDS.has(from.kind) && !from.tan) {
+    S.y = Math.min(S.y, from.y - (from.kind === 'log' ? 1 : rOf(from)) - SKIER * (st.how === 'bounce' ? 1.1 : 0.55));
+  }
   const v = S.speed;
   let dist = 0, dx = 0;
   if (FALL.slide > 0 && what !== 'ridge' && what !== 'creek' && what !== 'pond') {
-    dist = (v * v) / (2 * SLIDE_DECEL) * FALL.slide;
+    dist = (v * v) / (2 * SLIDE_DECEL) * FALL.slide * (st ? st.slide : 1);
     const g = S.gates[S.next];
     if (g) dist = Math.min(dist, g.y - 2.5 - S.y);
     if (S.finish != null) dist = Math.min(dist, S.finish - 1 - S.y);
     dist = Math.max(0, dist);
-    dx = clamp(S.vx / (v || 1) * 0.6 + (from && from.x != null && what !== 'log' ? Math.sign(S.x - from.x) * 0.35 : 0), -0.8, 0.8);
+    dx = clamp(S.vx / (v || 1) * 0.6 + (st ? st.dx : from && from.x != null && what !== 'log' ? Math.sign(S.x - from.x) * 0.35 : 0), -0.8, 0.8);
   }
   const t = dist > 0 && v > 0 ? (2 * dist) / v : 0;
   S.fall = { at: S.time, x: S.x, y: S.y, v, vx: S.vx, what, dist, dx, t, hard: v > 26 };
-  if (dist > 0) (S.grooves = S.grooves || []).push({ x0: S.x, y0: S.y, x1: clamp(S.x + dx * dist, EDGE, WIDE - EDGE), y1: S.y + dist });
-  S.down = TUNE.down + t; S.vx = 0; S.speed = 0;
+  // (the way down, and how long getting up takes: f.up, in place of TUNE.down)
+  if (st) Object.assign(S.fall, { how: st.how, spin: st.spin || 0, gear: st.gear || [], hit: st.hit || null, up: TUNE.down * (st.up || 1), animal: st.animal || null, o: from && OBSTACLE_KINDS.has(from.kind) ? from : null });
+  if (dist > 0) (S.grooves = S.grooves || []).push({ x0: S.x, y0: S.y, x1: clamp(S.x + dx * dist, EDGE, WIDE - EDGE), y1: S.y + dist, how: st ? st.how : null });
+  S.down = (S.fall.up || TUNE.down) + t; S.vx = 0; S.speed = 0;
   S.rise = rise;                     // null: worked out once the slide stops
+}
+// The way down for a fall that isn't a hit (a ridge's edge, a creek bed, slush, a gate's pole): its
+// own kind, when IMPACT is on.
+function wayDown(S, what) {
+  if (!IMPACT.on) return null;
+  const m = { v: Math.hypot(S.vx, S.speed), vn: S.speed, square: what === 'ridge' ? 0.2 : what === 'pole' ? 0.4 : 0.8, nx: 0, ny: -1, side: Math.sign(S.vx) || 1 };
+  const f = fallFrom(S, m, 0.8, what, S.x, S.y, [], {});
+  if (what === 'ridge') f.how = 'side';
+  // (into a creek bed, or stopped dead in slush: over the front, sat down, or round onto her side)
+  if (what === 'creek' || what === 'slush') { const k = ((Math.sin((S.seed || 1) * 12.9 + S.x * 7.1 + S.y * 0.37) * 43758.5) % 1 + 1) % 1; f.how = k < 0.5 ? 'face' : k < 0.78 ? 'sit' : 'side'; }
+  if (what === 'pond') return null;
+  f.hit.how = f.how;
+  return f;
+}
+// a hit on a visitor (a moose, the groomer, a warming hut, a stash's tree) or the grizzly, with IMPACT
+function struck(S, v, ev) {
+  if (v.fall) return v.fall;
+  if (v.kind === 'bear') {
+    const B = v.knock;
+    return hitAnimal(S, 'bear', { x: B.x, y: B.y }, ev, { vx: B.vx || 0, vy: B.vy || 0, lunge: 0.75 });
+  }
+  const o = { x: v.knock.x, y: v.knock.y, kind: v.kind === 'tree' ? 'stashtree' : v.kind };
+  if (v.kind === 'snowcat' || v.kind === 'hut') {
+    const m = meet(S, o.x, o.y), sev = severity(S, m, STUFF[v.kind].hard, o.x, o.y);
+    if (sev >= IMPACT.fall) return fallFrom(S, m, sev, v.kind, o.x, o.y, ev);
+  }
+  return hitThing(S, o, ev);
 }
 
 // Moves the run on by dt seconds. Returns what happened:
 // { gate, made }, { fall }, { jump }, { land }, { finish }, { out }.
 export function step(S, dt) {
+  const ev = stepOn(S, dt);
+  if (S.mode === 'open') foxClear(S, dt);   // (the fox keeps clear of where she is now)
+  return ev;
+}
+function stepOn(S, dt) {
   const ev = [];
   if (S.ended) return ev;
   S.started = true;
@@ -87,10 +129,16 @@ export function step(S, dt) {
   // the Open hill's wild things: a den on the line, a grizzly after you (never the setter's skier)
   if (S.mode === 'open' && !S.planner) {
     const w = wildStep(S, dt, ev, { step, follow, steer });
-    if (w && w.knock) { goDown(S, 'bear', w.knock, null); ev.push({ fall: { kind: 'bear', x: w.knock.x, y: w.knock.y } }); return ev; }
+    if (w && w.knock) {
+      const st = IMPACT.on ? struck(S, { kind: 'bear', knock: w.knock }, ev) : null;
+      if (!st || st.fall) { goDown(S, 'bear', w.knock, null, st); ev.push({ fall: { kind: 'bear', x: w.knock.x, y: w.knock.y }, ...(st ? { hit: st.hit } : {}) }); return ev; }
+    }
     // and its visitors: a moose, the groomer, a sluff, a warming hut, a powder stash... (slalomvisits.js)
     const v = visitStep(S, dt, ev, { step, follow, steer });
-    if (v && v.knock) { goDown(S, v.kind, v.knock, null); ev.push({ fall: { kind: v.kind, x: v.knock.x, y: v.knock.y } }); return ev; }
+    if (v && v.knock) {
+      const st = IMPACT.on ? struck(S, v, ev) : null;
+      if (!st || st.fall) { goDown(S, v.kind, v.knock, null, st); ev.push({ fall: { kind: v.kind, x: v.knock.x, y: v.knock.y }, ...(st ? { hit: st.hit } : {}) }); return ev; }
+    }
   } else if (S.lifeTop) S.lifeTop = 1;
   if (S.down > 0) {
     // Getting up after a fall: the skier picks themselves up and steps back onto the clear
@@ -109,13 +157,13 @@ export function step(S, dt) {
     if (S.rise != null) {
       if (f) {
         // stays down a moment, then up, then steps across to the line
-        const p = clamp((e - f.t) / TUNE.down, 0, 1), q = clamp((p - 0.55) / 0.45, 0, 1);
+        const p = clamp((e - f.t) / (f.up || TUNE.down), 0, 1), q = clamp((p - 0.55) / 0.45, 0, 1);
         if (f.from == null) f.from = S.x;
         S.x = f.from + (S.rise - f.from) * q * q * (3 - 2 * q);
       } else S.x += (S.rise - S.x) * Math.min(1, dt * 6);
       if (f && f.climb != null) {
         // out of the creek bed and up the far bank (or wading out of a pond)
-        const q = clamp((e - f.t) / (f.ct || TUNE.down), 0, 1);
+        const q = clamp((e - f.t) / (f.ct || f.up || TUNE.down), 0, 1);
         S.y = f.y + (f.climb - f.y) * q * q * (3 - 2 * q);
       }
       if (!S.down) { S.risen = true; S.x = S.rise; S.tx = S.x; S.vx = 0; S.rise = null; S.hold = S.time + GRACE; S.pwant = null; S.lat = 0; S.calm = S.time + GRACE + SLUSH_CALM; ev.push({ up: true }); }
@@ -163,7 +211,9 @@ export function step(S, dt) {
     // over a crest's top the skis go light: little grip, more the faster you go
     const onTop = CRESTS.light && (S.crests || []).find(c => S.y > c.y - 1.5 && S.y < c.y + 4);
     const light = onTop ? 1 - CRESTS.light * Math.min(1, S.speed / g.speed) : 1;
-    const carve = light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : on === 'chop' ? BANKS_MORE.chopGrip : on === 'well' ? WELLS.grip : 1) * dt;
+    // (a stagger takes some of her grip, and rocks her: IMPACT, slalomimpact.js)
+    const held = S.wob ? wobStep(S, dt) : 1;
+    const carve = held * light * TUNE.carve * (on === 'camber' ? CAMBER.grip : on === 'ice' ? TUNE.iceCarve * ICE.grip : on === 'deep' ? TUNE.deepCarve : on === 'moguls' ? MOGULS.turn + (1 - MOGULS.turn) * d : on === 'berm' ? 1.3 : on === 'chop' ? BANKS_MORE.chopGrip : on === 'well' ? WELLS.grip : 1) * dt;
     const vx0 = S.vx;
     // skimming: the skis hold the line you came onto the water on, turning only SKIM.grip as well
     // as on snow (1: as through 0.9.0; 0: not at all, as in the air)
@@ -204,7 +254,7 @@ export function step(S, dt) {
       // a yank the slush won't take: it grabs the skis
       const again = S.grabAt > S.time - SLUSH.again;   // grabbed twice running throws you down
       S.grabAt = S.time;
-      if (S.lat > SLUSH.grab * SLUSH.fall || again) { goDown(S, 'slush', null, S.x); ev.push({ fall: true, slush: true }); return ev; }
+      if (S.lat > SLUSH.grab * SLUSH.fall || again) { const st = wayDown(S, 'slush'); goDown(S, 'slush', null, S.x, st); ev.push({ fall: true, slush: true, ...(st ? { hit: st.hit } : {}) }); return ev; }
       S.speed *= 1 - SLUSH.loss;
       S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
       S.flow = 0;
@@ -344,7 +394,7 @@ export function step(S, dt) {
       // takes less and nudges the skier away from the pole.
       const v = Math.hypot(S.vx, S.speed) || 1, k = clamp(1 - Math.abs(S.x - hit.x) / TUNE.pole, 0, 1);
       gate.hit = { i: hit.i, x: hit.x, at: S.time, ux: S.vx / v, uy: S.speed / v, a: clamp((0.45 + 0.9 * k) * Math.min(1, v / 24), 0.3, 1.35), dir: Math.sign(S.vx) || 1, mode };
-      if (mode === 'fall') { goDown(S, 'pole', hit, S.x); ev.push({ fall: gate, pole: true }); }
+      if (mode === 'fall') { const st = wayDown(S, 'pole'); goDown(S, 'pole', hit, S.x, st); ev.push({ fall: gate, pole: true, ...(st ? { hit: st.hit } : {}) }); }
       else {
         const most = S.hitCost != null ? S.hitCost : mode === 'flex' ? TUNE.hitCost : FLAG_HIT.cost[mode];
         S.speed *= 1 - most * (0.3 + 0.7 * k);
@@ -408,8 +458,9 @@ export function step(S, dt) {
       }
       if (Math.abs(S.x - cx) > half) {
         S.x = clamp(S.x, cx - left - 1.5, cx + right + 1.5);
-        goDown(S, 'ridge', null, cx);   // climbs back up onto the middle of the lane
-        ev.push({ fall: r, ridge: true });
+        const st = wayDown(S, 'ridge');
+        goDown(S, 'ridge', null, cx, st);   // climbs back up onto the middle of the lane
+        ev.push({ fall: r, ridge: true, ...(st ? { hit: st.hit } : {}) });
       }
       break;
     }
@@ -425,9 +476,10 @@ export function step(S, dt) {
       const b = bridgeAt(c, S.x);
       if (b) { if (!b.line) S.speed *= 1 - BRIDGE.soft; ev.push({ bridge: c, narrow: !!b.line }); break; }
       S.y = cy;
-      goDown(S, 'creek', null, null);
+      const st = wayDown(S, 'creek');
+      goDown(S, 'creek', null, null, st);
       S.fall.climb = cy + c.h + 1.2;
-      ev.push({ fall: c, creek: true });
+      ev.push({ fall: c, creek: true, ...(st ? { hit: st.hit } : {}) });
       break;
     }
   }
@@ -439,6 +491,12 @@ export function step(S, dt) {
         : Math.hypot(o.x - S.x, o.y - S.y) < rOf(o) + SKIER;
       if (struck) {
         o.hit = true;
+        if (IMPACT.on) {
+          // where, how fast and how hard (slalomimpact.js): bent, brushed, staggered or down
+          const st = hitThing(S, o, ev, rOf(o));
+          if (st && st.fall) { goDown(S, o.kind || 'tree', o, FALL.slide > 0 ? null : clearX(S), st); ev.push({ fall: o, hit: st.hit }); }
+          break;
+        }
         // only grazed a tree or rock: a stumble that costs speed and pushes the skier off it.
         // How deep is how far inside the edge the skier's line runs, across the hill.
         const depth = o.kind === 'log' ? Infinity : rOf(o) + SKIER - Math.abs(o.x - S.x);

@@ -60,6 +60,8 @@ export * from './slalomscore.js';
 export * from './slalomwild.js';
 export * from './slalomvisits.js';
 export * from './slalomtidy.js';
+export * from './slalomimpact.js';
+export { BEND_LOOK } from './slalomart.js';
 export * from './slalompractice.js';
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
