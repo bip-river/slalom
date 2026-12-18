@@ -14,6 +14,7 @@ import { count, tally } from './slalomscore.js';
 import { wildStep } from './slalomwild.js';
 import { foxClear, visitStep } from './slalomvisits.js';
 import { pitchTop, scrubOf, skidStep } from './slalomreal.js';
+import { quickIce, quickStep, quickTop } from './slalomquick.js';
 import { IMPACT, fallFrom, hitAnimal, hitThing, meet, severity, STUFF, wobStep } from './slalomimpact.js';
 
 // A course's time with its penalties, to a hundredth.
@@ -48,6 +49,8 @@ export function under(S) {
     if (p.kind === 'berm' && (S.x - p.x) * p.side < -2) { if (BANKS_MORE.chop < 1) return 'chop'; continue; }
     return p.kind;
   }
+  // a glazed seam: a hidden quick line drawn as ice skis as ice (QUICK, slalomquick.js)
+  if (S.quick && quickIce(S)) return 'ice';
   // a tree well: the soft hollow round a fir's trunk, up top on the Open hill (WELLS)
   if (S.mode === 'open' && WELLS.on && wellsOn(S, (S.from || 0) + passed(S))) {
     for (const o of S.obs) if (wellOf(o) && Math.abs(o.y - S.y) < o.r + WELLS.ring && Math.hypot(o.x - S.x, (o.y - S.y) * 1.2) < o.r + WELLS.ring) return 'well';
@@ -325,7 +328,7 @@ function stepOn(S, dt) {
     const flow = on === 'moguls' && MOGULS.flow ? 1 + MOGULS.flow * Math.min(1, (S.flow || 0) / 5) : 1;
     // on a wall: faster, and a sideways skid sheds more speed
     const steep = onWall(S) ? WALL.steep : 1, scrub = steep > 1 ? WALL.scrub : scrubOf(S, TUNE.scrub);
-    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : on === 'well' ? WELLS.slow : 1) * (1 + (S.sling || 0)) * (S.lifeTop || 1) * (steep > 1 ? 1 : pitchTop(S, g.t, onSlush(S)));   // (REAL.pitch: the hill's own steeps and rollovers)
+    const top = (onSlush(S) ? SLUSH.drag : 1) * steep * g.speed * (on === 'ice' ? TUNE.iceFast : on === 'berm' && !(BANKS.band && !banked) ? TUNE.bermFast : 1 - scrub * Math.abs(S.vx) / TUNE.maxv) * (on === 'deep' ? TUNE.deep : on === 'moguls' ? 0.92 * flow : on === 'chop' ? BANKS_MORE.chop : on === 'well' ? WELLS.slow : 1) * (1 + (S.sling || 0)) * (S.lifeTop || 1) * (S.quick ? quickTop(S) : 1) * (steep > 1 ? 1 : pitchTop(S, g.t, onSlush(S)));   // (REAL.pitch: the hill's own steeps and rollovers)
     if (onFlat(S)) {
       // skating: a quick flick of the thumb, the other way from the last one, pushes you on
       const K = S.sk || (S.sk = { x: S.tx, t: S.time, px: S.tx, dir: 0, last: -9 });
@@ -534,6 +537,7 @@ function stepOn(S, dt) {
     if (S.look) lookFeed(S); else if (!S.planner) while (S.gen.y < S.y + 320) addGate(S);
     forget(S);
   }
+  quickStep(S, ev);
   return ev;
 }
 // What is well behind is forgotten (the Open hill never ends).

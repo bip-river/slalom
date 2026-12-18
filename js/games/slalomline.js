@@ -22,6 +22,7 @@ import { follow, steer, step, total } from './slalomski.js';
 import { STILLS, GHOST_STEP, stillAim, ghostTimeAt, fastest } from './slalomscore.js';
 import { job, need } from './slalomwork.js';
 import { LINES } from './slalomlines.js';
+import { QLINE, rideAim, stripsOf } from './slalomquick.js';
 
 // name: what the line is called; show: from which medal it appears on that course ('diamond',
 // 'gold' or 'always'); beat: 'outright' (your time under it) or 'within' (within `within` of it,
@@ -43,15 +44,17 @@ export const LINE_BASES = ['line', 'tight', ...STILLS.map((_, i) => i)];
 const fresh = S => newCourse(S.course);
 // Skis policy p ({ b: base, off: [nudge per gate] }) down course S.course. keep: record the run
 // as a ghost tape (x, y every GHOST_STEP). Returns { time, clean, x, y }.
-export function lineRun(S, p, keep = false) {
+export function lineRun(S, p, keep = false, quick = QLINE.on && QLINE.line) {
   const T = fresh(S), base = LINE_BASES[p.b] ?? 'line', off = p.off || [], xs = [], ys = [];
   T.noDodge = true;
+  // (hidden quick lines: the fastest line rides them once they are on: QLINE)
+  if (quick) { T.quick = stripsOf(S.course); if (!T.quick.length) delete T.quick; }
   if (base === 'tight') T.tight = true;
   else if (base !== 'line') T.stillHow = STILLS[base];
   for (let i = 0; i < 60 * 300 && !T.ended; i++) {
     if (keep && i % Math.round(GHOST_STEP * 60) === 0) { xs.push(Math.round(T.x * 10) / 10); ys.push(Math.round(T.y * 10) / 10); }
     const tx = base === 'line' || base === 'tight' ? follow(T) : stillAim(T);
-    steer(T, tx + (off[T.next] || 0));
+    steer(T, rideAim(T, tx + (off[T.next] || 0)));
     step(T, 1 / 60);
   }
   if (keep) { xs.push(Math.round(T.x * 10) / 10); ys.push(Math.round(T.y * 10) / 10); }
@@ -61,7 +64,7 @@ export function lineRun(S, p, keep = false) {
 // it no longer skis clean: then the test says to run tools/line/find.mjs again). Found once,
 // between frames when warmed (warmLine), at once when asked for sooner.
 const lines = new Map();
-const lineKey = S => 'line:' + S.course + JSON.stringify(LINES[S.course] || null);
+const lineKey = S => 'line:' + S.course + JSON.stringify(LINES[S.course] || null) + (QLINE.on && QLINE.line ? JSON.stringify([QLINE.top, QLINE.half, QLINE.count, QLINE.look]) : '');
 function* lineSteps(S) {
   const key = lineKey(S);
   if (lines.has(key)) return lines.get(key);
@@ -69,7 +72,9 @@ function* lineSteps(S) {
   const p = LINES[S.course];
   let g = null;
   if (p && S.mode === 'course') {
-    const r = lineRun(S, p, true);
+    // (riding the quick lines, if that skis clean and quicker; else the line as found)
+    let r = lineRun(S, p, true, false);
+    if (QLINE.on && QLINE.line) { const q = lineRun(S, p, true, true); if (q.clean && q.time < r.time) r = q; }
     if (r.clean) g = { time: r.time, x: r.x, y: r.y, line: true };
   }
   lines.set(key, g);
