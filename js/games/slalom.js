@@ -32,6 +32,8 @@ import { drawScene } from './slalomart.js';
 export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
 export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
+import { LIFE, breathHard } from './slalomlife.js';
+export { LIFE, LIFE_V1, LIFE_READ, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowAmount, snowCount, breathPuffs } from './slalomlife.js';
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
@@ -463,6 +465,7 @@ export default class Slalom {
     const { each, first } = countPace(music.beat);
     let k = 3;
     this.counting = true;
+    this.idleLoop();
     const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const start = clock();
     const next = () => {
@@ -476,6 +479,19 @@ export default class Slalom {
       this.countT = setTimeout(next, Math.max(0, start + (first + (2 - k) * each) * 1000 - clock()));
     };
     next();
+  }
+  // While 3, 2, 1 counts, the slope keeps drawing so she can wait as a racer does: shuffling her
+  // skis, setting her poles, breathing (LIFE.act.wait, LIFE.breath; slalomlife.js). Only then.
+  idleLoop() {
+    this.countAt = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+    if (!(LIFE.act.wait || LIFE.breath.show || LIFE.snow.weather !== 'off') || typeof requestAnimationFrame !== 'function') return;
+    const S = this.S;
+    const frame = () => {
+      if (this.dead || this.S !== S || !this.counting || !this.loop.held || S.started) return;
+      this.draw(0);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
   countEl() {
     if (!this.counter) {
@@ -580,7 +596,7 @@ export default class Slalom {
         }
       }
       if (e.jump) this.trail.push({ gap: true, x: S.x, y: S.y });
-      if (e.fall) { this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
+      if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
@@ -953,6 +969,7 @@ export default class Slalom {
       x, y, trail: this.trail,
       at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
       calm: this.calm,
+      idle: this.counting && this.countAt != null && typeof performance !== 'undefined' ? performance.now() / 1000 - this.countAt : null,
       rush: VIEW.streaks && !this.calm && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
       tries: TRIES.count && timed(S) ? (this.tries.get(runKey(S)) || []).slice(0, TRIES.count) : null,
       triesAlpha: TRIES.alpha,

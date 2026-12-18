@@ -21,6 +21,7 @@ const MOTION = new WeakMap();
 const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierState())); return m; };
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
+import { LIFE, drawSnow, breathStep, drawBreath } from './slalomlife.js';
 import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
@@ -1267,7 +1268,7 @@ export function drawScene(g, view, S, o) {
       if (S.started && S.down === 0 && !S.ended && onFlat(S, o.y)) skateCue(g, u, S);
       const air = S.air > 0 ? Math.sin(Math.PI * Math.min(1, S.air / (S.flight ? S.flight.air : 0.6))) : Math.max((S.bump || 0) * 0.12, S.down > 0 ? 0 : C.floatAt(S.crests, o.y));
       const motion = skierStep(S, motionOf(S));
-      const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size;
+      const f = S.fall, e = f ? S.time - f.at : 0, k = 1.4 * SKIER.size * (LIFE.look.size || 1);
       g.save();
       const land = S.landAt != null ? S.time - S.landAt : 9;
       if (land < 0.3) { const q = 1 - land / 0.3; g.scale(1 + 0.08 * q, 1 - 0.14 * q); }   // the knees take the landing
@@ -1279,8 +1280,18 @@ export function drawScene(g, view, S, o) {
         fall: S.down > 0 ? f : null, p: f ? Math.max(0, Math.min(1, (e - f.t) / (f.up || TUNE.down))) : 0, slid: f && f.t > 0 ? Math.min(1, e / f.t) : 1,
         back: f ? { x: (f.x - o.x) / k, y: (f.y - o.y) / k } : null,
         shade: S.light ? skierShade(S, o) : undefined,
+        // the life-like pass (slalomlife.js): waiting through 3, 2, 1 (real seconds), and the
+        // first moments of the run (her push out of the start)
+        idle: !S.started && o.idle != null ? o.idle : null, push: S.started && S.time < 1 ? S.time : null,
       });
       g.restore();
+      if (LIFE.breath.show) {
+        // her breath in the cold (by the run's clock, or the real one while she waits)
+        const tt = S.started ? S.time : o.idle != null ? 100 + o.idle : null;
+        if (tt != null && motion.face && S.down === 0) breathStep(S, { x: o.x + motion.face.x * k, y: o.y + motion.face.y * k }, motion.face.ux, motion.face.uy, motion.effort || 0, tt);
+        else if (tt != null && S.down > 0) breathStep(S, { x: o.x, y: o.y - 1.5 * k }, 0, -1, 0.8, tt);
+        if (tt != null) drawBreath(g, u, S, o, tt, dpr);
+      }
       if (land < 0.5) {
         // snow bursting out round the skis on landing, harder the harder the landing
         for (let i = 0; i < 12; i++) {
@@ -1357,6 +1368,9 @@ export function drawScene(g, view, S, o) {
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
   // the northern lights, on some Open hill nights
   if (S.mode === 'open' && S.light === 'cycle' && S.dark > 0.5 && S.gates[S.next] && auroraOn(S, S.gates[S.next].n)) BR.drawAurora(g, w, view.h, Math.min(1, (S.dark - 0.5) * 2) * (o.calm ? 0.6 : 1), o.calm ? 0 : S.time, S.seed % 97);
+
+  // falling snow, coming and going (slalomlife.js): over everything on the hill, under the strip
+  if (LIFE.snow.weather !== 'off') drawSnow(g, view, S, top, lit, !!o.calm);
 
   // the strip across the top: how far down, each gate made or missed, the pace
   const st = o.strip, sh = st ? Math.max(7, 1.8 * u) : 0;
