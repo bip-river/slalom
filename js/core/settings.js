@@ -13,9 +13,8 @@ import { store } from './store.js';
 import { meter } from './framemeter.js';
 import { music, SETS } from './music.js';
 import { FALLING, setFalling } from '../games/slalomlife.js';
-import { hintLine, courseKey, goalsMet, runOpen } from '../games/slalomscore.js';
-import { lastCourse, allRuns } from '../games/slalomhill.js';
-import { tally, losses } from './reset.js';
+import { hintLine } from '../games/slalomscore.js';
+import { SEASON, current as seasonNow } from '../games/slalomseason.js';
 
 const { sound } = S;
 
@@ -31,7 +30,6 @@ const ART = {
   tilt: '<rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/>',
   fix: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4.5 16.5l3 3 5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.500z"/>',
   flake: '<path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8"/><path d="M10 5.5 12 7.3l2-1.8M10 18.5l2-1.8 2 1.8"/>',
-  erase: '<path d="M5 7.5h14M9.8 7.5V5.2h4.4v2.3M7 7.5l.9 11.3h8.2L17 7.5M10.3 10.8v5M13.7 10.8v5"/>',
   gauge: '<path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l4-5"/>',
   snowpop: '<path d="M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.6 5 12 7.4 14.4 5M9.6 19 12 16.6 14.4 19M4.9 11.1l3.3.9-.9 3.3M19.1 12.9l-3.3-.9.9-3.3"/>',
   jetset: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2M12 18.2A6.2 6.2 0 0 1 5.8 12"/>',
@@ -45,7 +43,7 @@ export function soundSummary() {
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
-//        details(), saveBackup(), pickBackup(), erase(what, tally) }
+//        details(), saveBackup(), pickBackup(), season() }
 // page: 'home' | 'music' | 'about', the page to open on.
 export function openSettings(ctx, page = 'home') {
   const overlay = document.getElementById('overlay');
@@ -156,12 +154,10 @@ export function openSettings(ctx, page = 'home') {
           return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Hint line', el('small', { text: say('hintNote') })), seg);
         })()),
         ...group('More',
-          row('About', ctx.version, () => go('about'), { art: 'info' })),
-        // Your data (Jack, 2026-12-18): last on the page, well away from the play options, so a
-        // stray tap near Game speed can't reach Erase.
-        ...group('Your data',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),
-          row('Erase progress', '', () => go('erase'), { art: 'erase' })),
+          // a new season from here too, where the picks put it (slalomseason.js SEASON.where)
+          SEASON.where !== 'stats' && ctx.season ? row('New season', `Now: Season ${seasonNow(localStorage).n}`, () => { close(); ctx.season(); }, { art: 'flake' }) : null,
+          row('About', ctx.version, () => go('about'), { art: 'info' })),
       ]];
     },
 
@@ -194,38 +190,6 @@ export function openSettings(ctx, page = 'home') {
       ]];
     },
 
-    // Erase (Jack, 2026-12-18): progress alone or everything, what goes counted out, a backup
-    // offered first. The Erase row here is the first step; main.js asks the second question.
-    erase() {
-      const t = tally(localStorage, {
-        courses: Array.from({ length: lastCourse() }, (_, i) => courseKey(i + 1)),
-        goalsOf: goalsMet,
-        shut: () => allRuns().filter((_, r) => r > 0 && runOpen(r)),
-      });
-      const what = eraseWhat;
-      const choice = (id, name, small) => {
-        const b = el('button', { class: 'set-row set-score set-erase-pick', type: 'button', role: 'radio', 'aria-checked': String(what === id) },
-          el('span', { class: 'set-name' }, el('em', { text: name }), el('small', { text: small })), el('span', { class: 'set-check', 'aria-hidden': 'true' }));
-        b.addEventListener('click', () => { if (eraseWhat !== id) { eraseWhat = id; show(true); } });
-        return b;
-      };
-      const rows = losses(t, what);
-      const none = what === 'everything' ? !(t.progress + t.settings) : !t.progress;
-      const btn = el('button', { class: 'set-row set-danger', type: 'button' }, pic('erase'), el('span', { class: 'set-what', text: what === 'everything' ? 'Erase everything' : 'Erase progress' }));
-      btn.disabled = none;
-      btn.addEventListener('click', () => ctx.erase(what, t));
-      return ['Erase progress', [
-        note('Start fresh, or hand Slalom to someone new. Erasing can’t be undone, so save a backup first if you might want it back.'),
-        ...group('What to erase',
-          choice('progress', 'Progress', 'Times, medals, goals and pace ghosts. Your settings stay.'),
-          choice('everything', 'Everything', 'Progress, and every setting back to how it started.')),
-        ...(rows.length ? group('What goes', ...rows.map(([k, v]) => fact(k, v))) : [note(what === 'everything' ? 'Nothing is saved here yet.' : 'No progress is saved here yet.')]),
-        ...group('',
-          row('Save a backup first', '', () => ctx.saveBackup(), { chev: false, art: 'save' }),
-          btn),
-      ]];
-    },
-
     about() {
       return ['About', [
         ...group('',
@@ -251,21 +215,18 @@ export function openSettings(ctx, page = 'home') {
   };
 
   const stack = [];
-  let eraseWhat = 'progress';
-  // keep: stay where the page is scrolled to (a choice on the same page)
-  function show(keep = false) {
-    const top = body.scrollTop;
+  function show() {
     const name = stack[stack.length - 1];
     marks = [];
     const [heading, nodes] = pages[name]();
     title.textContent = heading;
     back.textContent = '‹ ' + (stack.length > 1 ? pages[stack[stack.length - 2]].label : home);
     body.replaceChildren(...nodes.filter(Boolean));
-    body.scrollTop = keep ? top : 0;
+    body.scrollTop = 0;
     for (const m of marks) m();
     if (name === 'music') requestAnimationFrame(() => { const on = body.querySelector('.set-score[aria-checked="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' }); });
   }
-  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About'; pages.backup.label = 'Backup'; pages.erase.label = 'Erase progress';
+  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About'; pages.backup.label = 'Backup';
   function go(name) { stack.push(name); show(); }
   back.addEventListener('click', () => { stack.pop(); if (stack.length) show(); else close(); });
 

@@ -58,6 +58,7 @@ import {
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
 } from './slalomscore.js';
+import { shelf, startSeason, question as seasonQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons } from './slalomseason.js';
 
 export * from './slalomhill.js';
 export * from './slalomski.js';
@@ -996,6 +997,9 @@ export default class Slalom {
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || sameDaily(kept, S))) this.ghost = kept;
     const won = statsOf(S.mode, S.course).medal || 0;
     this.ghostVs = 'your best';
+    // a new season (slalomseason.js): last season's you, until you beat that time this season
+    const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course).bestTime;
+    if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = 'last season'; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
     if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
   }
@@ -1255,15 +1259,34 @@ export default class Slalom {
     ];
   }
 
+  // A new season (Jack, 2026-12-18): asked first, since this season goes on the shelf and every
+  // course starts again. The game closes before the saves change, then the app starts afresh.
+  askSeason() {
+    const [title, text, go] = seasonQuestion(localStorage);
+    this.shell.dialog({ title, text, actions: [{ label: 'Cancel' }, { label: go, primary: true, onTap: () => {
+      this.destroy();
+      this.S = null;                       // nothing more to save on the way out
+      const n = startSeason(localStorage);
+      try { sessionStorage.setItem('slalom:season', String(n)); } catch { /* the note after is a nicety */ }
+      location.replace(location.pathname + location.search);
+    } }] });
+  }
+
   showStats() {
     const open = stats.get('slalom-open'), daily = stats.get('slalom-daily');
+    const node = shelf(localStorage, {
+      onOpen: s => this.shell.dialog({ title: seasonName(s), text: seasonDates(s), rows: seasonRows(s), actions: [{ label: 'Close', primary: true }] }),
+      onStart: () => this.askSeason(),
+    });
     const courses = Array.from({ length: lastCourse() }, (_, i) => stats.get(courseKey(i + 1))).filter((s, i) => i < 24 || runOf(i + 1) >= RUNS.length);
     const count = m => courses.filter(s => (s.medal || 0) >= m).length;
+    const now = pastSeasons(localStorage).length ? ' this season' : '';
     this.shell.dialog({
       title: 'Statistics',
+      node, nodeFirst: true,
       groups: [
-        { name: 'Best times', rows: courses.map((s, i) => [courseName(i + 1), fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '')]) },
-        { name: 'Courses', rows: [
+        { name: 'Best times' + now, rows: courses.map((s, i) => [courseName(i + 1), fmtRun(s.bestTime) + (s.medal ? ' · ' + MEDALS[s.medal] : '')]) },
+        { name: 'Courses' + now, rows: [
           ['Gold medals', `${count(3)} of ${courses.length}`],
           ['Goals met', `${courses.reduce((n, s) => n + goalsMet(s).filter(Boolean).length, 0)} of ${courses.reduce((n, s) => n + goalsMet(s).length, 0)}`],
           ['Any medal', `${count(1)} of ${courses.length}`],

@@ -7,6 +7,7 @@
 import { clip, pair, fieldClip, medalRow, DRIVE } from '../games/slalomclip.js';
 import { sigOf, lastCourse, courseName, courseKey, FEATURES, PENALTY } from '../games/slalom.js';
 import { stats } from '../core/store.js';
+import { everPlayed, everOpen } from '../games/slalomseason.js';
 import { drawSpecimen } from '../games/slalomvisitart.js';
 import * as BR from '../games/slalomwildart.js';
 import * as TR from '../games/slalomtrees.js';
@@ -61,7 +62,8 @@ const FIELD = [
 ];
 const courseOf = sig => { for (let n = 1; n <= lastCourse(); n++) if (sigOf(n) === sig) return n; return null; };
 // Met: the course that brings it in has been skied at least once.
-const met = n => { const s = stats.get(courseKey(n)); return s.played > 0 || s.won > 0 || s.bestTime != null; };
+// (any season: what you've seen stays in the guide when a new season starts)
+const met = n => { const s = stats.get(courseKey(n)); return s.played > 0 || s.won > 0 || s.bestTime != null || (typeof localStorage !== 'undefined' && everPlayed(localStorage, n)); };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const fieldTips = () => FIELD.map(([sig, f, say]) => ({ sig, f, say, n: courseOf(sig) })).filter(e => e.n != null)
   .sort((a, b) => a.n - b.n)
@@ -96,7 +98,7 @@ function specimenFig(kind, say, alt) {
   return fig;
 }
 const wildTips = () => {
-  const open = (stats.get('slalom-open') || {}).played > 0;
+  const open = (stats.get('slalom-open') || {}).played > 0 || (typeof localStorage !== 'undefined' && everOpen(localStorage));
   return WILD_FIELD.map(([kind, head, say]) => ({ head, node: () => (open ? specimenFig(kind, say, `${head}: ${say.join(' ')}`) : el('div', 'slc-locked', 'You’ll see this out on the Open hill.')) }));
 };
 
