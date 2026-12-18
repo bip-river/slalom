@@ -27,7 +27,7 @@ const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierS
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
 import { LIFE, drawSnow, breathStep, drawBreath } from './slalomlife.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM, dayN, OPEN_DAY } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM, dayN, OPEN_DAY, BANK_COUNT } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -739,6 +739,53 @@ function bankSpray(g, u, S) {
   g.restore();
 }
 
+// A bank counted (BANK_COUNT, slalomscore.js): snow bursts off the wall where she was (cue
+// 'spray'), and with cue 'badge' a tick badge pops up beside her, floats up and fades. Drawn by the
+// run's clock, so a replay of the run shows them at the same moments.
+// (Called with the canvas at the skier, mx, my.)
+// (2026-12-18, Jack on his iPhone: "I'm not seeing any of those things": the first tick was a small
+// white disc left on the wall, white on white snow. The badge that replaced it rode beside her;
+// then, 9:12 AM: "somewhat intrusive and distracting", and wanted for banks only. Now no badge by
+// default: the spray, and the bank's dot under the strip at the top (stripOf).)
+export const BANK_SPRAY = { life: 0.6, grains: 16, speed: 22, lift: 9 };
+export const BANK_TICK = { life: 1.3, pop: 0.18, r: 3.4, out: 5.5, up: 7, rise: 4, ink: '#2d5f86', mark: '#ffffff' };
+function bankTicks(g, u, S, mx, my) {
+  const T = BANK_TICK;
+  for (const t of S.ticks) {
+    const e = S.time - t.at;
+    if (e < 0 || e > T.life) continue;
+    const x0 = (t.x - mx) * u, y0 = (t.y - my) * u;
+    const spray = BANK_COUNT.cue.includes('spray'), T2 = BANK_SPRAY, life = spray ? T2.life : 0.45, n = spray ? T2.grains : 9;
+    // the puff: grains thrown out toward the wall's lip and up off it (BANK_COUNT.cue 'spray': a
+    // bigger burst, as real carving throws off a bank, each grain edged faintly so it reads on snow)
+    if (e < life) {
+      for (let i = 0; i < n; i++) {
+        const h1 = hash(i * 5 + t.at), h2 = hash(i + t.at), a = (i / n - 0.5) * (spray ? 2.8 : 2.4);
+        const d = (1 + e * (spray ? T2.speed : 16)) * (0.7 + 0.5 * h1) * u, lift = spray ? e * T2.lift * (0.5 + h2) * u : 0;
+        g.globalAlpha = (1 - e / life) * (spray ? 0.95 : 0.9);
+        const gx = x0 + (t.side || 1) * Math.cos(a) * d, gy = y0 + Math.sin(a) * d * 0.8 - lift, gr = (spray ? 0.45 + 0.45 * h2 : 0.3 + 0.25 * h2) * u;
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(gx, gy, gr, 0, 7); g.fill();
+        if (spray) { g.strokeStyle = 'rgba(96,128,160,.45)'; g.lineWidth = Math.max(0.6, 0.12 * u); g.stroke(); }
+      }
+      g.globalAlpha = 1;
+    }
+    if (!BANK_COUNT.cue.includes('badge')) continue;
+    // the tick: a badge beside and above her (on the bank's side; to her right otherwise)
+    const pop = Math.min(1, e / T.pop), k = 0.55 + 0.45 * (1 - (1 - pop) * (1 - pop)) + 0.15 * Math.sin(Math.min(1, e / (T.pop * 2)) * Math.PI);
+    const fade = e < T.life * 0.6 ? 1 : 1 - (e - T.life * 0.6) / (T.life * 0.4);
+    const x = (t.side || 1) * T.out * u, y = -(T.up + T.rise * Math.min(1, e / T.life)) * u, r = T.r * u * k;
+    g.save(); g.globalAlpha = Math.max(0, fade);
+    g.shadowColor = 'rgba(22,38,58,.4)'; g.shadowBlur = 1.2 * u; g.shadowOffsetY = 0.35 * u;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r * 1.16, 0, 7); g.fill();
+    g.shadowColor = 'transparent';
+    g.fillStyle = T.ink; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = T.mark; g.lineWidth = 0.6 * u * k; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - 0.95 * r * 0.55, y + 0.05 * r); g.lineTo(x - 0.15 * r, y + 0.45 * r); g.lineTo(x + 0.55 * r, y - 0.45 * r); g.stroke();
+    g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
 // A ramp as a built kicker: a packed face rising to a curved lip marked in blue dye, packed
 // walls down its sides, grooming lines up the face, and the shadow thrown below the lip
 // (longer than a flat ramp's: the lip stands up off the slope).
@@ -1426,6 +1473,8 @@ export function drawScene(g, view, S, o) {
         }
         g.globalAlpha = 1;
       }
+      // a bank counted (BANK_COUNT): snow bursts off the wall (and, with cue 'badge', a tick pops up)
+      if (S.ticks && S.ticks.length) bankTicks(g, u, S, mx, my);
       const pw = pondAt(S, o.y);
       if (pw && S.down > 0 && S.fall && S.fall.what === 'pond') inPond(g, u, S, k * u);
       else if (pw && S.down === 0 && !(S.air > 0)) {
@@ -1524,6 +1573,16 @@ export function drawScene(g, view, S, o) {
       const zx = w * f, d = Math.max(3.5, sh * 0.55);
       g.fillStyle = k === 1 ? '#d9a63a' : k === 2 ? RED : 'rgba(255,255,255,.85)'; g.strokeStyle = INK; g.lineWidth = 1;
       g.beginPath(); g.moveTo(zx, sh + 1); g.lineTo(zx + d, sh + 1 + d); g.lineTo(zx, sh + 1 + 2 * d); g.lineTo(zx - d, sh + 1 + d); g.closePath(); g.fill(); g.stroke();
+    }
+    for (const [f, k] of st.banks || []) {
+      // each bank (BANK_COUNT.cue 'bar'): a small dot on the strip itself (nothing under it to
+      // fight the trees or the pause button), filled blue once ridden, hollow once passed
+      // without riding it, faint while still to come
+      const bx = w * f, r = Math.max(2.6, sh * 0.42), by = sh / 2;
+      g.beginPath(); g.arc(bx, by, r, 0, 7);
+      if (k === 1) { g.fillStyle = '#2d5f86'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.stroke(); }
+      else if (k === 2) { g.fillStyle = '#ffffff'; g.fill(); g.strokeStyle = '#2d5f86'; g.lineWidth = 1.3; g.stroke(); }
+      else { g.fillStyle = 'rgba(255,255,255,.45)'; g.fill(); }
     }
     if (st.pace != null) {
       // the pace you're racing: a white notch below the strip, pointing up at it

@@ -56,7 +56,8 @@ import {
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
-  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
+  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
+  BANK_COUNT, challengeSlips, ticksOn
 } from './slalomscore.js';
 import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
@@ -284,6 +285,10 @@ export default class Slalom {
     // the Open hill's goals not yet done, for the word as each is done
     const os = S.mode === 'open' && !S.free ? stats.get('slalom-open') : null;
     this.goalsLeft = os ? openGoals(os.goalLevel || 0).filter(g => !(os.goalDone || []).includes(g.id)) : null;
+    // (an open banks goal: each bank is marked as it counts, as on The Gully: BANK_COUNT)
+    S.goalBanks = !!(this.goalsLeft && this.goalsLeft.some(g => g.id === 'banks'));
+    // (a course whose challenge is already won: its ticks stay off, and Practice offers no more of it)
+    S.chalWon = S.mode === 'course' && !!statsOf(S.mode, S.course).challenge;
     this.pickGhost();
     this.fit();
     this.refresh();
@@ -668,6 +673,13 @@ export default class Slalom {
         }
       }
       if (e.jump) this.trail.push({ gap: true, x: S.x, y: S.y });
+      // a bank ridden, a narrow way taken, a crest flown, a zone landed, a narrow bridge, a pond
+      // skimmed: a tick pops up there and snow puffs off the skis (BANK_COUNT, slalomart.js)
+      if ((e.bank && ticksOn(S, 'bank')) || (e.tick && ticksOn(S, e.tick))) {
+        const T = S.ticks || (S.ticks = []);
+        T.push({ x: S.x, y: S.y, side: e.bank ? e.bank.side : 0, at: S.time });
+        if (T.length > 40) T.splice(0, T.length - 10);     // (the Open hill never ends)
+      }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
@@ -920,12 +932,16 @@ export default class Slalom {
         const marks = TIDY.marks === 'fresh' ? goals.map((q, i) => (fresh[i] ? i : -1)).filter(i => i >= 0) : goals.map((q, i) => i);
         if (S.mode === 'course' && marks.length) { const c = CARD.chips(marks.map(i => (/^Gold /.test(goals[i].text) ? { ...goals[i], text: 'Gold' } : goals[i])), false, marks.map(i => fresh[i]), at); c.classList.add('sl-marks'); bits.push(c); }
         // TIDY.practice 'button': after a miss or a fall only (a clean run has nothing to fix)
-        if (TIDY.practice !== 'button' || S.missed || S.falls) bits.push(this.practiceLine(S, this.falls));
+        // the challenge's count ("Next: ride every bank. You rode 16 of 22.") sits up here, above
+        // Practice, not at the foot of the card, where a short screen cut it off (2026-12-18)
+        const nextLine = nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
+        if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
+        if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
         this.shell.dialog({
           title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,
-          text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, nextGoal(S, rec.stats, true)].filter(Boolean).join(' '),
+          text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
           center: true,
           rows: [
             ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),

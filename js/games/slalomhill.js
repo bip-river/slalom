@@ -5,7 +5,7 @@ import { clamp } from '../core/util.js';
 import { store } from '../core/store.js';
 import { drawnSize } from './slalompaper.js';
 import { extrasOf } from './slalomlift.js';
-import { follow, forget, steer, step } from './slalomski.js';
+import { DODGE, follow, forget, steer, step } from './slalomski.js';
 import { NATURE, SHAPE_SEEDS, blobIn, blobReach, bumpNat, corniceY, creekBend, inBand, inRun, mogulFade, ridgeSides } from './slalomnature.js';
 export * from './slalomnature.js';
 
@@ -1495,7 +1495,11 @@ function nextOf(T, H) {
 // a flush's last gate learning it's last) with the marks skiing left on the old one (old: a gate
 // made, a ramp used, a tree hit) carried over; what the setter has already forgotten (behind cut)
 // stays as it was.
-const MARKS = ['state', 'at', 'hit', 'flap', 'used', 'top', 'topNear'];
+// (bend, a sapling bent under her: until 0.30.0 it wasn't kept, so laying a stretch out again took
+// it off the tree she'd just bent while the snow it sheds still pointed at it, and the next frame's
+// drawing stopped the game (Jack, Open hill Free ride, 2026-12-18). hopped, sunk, shook and spilt
+// are kept for the same reason: each says something already happened there.)
+const MARKS = ['state', 'at', 'hit', 'flap', 'used', 'top', 'topNear', 'bend', 'hopped', 'sunk', 'shook', 'spilt'];
 const keyOf2 = (kk, q) => (kk === 'gates' ? 'n' + q.n : (q.kind || '') + '|' + q.x + '|' + startOf(q));
 function lookMerge(kk, old, fresh, cut = -Infinity) {
   const by = new Map((old || []).map(q => [keyOf2(kk, q), q]));
@@ -1701,9 +1705,9 @@ export function newDaily(day) {
     const S = newRun('daily', 0, (day * 31 + 7 + k * 977) | 0, { ...dials, gates: 20 + Math.floor(rnd(h) * 5), feat: Object.keys(FEATURES).filter(f => feat.includes(f)), mix: n > 2 });
     S.day = day;
     if (k >= tries) return S;
-    const T = structuredClone(S);
-    for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
-    if (!T.falls && !T.missed && !T.touched) return S;   // no flag brushed either (2026-12-15)
+    // clean on the straight line (as before DODGE, so the same days) and on the line round deep snow
+    const clean = bent => { const T = structuredClone(S); if (!bent) T.noDodge = true; for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); } return !T.falls && !T.missed && !T.touched; };
+    if (clean(false) && (!DODGE.on || !S.patches.some(p => p.kind === 'deep') || clean(true))) return S;   // no flag brushed either (2026-12-15)
   }
 }
 export const dayOf = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
