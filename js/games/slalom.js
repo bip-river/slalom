@@ -23,6 +23,7 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
+import { actionSound, surfaceOf } from './slalomsfx.js';
 import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
@@ -33,6 +34,7 @@ export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
+import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
   BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
@@ -60,6 +62,7 @@ export * from './slalomvisits.js';
 export * from './slalomtidy.js';
 export * from './slalomimpact.js';
 export { BEND_LOOK } from './slalomart.js';
+export * from './slalompractice.js';
 
 // The start card's Go: the shared banner says "Tap to go" in small type; Slalom turns that
 // line into a big red GO button with a play arrow (css/theme.css .sl-go). The whole card
@@ -548,7 +551,7 @@ export default class Slalom {
     // the skis on the snow (core/sfx.js), and the edges biting on a hard turn: a turn much
     // sharper than this run's usual, held a moment, at speed (EDGE_BITE)
     this.edgeBite(S, dt, flying);
-    carveAt(S.speed, !flying && !(S.down > 0) && !S.ended, this.turnSm);
+    carveAt(S.speed, !flying && !(S.down > 0) && !S.ended, this.turnSm, surfaceOf(S));
     // in the air the thumb's spot drifts with the skier, so the next move counts from there
     if (aloft && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {
@@ -566,8 +569,6 @@ export default class Slalom {
         // In a Score: a gate made is a sound of the run on its side (Slalom is not a conductor
         // game), and a course's last gate is a landmark. A miss is its own soft sound.
         if (!e.made) this.missAt = S.time;
-        if (e.made) sound.play('gate', { streak: e.streak, last: e.last, side: e.gate.x < WIDE / 2 ? -1 : 1 });
-        else sound.play('gatemiss');
         sound.progress(progress(S));
         // (a miss shows its own red chip, not a green "ahead" against the ghost)
         if (this.ghostMode !== 'off' && this.ghost && e.made) {
@@ -578,14 +579,10 @@ export default class Slalom {
           }
         }
       }
-      if (e.jump) { sound.play('skijump'); this.trail.push({ gap: true, x: S.x, y: S.y }); }
-      if (e.land) sfx('land', e.zone ? { gain: 0.75, rate: 1.08 } : { gain: 1, rate: 0.92 });
-      if (e.pole) sound.play('brush', { side: e.pole.hit.x < WIDE / 2 ? -1 : 1 });
-      if (e.fall) { sound.play('spill'); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10 }); }
-      if (e.stumble) sound.play('brush', { side: e.stumble.x < WIDE / 2 ? -1 : 1 });
-      if (e.wobble) sound.play('brush', { side: S.x < WIDE / 2 ? -1 : 1 });
-      if (e.edge) sound.play('brush', { side: e.side });
-      if (e.flow) sound.play('glow');
+      if (e.jump) this.trail.push({ gap: true, x: S.x, y: S.y });
+      if (e.fall) { this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
+      // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
+      actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
         this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
@@ -699,13 +696,19 @@ export default class Slalom {
   // Practice as one quiet line ("Practice where you missed ›") that opens a sheet with every
   // spot and the course strip, over the card. say: the line's words, else from the first spot.
   practiceLine(S, falls = [], say = null) {
-    const first = spotsOf(S, falls)[0];
-    const words = say || (first ? 'Practice ' + first.label.charAt(0).toLowerCase() + first.label.slice(1) : 'Practice a part');
+    const first = spotsOf(S, falls)[0], tape = this.tape;
+    const words = say || pickWords(S, falls) || (first ? 'Practice ' + first.label.charAt(0).toLowerCase() + first.label.slice(1) : 'Practice a part');
     // TIDY.practice 'button': a real button with a target on it, not a grey line
     const b = TIDY.practice === 'button'
       ? el('button', { type: 'button', class: 'btn sl-prac-btn', html: PRAC_ICON }, words)
       : el('button', { type: 'button', class: 'sl-prac-line' }, words, el('span', { class: 'sl-chev', 'aria-hidden': 'true', text: '›' }));
     b.addEventListener('click', () => {
+      if (!pickIsV1()) {
+        // PICK (slalompractice.js): pictures of the moment, every slip, the plain course bar
+        const start = k => { for (const sc of document.querySelectorAll('.scrim')) sc.remove(); this.practiceAt = k; this.newRun(); };
+        this.shell.dialog({ title: 'Practice', text: tell('practicePick'), node: pickSheet(S, tape, falls, start), center: true, shut: true, actions: [] });
+        return;
+      }
       const pick = this.practicePick(S, falls);
       pick.classList.add('sl-prac-sheet');
       const strip = pick.querySelector('.sl-strip-box'), other = pick.querySelector('.sl-prac-other');
