@@ -17,7 +17,7 @@
 // run's seed, so a saved run comes back the same. The setter's skier never sees a visitor.
 
 import { clamp } from '../core/util.js';
-import { lightOpen } from './slalomhill.js';
+import { lightOpen, dayN, FREE_RIDE } from './slalomhill.js';
 import { IMPACT, hitAnimal } from './slalomimpact.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -124,7 +124,7 @@ const PLACE = {
     return null;
   },
   cat(S, P, at, s) {
-    const C = VISITS.cat, n0 = (S.from || 0) + S.made + S.missed;
+    const C = VISITS.cat, n0 = dayN(S);
     if (lightOpen(n0 + 3).dark < C.dark || lightOpen(n0 + 12).dark < C.dark) return null;
     // (its working stretch: four gates or more ahead, its lane down one side; kept short, as at
     // the top the hill is seldom quiet for long: a longer stretch, at its size, almost never fit)
@@ -144,7 +144,7 @@ const PLACE = {
     return null;
   },
   hut(S, P, at, s) {
-    const n0 = (S.from || 0) + S.made + S.missed;
+    const n0 = dayN(S);
     if (lightOpen(n0 + 4).dark < VISITS.hut.dark || lightOpen(n0 + 10).dark < VISITS.hut.dark) return null;
     for (let k = at + 5; k < at + 7; k++) {
       const a = gateAt(S, k), b = gateAt(S, k + 1);
@@ -304,9 +304,10 @@ export function visitStep(S, dt, ev, sim) {
       V.want = [];
     }
   }
-  // the fox: not set out ahead, it comes when you're skiing well
+  // the fox: not set out ahead, it comes when you're skiing well (in a Free ride with Zen's arctic
+  // fox, slalomcompany.js, it steps aside)
   const fx = dials('fox');
-  if (fx.on && !V.items.some(v => v.kind === 'fox') && !S.bear && S.down === 0) {
+  if (fx.on && !(S.free && FREE_RIDE.on && FREE_RIDE.fox !== 'none') && !V.items.some(v => v.kind === 'fox') && !S.bear && S.down === 0) {
     if (V.next.fox == null || V.next.fox > at + fx.gap * 2) V.next.fox = Math.max(at, fx.from) + Math.floor(hash(S.seed * 0.77) * fx.gap);
     if (at >= V.next.fox && (S.streak || 0) >= fx.streak) {
       if (hash(S.seed * 2.7 + at) < fx.chance) {

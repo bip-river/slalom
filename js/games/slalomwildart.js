@@ -296,9 +296,90 @@ export function drawFogMarks(g, u, pts, color, k, time) {
   }
 }
 
-// The northern lights over the hill at night: curtains of green fading to violet along their tops,
-// slowly folding; a shooting star now and then. a: how much of the night it is (0..1).
-export function drawAurora(g, w, h, a, time, seed = 1) {
+// The northern lights over the hill at night (slalomwild.js auroraOf says which, how bright, how
+// lively): drawn as real aurora looks. Each curtain has a sharp lower edge, its light fading
+// upward; its folds travel slowly along it; fine rays stand in it, shimmering and drifting. Green
+// (the oxygen line) through most of it, a yellow-green at its brightest foot; a storm's lower edge
+// pink and its tops red, a band's tops a faint violet. Worked out on a small grid each frame and
+// drawn up soft, with its light on the snow. a: how much of the night it is (0..1). D: the display.
+const AUR = { w: 96, h: 60, top: 0.44 };   // (the grid; how far down the screen the sky's light reaches)
+const LOOKS = {
+  // n curtains; foot: where the lowest edge sits (0 top .. 1 bottom of the grid); tall: their height;
+  // rays: how strong the rays; fold: how deep the folds; speed: how quick; bright; pink, red, violet
+  arc: { n: 1, foot: 0.6, tall: 0.07, rays: 0.06, fold: 0.012, curve: 0.22, speed: 0.25, bright: 0.6, violet: 0, red: 0, pink: 0 },
+  band: { n: 1, foot: 0.62, tall: 0.09, rays: 0.6, fold: 0.032, curve: 0.12, speed: 0.5, bright: 0.85, violet: 0.3, red: 0, pink: 0 },
+  curtains: { n: 2, foot: 0.7, tall: 0.085, rays: 0.7, fold: 0.05, curve: 0.08, speed: 0.6, bright: 0.85, violet: 0.25, red: 0.15, pink: 0 },
+  storm: { n: 2, foot: 0.74, tall: 0.15, rays: 0.9, fold: 0.07, curve: 0.05, speed: 1.4, bright: 1.15, violet: 0, red: 0.7, pink: 0.6 },
+};
+let grid = null;
+// the rays (fixed, so they drift rather than flicker): where along (0..1), width (columns), how
+// bright, drift, shimmer
+const RAYS = Array.from({ length: 34 }, (_, i) => ({ x: hash(i * 3.1), w: 0.6 + 2.2 * hash(i * 5.7) ** 2, b: 0.35 + 0.65 * hash(i * 7.3), v: (hash(i * 2.9) - 0.5) * 2, s: 1 + 3 * hash(i * 1.9), p: hash(i) * 6.3 }));
+export function drawAurora(g, w, h, a, time, D = { kind: 'v1', k: 1, act: 0, seed: 1 }) {
+  if (a <= 0.01 || !D || D.k <= 0.01) return;
+  if (D.kind === 'v1') return auroraV1(g, w, h, a, time, D.seed);
+  if (!grid) { const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(AUR.w, AUR.h) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: AUR.w, height: AUR.h }) : null; if (!c) return; grid = { c, g: c.getContext('2d'), img: new ImageData(AUR.w, AUR.h), r: new Float32Array(AUR.w * AUR.h), gr: new Float32Array(AUR.w * AUR.h), b: new Float32Array(AUR.w * AUR.h) }; }
+  const L = LOOKS[D.kind] || LOOKS.band, act = D.act || 0, k = Math.min(1.3, D.k) * a, sd = D.seed || 1, W = AUR.w, H = AUR.h;
+  const R = grid.r, G = grid.gr, B = grid.b; R.fill(0); G.fill(0); B.fill(0);
+  const t = time * L.speed * (1 + 1.5 * act);
+  for (let c = 0; c < L.n; c++) {
+    const ph = sd * 1.7 + c * 2.3, foot = H * (L.foot - 0.13 * c), tall = H * L.tall * (1 + 0.5 * act) * (1 - 0.15 * c), lum = L.bright * k * (1 - 0.25 * c);
+    for (let x = 0; x < W; x++) {
+      const xf = x / W;
+      // the lower edge: a long gentle arc across the sky, folds travelling along it
+      const edge = foot - H * L.curve * (1 - 4 * (xf - 0.5) ** 2) + H * L.fold * (Math.sin(x * 0.11 + t * 0.7 + ph) + 0.4 * Math.sin(x * 0.17 - t * 0.9 + ph * 2) + 0.3 * Math.sin(x * 0.05 + t * 0.2 + ph * 3));
+      // rays: each its own width and brightness, drifting along the curtain and shimmering, some
+      // in bright clusters; patches of the curtain brighter and dimmer along it
+      let ry = 0;
+      for (const q of RAYS) {
+        const rx = ((q.x * W + t * q.v * 6 + c * 31) % (W + 12) + W + 12) % (W + 12) - 6, dx = (x - rx) / q.w;
+        if (dx > -2.5 && dx < 2.5) ry += q.b * Math.exp(-dx * dx) * (0.6 + 0.4 * Math.sin(t * q.s + q.p));
+      }
+      ry = Math.min(1.6, ry);
+      const ray = (1 - L.rays * 0.75) + L.rays * ry * 0.9, patch = 0.55 + 0.45 * Math.sin(x * 0.06 + t * 0.15 + ph * 4) * Math.sin(x * 0.023 - t * 0.07 + ph);
+      const col = lum * ray * patch, hh = tall * (0.7 + 0.9 * L.rays * Math.min(1, ry));
+      if (col < 0.01) continue;
+      const y0 = Math.max(0, Math.floor(edge - hh * 2.6)), y1 = Math.min(H - 1, Math.ceil(edge + 1.5));
+      for (let y = y0; y <= y1; y++) {
+        const u = edge - y;                   // rows above the lower edge
+        let f;
+        if (u < 0) f = Math.max(0, 1 + u / 1.4) * 0.55;          // the sharp lower edge
+        else f = Math.min(1, 0.55 + u * 0.9) * Math.exp(-u / hh); // up from it, fading
+        if (f < 0.004) continue;
+        const v = f * col, q = u / hh, i = y * W + x;
+        // the oxygen green, yellow-green at the bright foot; pink below in a storm; red or violet high up
+        let r = 0.3 + 0.35 * Math.max(0, 1 - q * 3), gg = 1, bb = 0.55;
+        if (L.pink && q < 0.25) { const m = L.pink * (1 - q / 0.25); r += m * 0.9; gg -= m * 0.6; bb += m * 0.5; }
+        if (q > 0.55) { const m = Math.min(1, (q - 0.55) / 0.9); r += m * (L.red * 1.4 + L.violet * 0.5); gg -= m * (L.red + L.violet) * 0.85; bb += m * L.violet * 0.7; }
+        R[i] += v * r; G[i] += v * gg; B[i] += v * bb;
+      }
+    }
+  }
+  const px = grid.img.data;
+  for (let i = 0, j = 0; i < W * H; i++, j += 4) { px[j] = Math.min(255, R[i] * 180); px[j + 1] = Math.min(255, G[i] * 180); px[j + 2] = Math.min(255, B[i] * 180); px[j + 3] = 255; }
+  grid.g.putImageData(grid.img, 0, 0);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  // its light on the snow first: a faint wash, brighter up the hill (pink in a storm)
+  const wash = g.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, `rgba(70,200,150,${0.09 * k})`); wash.addColorStop(0.45, `rgba(70,180,150,${0.035 * k})`); wash.addColorStop(1, 'rgba(70,180,150,0)');
+  g.fillStyle = wash; g.fillRect(0, 0, w, h);
+  if (L.pink) { const pw = g.createLinearGradient(0, 0, 0, h * 0.5); pw.addColorStop(0, `rgba(220,80,150,${0.04 * k})`); pw.addColorStop(1, 'rgba(220,80,150,0)'); g.fillStyle = pw; g.fillRect(0, 0, w, h * 0.5); }
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(grid.c, 0, 0, W, H, -w * 0.02, 0, w * 1.04, h * AUR.top);
+  // a shooting star now and then (one chance in two every 20 s or so), a quick streak across the top
+  const P = 20, n = Math.floor(time / P), at = hash(sd + n * 1.3) * (P - 1), e = (time - n * P - at) / 0.7;
+  if (hash(sd * 3 + n) < 0.5 && e > 0 && e < 1) {
+    const x0 = w * (0.15 + 0.6 * hash(sd + n)), y0 = h * (0.05 + 0.12 * hash(sd * 2 + n)), Ls = w * 0.25, dir = hash(n * 5.1) < 0.5 ? 1 : -1;
+    const x = x0 + dir * Ls * e, y = y0 + Ls * 0.35 * e;
+    const gr = g.createLinearGradient(x - dir * 60, y - 21, x, y);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${0.9 * a * (1 - e * 0.6)})`);
+    g.strokeStyle = gr; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - dir * 60, y - 21); g.lineTo(x, y); g.stroke();
+  }
+  g.restore();
+}
+// As through 0.24.0 (SKY_V1): curtains of green fading to violet along their tops, slowly folding;
+// a shooting star now and then.
+function auroraV1(g, w, h, a, time, seed = 1) {
   if (a <= 0.01) return;
   g.save(); g.globalCompositeOperation = 'lighter';
   // its light on the snow first: a faint green wash, brighter up the hill, drifting with the bands

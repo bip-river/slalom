@@ -29,6 +29,7 @@ import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
 import { drawScene, warmCourse } from './slalomart.js';
+import { companyOn, companyStep } from './slalomcompany.js';
 export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
 export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
@@ -40,7 +41,7 @@ import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
   BANKS, BANKS_MORE, CHANCES, DAILY, FEATURES, PENALTY, POND, RUNS, SIGS, SKIM, STEER, WIDE, allRuns, coursesOf,
-  dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
+  dayOf, freeOn, freeKey, freePace, FREE, FREE_CLIMB, FREE_RIDE, lastCourse, likeOf, newCourse, newDaily, newRun, onFlat, onSlush, onWall,
   openScore, openStarts, passed, runOf, sigOf, timed, weekdayName
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
@@ -592,7 +593,10 @@ export default class Slalom {
     while (this.trail.length && this.trail[0].y < S.y - 60) this.trail.shift();
     if (this.tape) while (this.tape.x.length * GHOST_STEP <= S.time) { this.tape.x.push(Math.round(S.x * 10) / 10); this.tape.y.push(Math.round(S.y * 10) / 10); }
     const felt = events.length ? feelsOf(events) : [];
+    // a Free ride's company (slalomcompany.js): a light tick as an animal comes or the fox comes back
+    const met = companyOn(S) && S.started && !S.ended ? companyStep(S, dt).filter(e => (FREE_RIDE.ticks || []).includes(e.tick)) : [];
     if (felt.length) haptics.run(felt[0]);
+    else if (met.length) haptics.run(feelOf('slalom', 'animal'));
     for (const e of events) {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
       if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }

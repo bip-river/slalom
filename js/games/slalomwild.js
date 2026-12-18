@@ -53,9 +53,15 @@ export const setWild = o => Object.assign(WILD, o);
 // Off (Jack, 2026-12-15 8:46 PM MT: "let's remove the white out conditions"); on: true brings it back.
 export const FOG = { on: false, from: 90, gap: 60, chance: 0.5, len: 5, thick: 0.93, see: 24, force: false };
 export const setFog = o => Object.assign(FOG, o);
-// The northern lights: on some nights (sky: how many), green and violet curtains over the hill,
-// and a shooting star now and then. Only to look at.
-export const SKY = { on: true, sky: 0.6, stars: 9 };
+// The northern lights. Through 0.24.0: on six nights in ten, green and violet curtains the whole
+// night. Now (Jack, 2026-12-17: "should be more rare, varied, and realistic"): on few nights (sky:
+// how many), each its own display that comes, builds and goes over part of the night, as real
+// aurora does: a quiet arc, a folded band with rays, curtains one behind another, or now and then
+// a storm (bright, quick, its lower edge pink, red above). kinds: how often each, among them.
+// A shooting star now and then on such a night. Only to look at.
+// force: one kind all night, every night (for the preview page and tests)
+export const SKY = { on: true, sky: 0.25, v1: false, force: '', kinds: { arc: 0.4, band: 0.3, curtains: 0.2, storm: 0.1 } };
+export const SKY_V1 = { on: true, sky: 0.6, v1: true };
 export const setSky = o => Object.assign(SKY, o);
 // how thick the white is at y on the hill (0 none .. FOG.thick)
 export const fogAt = (S, y) => {
@@ -63,8 +69,28 @@ export const fogAt = (S, y) => {
   for (const f of S.fogs || []) { if (y < f.y0 - 30 || y > f.y1 + 30) continue; k = Math.max(k, Math.min(1, (y - (f.y0 - 30)) / 30, ((f.y1 + 30) - y) / 30)); }
   return k * FOG.thick;
 };
-// is tonight one with the northern lights? (each night of the Open hill's day has its own)
-export const auroraOn = (S, n) => SKY.on && hash(S.seed * 0.17 + Math.floor(n / 250) * 3.3) < SKY.sky;
+// Tonight's display, where you are in the Open hill's day (n: dayN, slalomhill.js), or null:
+// { kind, k: how bright now (0..1, it comes and goes), act: how lively (a surge: quicker, brighter,
+// taller), night } (each night of the Open hill's day has its own)
+const DAY = 250, DARK0 = 132, DARK1 = 232;   // (where it's dark enough to see them: mid-dusk to mid-predawn)
+export function auroraOf(S, n) {
+  if (!SKY.on) return null;
+  const night = Math.floor(n / DAY), p = n - night * DAY, r = i => hash(S.seed * 0.31 + night * 7.1 + i * 1.37);
+  if (SKY.force) return { kind: SKY.force, k: 1, act: SKY.force === 'storm' ? 0.8 : SKY.force === 'arc' ? 0 : 0.3 + 0.3 * Math.sin(n * 0.2), night, seed: Math.floor(r(4) * 97) };
+  if (hash(S.seed * 0.17 + night * 3.3) >= SKY.sky) return null;
+  if (SKY.v1) return p > DARK0 && p < DARK1 ? { kind: 'v1', k: 1, act: 0, night } : null;
+  let pick = r(0) * Object.values(SKY.kinds).reduce((a, b) => a + b, 0), kind = 'arc';
+  for (const [k, w] of Object.entries(SKY.kinds)) { pick -= w; if (pick <= 0) { kind = k; break; } }
+  // when it shows: from a little after dark for part of the night (a storm is short)
+  const len = kind === 'storm' ? 22 + r(2) * 20 : 34 + r(2) * 40, start = DARK0 + r(1) * (DARK1 - DARK0 - len);
+  const q = (p - start) / len;
+  if (q <= 0 || q >= 1) return null;
+  const env = Math.min(1, q / 0.22) * Math.min(1, (1 - q) / 0.3);
+  // a surge, part way through (not in a quiet arc): it brightens, quickens and stands taller
+  const sq = kind === 'arc' ? -1 : 0.3 + 0.35 * r(3), act = kind === 'storm' ? 0.6 + 0.4 * Math.max(0, 1 - Math.abs(q - sq) / 0.2) : Math.max(0, 1 - Math.abs(q - sq) / 0.12);
+  return { kind, k: env * (1 + 0.35 * act), act, night, seed: Math.floor(r(4) * 97) };
+}
+export const auroraOn = (S, n) => !!auroraOf(S, n);
 
 function fogStep(S) {
   if (!FOG.on) return;

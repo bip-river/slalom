@@ -288,9 +288,12 @@ test('a ramp met just up from a fall throws her at the hill\'s pace (Jack, Dec 1
 // The fox is company, never in her way (Jack, 2026-12-17: "should not have any collision or
 // unrealistic overlap with the skier"). Through 0.18.0 it overlapped her in about one frame in
 // eleven while it ran with her, more when she swerved its way.
-test('open hill: the fox never touches or overlaps the skier, however she steers', () => keep(M.WILD, () => keep(M.VISITS, () => {
+// (In a Free ride the company's arctic fox takes its place, slalomcompany.js: here it is off, so the
+// game's own fox comes as it would in a Scored ride.)
+test('open hill: the fox never touches or overlaps the skier, however she steers', () => keep(M.WILD, () => keep(M.VISITS, () => keep(M.FREE_RIDE, () => {
   M.setWild({ on: false });
   M.setVisits({ force: 'fox' });
+  M.setFreeRide({ fox: 'none' });
   const drive = {
     hint: S => M.follow(S),
     wander: (S, t, r) => M.follow(S) + 22 * Math.sin(t * 1.7 + r) + 10 * Math.sin(t * 4.1 + r * 2),
@@ -311,4 +314,4 @@ test('open hill: the fox never touches or overlaps the skier, however she steers
     }
   }
   assert.ok(frames > 1500, 'the fox came: ' + frames);
-})));
+}))));

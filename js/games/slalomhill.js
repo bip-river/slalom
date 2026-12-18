@@ -715,6 +715,25 @@ export const capOf = S => S.cap || FREE.cap;
 export const FREE_CLIMB = { on: true, pick: 160, rate: 1 };
 export const FREE_CLIMB_V1 = { on: false, pick: 55, rate: 1 };
 export const setFreeClimb = o => Object.assign(FREE_CLIMB, o);
+// Zen's pieces in a Free ride (Jack, 2026-12-17: no separate Zen mode; these come into Free ride
+// instead, his picks 2026-12-17 10:01 PM MT): little things on the snow, off her line (decor:
+// none, few, some, lush; kinds; clear, how far from the way between gates); the arctic fox, now and
+// then (fox: none, visits, stays; the game's own fox steps aside in a Free ride); the Zen animals
+// now and then (company: none, some, often; animals); after dark the animals keep a faint moonlit
+// look over the night's shade (moon); the day starts at the phone's time (clock); a light tick
+// when an animal comes or the fox comes back (ticks). on: false is Free ride as through 0.24.0.
+export const FREE_RIDE = { on: true, decor: 'some', kinds: ['berries', 'grass', 'frost', 'rosehips', 'ripples', 'tracks'], clear: 9,
+  fox: 'visits', company: 'some', animals: ['hare', 'caribou', 'owl', 'raven'], moon: 0.42, clock: true, ticks: ['animals', 'fox'] };
+export const FREE_RIDE_V1 = { ...FREE_RIDE, on: false };
+export const setFreeRide = o => Object.assign(FREE_RIDE, o);
+// The Open hill's day at the phone's clock (a Free ride starts at this point of the 250-gate day):
+// first light 7 to 8:30, day to 4 pm, dusk to 6, night to 5:30 am, the last dark before dawn.
+export function clockGate(date = new Date()) {
+  const D = OPEN_DAY, at = [[7, 0], [8.5, D.glow], [16, D.glow + D.day], [18, D.glow + D.day + D.dusk], [29.5, D.glow + D.day + D.dusk + D.night], [31, D.glow + D.day + D.dusk + D.night + D.predawn]];
+  let h = date.getHours() + date.getMinutes() / 60; if (h < 7) h += 24;
+  for (let i = 1; i < at.length; i++) if (h <= at[i][0]) { const [h0, n0] = at[i - 1], [h1, n1] = at[i]; return Math.round(n0 + (n1 - n0) * (h - h0) / (h1 - h0)); }
+  return 0;
+}
 // the gate whose pace the hill is at, gate n of a Free ride
 const freeN = (S, n) => Math.min(FREE_CLIMB.on ? n * FREE_CLIMB.rate : n, capOf(S));
 // OPEN_START (Jack, 2026-12-15, "your read" on the daily review): a Scored run on the Open hill
@@ -780,7 +799,8 @@ export const OPEN_DAY = { on: true, glow: 25, day: 85, dusk: 45, night: 60, pred
 export const OPEN_DAY_V1 = { ...OPEN_DAY, on: false };
 export const setOpenDay = o => Object.assign(OPEN_DAY, o);
 // the light where you are on the Open hill (kept on the run: S.dawn, S.dark)
-export const lightOf2 = S => { const l = lightOpen((S.from || 0) + S.made + S.missed); return { dawn: l.dawn, dark: l.dark }; };
+export const dayN = S => (S.from || 0) + (S.dayAt || 0) + S.made + S.missed;
+export const lightOf2 = S => { const l = lightOpen(dayN(S)); return { dawn: l.dawn, dark: l.dark }; };
 export const lightOpen = n => {
   if (!OPEN_DAY.on) return { dawn: 0, dark: 0 };
   const D = OPEN_DAY, len = D.glow + D.day + D.dusk + D.night + D.predawn;
@@ -1442,6 +1462,8 @@ export function newRun(mode, course, seed, spec = null) {
     if (spec && spec.free) { S.free = true; S.cap = spec.cap || FREE.cap; spec = { ...spec, from: spec.from || (!FREE_CLIMB.on && S.cap > FREE.cap ? S.cap : 0) }; }
     const from = spec && spec.from > 0 ? spec.from | 0 : 0;
     if (from) { S.from = from; S.gen.n = from; S.gen.y = START - grade(S, from).dy; }
+    // a Free ride's day starts at the phone's time (FREE_RIDE.clock), whatever its pace
+    if (S.free && FREE_RIDE.on && FREE_RIDE.clock && OPEN_DAY.on) { S.dayAt = clockGate(spec.now ? new Date(spec.now) : undefined) - (S.from || 0); Object.assign(S, lightOf2(S)); }
     if (LOOK.on) lookFeed(S); else while (S.gen.y < 320) addGate(S);
   }
   return S;
