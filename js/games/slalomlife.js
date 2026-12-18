@@ -38,6 +38,8 @@
 //   snow.veil    how pale the air turns at the heaviest (0 none; 0.11 a soft veil)
 //   snow.night   'lamp': by dark, flakes show only where her lamp or a lantern lights them; 'all'
 
+import { windOf } from './slalomreal.js';
+
 export const LIFE_V1 = {
   look: { arms: 0, skis: 0, legs: 0, head: 0, shadow: 0, build: 0, size: 1 },
   move: { lean: 0, stance: 0, skid: 0, skate: 0, air: 0 },
@@ -251,7 +253,7 @@ export function drawSnow(g, view, S, top, lit, calm) {
   if (!st) { st = { flakes: [], wisps: [], top, at: now }; SNOW.set(S, st); }
   const dt = clamp(now - st.at, 0, 0.05); st.at = now;
   const t = S.time || 0, seed = ((S.seed || 5) % 53) + 0.25;
-  const C = snowKind(S), gust = gustNow(S, t, C);
+  const C = snowKind(S); let gust = gustNow(S, t, C);
   const want = snowAmount(S, t) * (1 + 0.25 * gust);
   const area = (w * h) / (390 * 700);
   const target = Math.round(NMAX * Math.min(1, want) * area);
@@ -259,7 +261,10 @@ export function drawSnow(g, view, S, top, lit, calm) {
   if (Math.abs(dTop) > h * 0.8) { st.flakes = []; st.wisps = []; dTop = 0; }   // a new run or a jump of the view
   // the wind: a slow drift across that changes now and then, harder on a windy course, and gusts
   // that sweep the flakes across the way it was already blowing
-  const base = (vnoise(t / 9, seed) - 0.45) * 2.2 + (S.gusts && S.gusts.length ? 0.6 : 0);
+  // (REAL.wind: the run's one wind, which the flags and her breath follow too)
+  const one = windOf(S, t);
+  if (one) gust = Math.max(gust, one.gust * (C.gusts ? 1 : 0.5));
+  const base = one ? one.x * 1.1 + (S.gusts && S.gusts.length ? 0.6 * Math.sign(one.x || 1) : 0) : (vnoise(t / 9, seed) - 0.45) * 2.2 + (S.gusts && S.gusts.length ? 0.6 : 0);
   const dir = Math.sign(base) || 1;
   const wind = sn.wind * (C.wind ?? 1) * (base + dir * 1.6 * gust);
   // new flakes come in where there are fewer than the weather wants: across the screen while it
@@ -383,7 +388,7 @@ export function breathStep(S, mouth, ux, uy, effort, tt) {
   } else b.out = 0;
   if (was > b.ph) b.out = 0;
   // the puffs: the air stops them fast, they swell and drift with the wind
-  const wind = LIFE.snow.weather === 'off' ? 0.6 : 1.2;
+  const W = windOf(S, tt), wind = (LIFE.snow.weather === 'off' ? 0.6 : 1.2) * (W ? W.x * 1.4 : 1);
   for (const p of b.puffs) {
     const k = Math.exp(-dt * 3.2);
     p.vx *= k; p.vy *= k;

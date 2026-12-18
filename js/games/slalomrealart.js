@@ -37,8 +37,8 @@ export function drawPanel(g, u, color, side, fade, t = 0, n = 0, tilt = null, fl
     g.beginPath(); g.moveTo(a[0] - 0.12 * u, a[1] - 1.2 * u); g.lineTo(b[0] - 0.12 * u, b[1] + 0.2 * u); g.stroke();
   }
   // the panel: its corners on the two poles, its edges billowing in the wind and after a brush
-  const wind = (LIFE.wind ? FLAG.wind : 0) * (1 - limp);
-  const bil = (wind * Math.sin(t * 5 + n) * 0.22 + flap * Math.sin(t * 22) * 0.7) * u;
+  const bl = FLAG.blow, wind = (LIFE.wind ? FLAG.wind * (bl == null ? 1 : 0.45 + 0.65 * Math.min(1.6, Math.abs(bl))) : 0) * (1 - limp);
+  const bil = (wind * Math.sin(t * (bl == null ? 5 : 4 + 3 * Math.min(1.6, Math.abs(bl))) + n) * 0.22 + flap * Math.sin(t * 22) * 0.7) * u;
   const ftop = 1 - P.top / H, fbot = 1 - P.bottom / H;
   let a = inner(ftop), b = outer(ftop), c = outer(fbot), d = inner(fbot);
   if (down) {
@@ -138,6 +138,9 @@ export function drawStart(g, u, sx, sy, x, S, t, font, colors) {
 export function person(g, u, x, y, look, t = 0, n = 0, scale = 1) {
   const s = u * scale, sway = Math.sin(t * 1.3 + n) * 0.08 * s;
   g.fillStyle = 'rgba(110,135,165,.35)'; g.beginPath(); g.ellipse(x + 1.6 * s, y + 1.4 * s, 2.6 * s, 1.1 * s, 0.5, 0, 7); g.fill();
+  // skis across the hill (how anyone stands still on a slope), or a snowboard
+  if (look.skis) for (const k of [-0.55, 0.55]) { g.strokeStyle = look.skis; g.lineWidth = 0.42 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 2.4 * s, y + k * s + 0.3 * s); g.lineTo(x + 2.4 * s, y + k * s + 0.3 * s); g.stroke(); }
+  if (look.board) { g.fillStyle = look.board; g.beginPath(); g.roundRect(x - 2.6 * s, y - 0.3 * s, 5.2 * s, 1.15 * s, 0.55 * s); g.fill(); }
   // boots and legs
   g.fillStyle = look.pants || '#2b2d33';
   g.beginPath(); g.ellipse(x - 0.7 * s, y + 0.2 * s, 0.55 * s, 0.8 * s, 0, 0, 7); g.ellipse(x + 0.7 * s, y + 0.2 * s, 0.55 * s, 0.8 * s, 0, 0, 7); g.fill();
@@ -196,6 +199,71 @@ export function drawCrowd(g, u, sx, sy, fy, S, t, level = 1) {
       const fx = sx(x) + 1.2 * u, fy0 = sy(y) - 2 * u, wv = Math.sin(t * (3 + 4 * near) + i) * (0.3 + 0.7 * near);
       g.strokeStyle = '#4a3a28'; g.lineWidth = 0.18 * u; g.beginPath(); g.moveTo(fx, fy0); g.lineTo(fx + wv * 0.6 * u, fy0 - 4.5 * u); g.stroke();
       layer(g, u, () => { g.moveTo(fx + wv * 0.6 * u, fy0 - 4.5 * u); g.lineTo(fx + wv * 0.6 * u + 2.6 * u, fy0 - 4.1 * u + wv * 0.3 * u); g.lineTo(fx + wv * 0.5 * u + 2.4 * u, fy0 - 3 * u + wv * 0.3 * u); g.lineTo(fx + wv * 0.55 * u, fy0 - 3.2 * u); g.closePath(); }, 'accent', HATS[(i >> 1) % HATS.length] === '#f3f1ea' ? '#c8322a' : HATS[(i >> 1) % HATS.length], 0.6);
+    }
+  }
+}
+
+// C1: the Open hill's other skiers and riders, now and then, off to the side and never near her
+// line: a ski school line behind its instructor, a snowboarder sitting to buckle in, two skiers
+// stopped to look at the view. Kept per gate (a group is where it is for the run).
+const PEOPLE_KINDS = ['school', 'boarder', 'pair'];
+const groups = new WeakMap();   // gate -> group or null
+export function peopleNear(S, gates, i, chance, clear) {
+  const q = gates[i], next = gates[i + 1];
+  if (!q || !next) return null;
+  if (groups.has(q)) return groups.get(q);
+  let G = null;
+  const h = hash((q.n || i) * 5.31 + (S.seed | 0) * 0.17);
+  if (h < chance(q)) {
+    const kind = PEOPLE_KINDS[Math.floor(hash((q.n || i) * 2.7 + 3) * 3)];
+    const y = q.y + (next.y - q.y) * (0.35 + 0.3 * hash((q.n || i) * 1.9));
+    // the side away from her line between these two gates
+    const mid = (q.x + next.x) / 2, side = mid < 50 ? 1 : -1;
+    const x = 50 + side * (39 + 5 * hash((q.n || i) * 4.1));
+    const span = kind === 'school' ? [-2, 13] : [-2, 3];
+    const lineX = yy => q.x + (next.x - q.x) * Math.max(0, Math.min(1, (yy - q.y) / ((next.y - q.y) || 1)));
+    const ok = [span[0], 0, span[1]].every(dy => Math.abs(lineX(y + dy) - x) > 18) && clear(x, y + span[0] - 3, y + span[1] + 3);
+    if (ok) G = { kind, x, y, side, n: q.n || i };
+  }
+  groups.set(q, G);
+  return G;
+}
+const SKIS = ['#1c1917', '#c8322a', '#2d5f86', '#e8c23a'];
+export function drawGroup(g, u, sx, sy, G, t) {
+  const c = k => COATS[Math.floor(hash(G.n * 3.3 + k * 1.7) * COATS.length)], hat = k => HATS[Math.floor(hash(G.n * 2.1 + k * 2.9) * HATS.length)];
+  if (G.kind === 'school') {
+    // the instructor in red at the front (lowest), six small ones in a wavy line up the hill behind
+    person(g, u, sx(G.x), sy(G.y + 12), { coat: '#b3302a', hat: '#f3f1ea', skis: '#1c1917', face: 1 }, t, G.n, 0.85);
+    for (let k = 0; k < 6; k++) person(g, u, sx(G.x + Math.sin(k * 1.1 + G.n) * 1.6), sy(G.y + 10 - k * 2.1), { coat: c(k), hat: hat(k), skis: SKIS[k % 4], face: 1, arms: k === 2 ? 0.5 + 0.5 * Math.sin(t * 3) : 0 }, t, G.n + k, 0.55);
+  } else if (G.kind === 'boarder') {
+    person(g, u, sx(G.x), sy(G.y), { coat: c(0), hat: hat(0), board: SKIS[G.n % 4], face: 1 }, t, G.n, 0.8);
+  } else {
+    // two skiers stopped side by side, looking out across the valley (away from the trail)
+    person(g, u, sx(G.x - 1.6 * G.side), sy(G.y), { coat: c(0), hat: hat(0), skis: SKIS[G.n % 4], face: 1 }, t, G.n, 0.8);
+    person(g, u, sx(G.x + 1.6 * G.side), sy(G.y + 0.6), { coat: c(1), hat: hat(1), skis: SKIS[(G.n + 1) % 4], face: 1, arms: 0.35 + 0.1 * Math.sin(t) }, t, G.n + 1, 0.8);
+  }
+}
+
+// D2: cloud shadows drifting over a sunny slope: soft blue-grey shapes two or three gates long,
+// anchored to the hill, sliding across it with the wind in about eight seconds. Drawn over the
+// snow and what lies flat on it, under everything standing (so nothing you could hit is dimmed).
+// every: 1 now and then (about one band in three), 0.5 rare.
+export const CLOUDS = { band: 220, share: 0.45, speed: 16, shade: 0.2, gap: 70 };
+export function drawClouds(g, w, h, u, S, top, bottom, sx, sy, t, every, wx) {
+  const C = CLOUDS, dir = wx < 0 ? -1 : 1, seed = ((S.seed | 0) % 89) + (S.course || 0) * 1.9;
+  for (let j = Math.floor((top - 120) / C.band); j <= Math.floor((bottom + 120) / C.band); j++) {
+    if (hash(j * 3.7 + seed) > C.share * every) continue;
+    const yc = j * C.band + C.band * (0.25 + 0.5 * hash(j * 1.3 + seed)), ry = 30 + 18 * hash(j * 2.9 + seed), rx = 38 + 22 * hash(j * 5.1 + seed);
+    if (yc + ry * 1.4 < top || yc - ry * 1.4 > bottom) continue;
+    // across and back off the slope, round and round: in view about a third of the time
+    const lap = 100 + rx * 2 + C.gap, pos = ((t * C.speed * (0.8 + 0.4 * hash(j + seed)) + hash(j * 7.3 + seed) * lap) % lap) - rx;
+    const xc = dir > 0 ? pos - 90 : 100 - pos + 90;
+    if (xc + rx * 1.3 < 0 || xc - rx * 1.3 > 100) continue;
+    for (let i = 0; i < 4; i++) {
+      const lx = xc + (hash(j * 9.1 + i) - 0.5) * rx, ly = yc + (hash(j * 4.3 + i * 2) - 0.5) * ry, r = (0.55 + 0.35 * hash(j + i * 3.3)) * Math.max(rx, ry);
+      const gr = g.createRadialGradient(sx(lx), sy(ly), 0, sx(lx), sy(ly), r * u);
+      gr.addColorStop(0, `rgba(70,92,125,${C.shade * 0.6})`); gr.addColorStop(0.6, `rgba(70,92,125,${C.shade * 0.5})`); gr.addColorStop(1, 'rgba(70,92,125,0)');
+      g.fillStyle = gr; g.fillRect(sx(lx) - r * u, sy(ly) - r * u, 2 * r * u, 2 * r * u);
     }
   }
 }

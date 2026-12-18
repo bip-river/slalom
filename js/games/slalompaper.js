@@ -69,7 +69,7 @@ export function foot(g, u, r, tall, sh = SUN) {
 //
 // The flags: a tapering pennant on a shaded pole with a plastic hinge, snow kicked up round its
 // foot, folds in the cloth (painted, 2026-12-14). wind: how much the cloth ripples.
-export const FLAG = { wind: 1 };
+export const FLAG = { wind: 1, blow: null };
 export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = false, flap = 0, limp = 0) {
   g.globalAlpha = fade;
   const H = tall ? 7.4 : 5.6, F = tall ? 5.2 : 3.4;
@@ -110,8 +110,11 @@ export function pole(g, u, color, dir, fade, t = 0, n = 0, tilt = null, tall = f
   // the flag: a panel of cloth, rippling when there's wind
   // flap: 1 just after a skier went under the cloth, falling to 0
   // limp: 0 to 1, the cloth hanging slack down the pole (a missed gate)
-  const wind = (LIFE.wind ? FLAG.wind : 0) * (1 - limp), wave = wind * Math.sin(t * 7 + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * 7 + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
-  const reach = 1 - limp * 0.8, sag = limp * 3.2;
+  // (FLAG.blow: the run's one wind across the slope, REAL.wind: stronger, it ripples faster and
+  // a flag streaming downwind reaches out further than one held against it)
+  const bl = FLAG.blow, bk = bl == null ? 1 : 0.45 + 0.65 * Math.min(1.6, Math.abs(bl)), fq = bl == null ? 7 : 5 + 3.5 * Math.min(1.6, Math.abs(bl));
+  const wind = (LIFE.wind ? FLAG.wind * bk : 0) * (1 - limp), wave = wind * Math.sin(t * fq + n) * 0.45 + flap * Math.sin(t * 24) * 1.3, wave2 = wind * Math.sin(t * fq + n + 1.7) * 0.35 + flap * Math.sin(t * 24 + 1.4) * 1.1;
+  const reach = (1 - limp * 0.8) * (bl == null ? 1 : 1 + 0.14 * Math.max(-1.2, Math.min(1.2, bl * dir)) * (1 - limp)), sag = limp * 3.2;
   const cloth = () => {
     g.moveTo(0, -H * u);
     g.quadraticCurveTo(dir * F * 0.5 * reach * u, (-H - 0.3 + wave + sag * 0.5) * u, dir * F * reach * u, (-H + 0.9 + wave2 + sag) * u);

@@ -35,7 +35,7 @@ export const REAL_V1 = {
   start: { on: false },
   crowd: { on: false, level: 1 },
   panels: { on: false },
-  people: { on: false, every: 260, from: 40, fade: 700 },
+  people: { on: false, every: 12, from: 3, fade: 400 },
   sun: { on: false, swing: true },
   clouds: { on: false, every: 1 },
   wind: { on: false, k: 1 },
@@ -132,43 +132,53 @@ export function skidStep(S, ask, carve, dt, ev) {
 export const scrubOf = (S, base) => (REAL.skid.on ? base + (REAL.skid.scrub - base) * calmAt(S, S.y) : base);
 
 // ---------- the sun ----------
-// Where the sun is, 0 (rising) to 1 (setting), or null at night. Open hill: the day going round;
-// a course: its own hour, from its number (dawn and dusk courses keep theirs).
+// Where the sun is, 0 (rising) to 1 (setting), or null when it's down. Open hill: the day going
+// round (dayPos, from first light to the end of dusk); a course: its own hour from its number
+// (First Light low in the east, the dusk courses low in the west).
 export function sunPhase(S, dayPos) {
-  if (S.mode === 'open' && dayPos != null) return dayPos;
+  if (S.mode === 'open') return dayPos;
+  if (S.light === 'dawn') return 0.04;
+  if (S.light === 'dusk' || S.light === 'nightfall') return 0.95;
+  if (S.light === 'night') return null;
   const n = S.mode === 'course' ? S.course : (S.seed | 0);
   return 0.18 + 0.64 * hash(n * 3.17 + 5);
 }
-// A shadow's way ({ a, k, alpha }, as slalompaper.SUN) for a sun at phase u: long and from the low
-// east at first, short at noon, long again at evening; it swings from down-left to down-right.
+// A shadow's way ({ a, k, alpha }, as slalompaper.SUN: a 0 straight down the hill, + toward the
+// right) for a sun at phase u: long from the low sun early and late, short at noon; with swing it
+// turns from down-left in the morning to down-right in the evening, never up the hill. In steps
+// (each sprite bakes its shadow once per step, and keeps a few).
+export const SUN_STEPS = 12;
 export function sunShadow(u, base) {
   const S = REAL.sun;
-  if (!S.on) return base;
-  const q = Math.round(clamp(u, 0, 1) * 24) / 24;   // (in steps: each is baked once per sprite)
-  const noon = Math.abs(q - 0.5) * 2;               // 0 at noon, 1 at the ends of the day
-  const a = S.swing ? -0.45 + 1.5 * q : base.a;
-  const k = 0.7 + 1.35 * noon * noon;
-  return { a: Math.round(a * 1000) / 1000, k: Math.round(k * 1000) / 1000, alpha: base.alpha * (0.85 + 0.15 * noon) };
+  if (!S.on || u == null) return base;
+  const q = Math.round(clamp(u, 0, 1) * SUN_STEPS) / SUN_STEPS;
+  const low = Math.abs(q - 0.5) * 2;               // 0 at noon, 1 at the ends of the day
+  const a = S.swing ? -0.5 + 1.55 * q : base.a;
+  const k = 0.75 + 1.3 * low * low;
+  return { a: Math.round(a * 1000) / 1000, k: Math.round(k * 1000) / 1000, alpha: base.alpha };
 }
 
 // ---------- the wind ----------
-// One wind for a run: which way it blows across the slope (-1 from the right, 1 from the left),
-// how strong (0..1), and a gust now and then that comes down the hill. Squalls blow harder.
-export function windOf(S, t = S.time || 0, gust = 0) {
+// One wind for the run (REAL.wind): flags, the finish banner, falling snow and her breath all go
+// the same way. x: across the slope, + blowing toward the right of the screen (about -1.6..1.6);
+// gust: 0..1, a gust that strengthens all of them together. It swings slowly and changes side now
+// and then. k: how strong (Subtle 1, Clear 1.6).
+const vn = (t, seed) => { const i = Math.floor(t), f = t - i, a = hash(i * 1.31 + seed), b = hash((i + 1) * 1.31 + seed); return a + (b - a) * smooth(f); };
+export function windOf(S, t = S.time || 0) {
   if (!REAL.wind.on) return null;
-  const n = (S.seed | 0) * 1.37 + (S.course || 0) * 2.1;
-  const dir = hash(n + 7) < 0.5 ? -1 : 1, base = 0.25 + 0.5 * hash(n + 11);
-  const g = Math.max(0, Math.sin(t * 0.37 + hash(n) * 6) * Math.sin(t * 0.11 + 1.3)) ** 3;
-  const k = clamp((base + 0.6 * g) * REAL.wind.k + Math.abs(gust), 0, 1.6);
-  return { dir: gust ? Math.sign(gust) || dir : dir, k, gust: g };
+  const seed = ((S.seed | 0) % 97) + (S.course || 0) * 3.7 + 0.5;
+  const base = (vn(t / 11, seed) - 0.45) * 2;
+  const gust = smooth(clamp((vn(t / 3.4, seed + 9) - 0.68) / 0.18, 0, 1));
+  const dir = Math.sign(base) || 1;
+  return { x: REAL.wind.k * (base + dir * 0.9 * gust), gust };
 }
 
 // ---------- the Open hill's other skiers ----------
-// One group every `every` gates or so, off to one side, never within 14 units of her line, and
-// rarer the higher she goes (fade: by this gate, none).
-export function peopleAt(S, n) {
+// The chance a group stands off to the side by gate n (Rare: about one in `every` gates; twice
+// that near a lift station), none before gate `from`, fewer the higher she goes, none by `fade`.
+export function peopleAt(S, n, nearLift = false) {
   const P = REAL.people;
   if (!P.on || S.mode !== 'open' || n < P.from) return 0;
-  const left = clamp(1 - n / P.fade, 0, 1);
-  return left;
+  const left = clamp(1 - (n - P.from) / (P.fade - P.from), 0, 1);
+  return (nearLift ? 2 : 1) / P.every * left;
 }

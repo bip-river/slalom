@@ -14,7 +14,7 @@ import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
 import * as RA from './slalomrealart.js';
-import { REAL, pitchAt } from './slalomreal.js';
+import { REAL, pitchAt, peopleAt, sunPhase, sunShadow, windOf } from './slalomreal.js';
 import { job, need, pending, nearTo } from './slalomwork.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
@@ -26,7 +26,7 @@ const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierS
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
 import { LIFE, drawSnow, breathStep, drawBreath } from './slalomlife.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM, dayN } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM, dayN, OPEN_DAY } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -782,11 +782,23 @@ export const setLight = o => Object.assign(LIGHT, o);
 const darkOf = (S, o) => S.light === 'cycle' ? Math.max(0, ((S.dark || 0) - 0.5) * 2) : S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
 // the Open hill's day (OPEN_DAY): 0 day, 0.5 dusk, 1 night
 const duskOf = S => (S.light === 'cycle' ? S.dark || 0 : 0);
+// Where the sun is now (REAL.sun), as a shadow's way; base: the shadow as it was (its strength kept).
+// The Open hill: from first light (0) through the day to the end of dusk (1).
+function sunNow(S, base) {
+  if (!REAL.sun.on) return base;
+  let u = null;
+  if (S.mode === 'open' && S.light === 'cycle') {
+    const D = OPEN_DAY, len = D.glow + D.day + D.dusk + D.night + D.predawn, p = ((dayN(S) % len) + len) % len;
+    u = p < D.glow + D.day + D.dusk ? p / (D.glow + D.day + D.dusk) : 0;
+  } else u = sunPhase(S);
+  return sunShadow(u, base);
+}
 // Where the shadow of a thing at (x, y) falls: a list, one per light that reaches it.
+// (REAL.sun: by day the sun moves, so the shadows turn and stretch with the hour: sunNow)
 function shadowsAt(S, o, x, y) {
-  if (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3))) return P.SUN;
-  if (S.light === 'dawn' || (S.light === 'cycle' && !S.dark)) return { a: 0.95, k: 1.9, alpha: 0.9 };
-  if (S.light === 'dusk' || (S.light === 'cycle' && S.dark <= 0.5)) return { a: 1.05, k: 2.1, alpha: 0.75 };
+  if (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3))) return sunNow(S, P.SUN);
+  if (S.light === 'dawn' || (S.light === 'cycle' && !S.dark)) return sunNow(S, { a: 0.95, k: 1.9, alpha: 0.9 });
+  if (S.light === 'dusk' || (S.light === 'cycle' && S.dark <= 0.5)) return sunNow(S, { a: 1.05, k: 2.1, alpha: 0.75 });
   const k = darkOf(S, o), out = [];
   if (k < 1) out.push({ a: 1.05, k: 2.1, alpha: 0.75 * (1 - k) });
   // the lamp: shadows thrown away from the skier, longer the further off, gone past its reach
@@ -1048,6 +1060,7 @@ export function drawScene(g, view, S, o) {
   const bottom = top + h / u;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   P.setDpr(dpr);
+  { const W = windOf(S, S.time || 0); P.FLAG.blow = W ? W.x : null; }   // the run's one wind (REAL.wind)
   P.lifeStep(S, S.obs.filter(t => Math.abs(t.y - S.y) < 4), under(S));
   // a gust shakes snow off the trees it crosses (a little motion, Jack's pick)
   if (S.gusts && S.gusts.length && !S.ended && P.LIFE.shake && !o.calm) {
@@ -1234,6 +1247,23 @@ export function drawScene(g, view, S, o) {
   const things = [];
   if (company) for (const v of CO.things(S, sx, sy, u, top, bottom)) things.push(v);
   const night = darkOf(S, o);
+  // cloud shadows drifting over a sunny slope (REAL.clouds)
+  if (REAL.clouds.on && !night && (!S.light || (S.light === 'cycle' && !S.dark && !(S.dawn > 0.3)))) {
+    const W = windOf(S, S.time || 0);
+    RA.drawClouds(g, w, view.h, u, S, top, bottom, sx, sy, S.time || 0, REAL.clouds.every, W ? W.x : 1);
+  }
+  // the Open hill's other skiers and riders, now and then (REAL.people): by day, never with a grizzly about
+  if (REAL.people.on && S.mode === 'open' && !night && !S.bear) {
+    const clear = (x, y0, y1) => !S.obs.some(t => t.y > y0 - 4 && t.y < y1 + 4 && Math.abs(t.x - x) < 8) && !(S.patches || []).some(p => Math.abs(p.y - (y0 + y1) / 2) < (p.ry || 10) + 10) &&
+      ![S.ridges, S.cornices, S.crests, S.ponds, S.creeks].some(a => (a || []).some(r => (r.y0 ?? r.y - 20) < y1 + 15 && (r.y1 ?? r.y + 20) > y0 - 15)) && !(S.lifts || []).some(l => [l.top, l.bottom].some(e => e != null && Math.abs(e - y0) < 25));
+    const nearLift = q => (S.lifts || []).some(l => [l.top, l.bottom].some(e => e != null && Math.abs(e - q.y) < 70));
+    for (let i = 0; i < S.gates.length; i++) {
+      const q = S.gates[i];
+      if (q.y < top - 30 || q.y > bottom + 20) continue;
+      const G = RA.peopleNear(S, S.gates, i, q => peopleAt(S, q.n || i, nearLift(q)), clear);
+      if (G && G.y > top - 16 && G.y < bottom + 6) things.push({ y: G.y + (G.kind === 'school' ? 12 : 0), real: gg => RA.drawGroup(gg, u, sx, sy, G, S.time || 0) });
+    }
+  }
   for (const it of visits) for (const v of VA.standing(S, it, u, sx, sy, top, bottom, !!o.calm, night)) things.push(v.tree ? { y: v.y, t: stashTree(v.tree) } : v.bonus ? { y: v.y, bonus: v.bonus } : { y: v.y, visit: v });
   if (S.bear && S.bear.y > top - 10 && S.bear.y < bottom + 10) things.push({ y: S.bear.y, bear: S.bear });
   // (a small tree bent flat under her is drawn under her as she goes over it; so is the thing she fell
@@ -1279,6 +1309,8 @@ export function drawScene(g, view, S, o) {
     } else if (it.bear) {
       g.translate(sx(it.bear.x), sy(it.bear.y));
       BR.drawBear(g, u, it.bear, S.time, wakeOf(S, it.bear), !!o.calm, crouchOf(S, it.bear), leapOf(S, it.bear));
+    } else if (it.real) {
+      it.real(g);
     } else if (it.station) {
       g.translate(sx(WIDE_ / 2), sy(it.y));
       LF.drawStation(g, u * 1.3, P.LIFT.scale, it.station, it.l.look, it.station === 'top' ? it.l.work : it.l.look.up, dpr);
