@@ -20,6 +20,7 @@ export const SHARP = {
   late: 0.08,      // share of a run's frames that came late, to drop to SHARP.low
   smooth: 0.02,    // under this, a run at SHARP.low counts as smooth
   frames: 240,     // a run needs this many frames to judge (4 s at 60 Hz)
+  gap: 25,         // ms: a gap longer than this is a late frame (1.5 frames at 60 a second)
   retry: 20,       // smooth runs at SHARP.low before trying full sharpness again
   most: 160,       // the longest that wait grows to
 };
@@ -37,26 +38,30 @@ export function sharpness(dev = screen()) {
 }
 export const lowered = () => SHARP.on && !!state().low && Math.min(SHARP.top, screen()) > SHARP.low;
 
-// one run's frames: the gaps between them (ms)
-let gaps = [], lastT = 0;
-export function frame(now) {
-  if (lastT && now > lastT) gaps.push(now - lastT);
+// one run's frames: the gaps between them and the time drawing each (ms)
+let gaps = [], draws = [], lastT = 0;
+export function frame(now, draw = 0) {
+  if (lastT && now > lastT) { gaps.push(now - lastT); draws.push(draw); }
   lastT = now;
 }
 export const pause = () => { lastT = 0; };
 
-// late frames as a share of all, against the screen's usual gap (as the frame meter counts them)
-export function lateShare(g) {
-  if (!g.length) return 0;
-  const s = [...g].sort((a, b) => a - b), usual = s[Math.floor(s.length / 2)];
-  return g.filter(x => x > usual * 1.5).length / g.length;
-}
+const at = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+// How far behind a run's frames were: the share of gaps over SHARP.gap, a frame missed at 60 a
+// second. (Measured against the run's own usual gap, a phone slow on every frame would never
+// count as late, and that's the phone this is for. In Low Power Mode Safari draws 30 a second,
+// so every frame counts and the slope draws at 2×, which saves power too.)
+export const lateShare = g => (g.length ? g.filter(x => x > SHARP.gap).length / g.length : 0);
+
+// the last run judged, for Details and checks
+export let judged = null;
 
 // The run is over (finished, or left for another): judge it. True when the sharpness changed,
 // so the canvas wants fitting again.
 export function settle(dev = screen()) {
-  const g = gaps;
-  gaps = []; lastT = 0;
+  const g = gaps, d = draws;
+  gaps = []; draws = []; lastT = 0;
+  if (g.length) judged = { frames: g.length, late: Math.round(lateShare(g) * 100) / 100, quick: Math.round(at(g, 0.1)), usual: Math.round(at(g, 0.5)), draw: d.length ? Math.round(at(d, 0.5)) : 0 };
   if (!SHARP.on || Math.min(SHARP.top, dev) <= SHARP.low || g.length < SHARP.frames) return false;
   const st = state(), late = lateShare(g);
   if (!st.low) {
@@ -74,4 +79,4 @@ export function settle(dev = screen()) {
 }
 
 // for tests
-export function resetSharp() { store.del(KEY); mem = null; gaps = []; lastT = 0; }
+export function resetSharp() { store.del(KEY); mem = null; gaps = []; draws = []; lastT = 0; }

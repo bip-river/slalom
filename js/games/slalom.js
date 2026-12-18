@@ -1048,7 +1048,7 @@ export default class Slalom {
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
-    if (!this.loop.held) { afterFrame(performance.now() - t0); sharpFrame(t0); } else sharpPause();
+    if (!this.loop.held) { const dt = performance.now() - t0; afterFrame(dt); sharpFrame(t0, dt); } else sharpPause();
   }
 
   // ----- hint, menu, keys -----

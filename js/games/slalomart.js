@@ -773,7 +773,7 @@ function kicker(g, u, r) {
 // sun at dawn and dusk, the lamp at night); a golden dawn with the sun where the shadows say it
 // is. reach: how far the beam throws. lantern: how wide each lantern's pool of light is.
 // dark: how dark night is.
-export const LIGHT = { reach: 1, lantern: 1.2, dark: 1 };
+export const LIGHT = { reach: 1, lantern: 1.2, dark: 1, res: 1 };   // res: the dark's own pixels a point (see lights())
 export const setLight = o => Object.assign(LIGHT, o);
 // How dark it is here, 0 (day) to 1 (night). Dusk is 0 in the shading but counts as half dark.
 const darkOf = (S, o) => S.light === 'cycle' ? Math.max(0, ((S.dark || 0) - 0.5) * 2) : S.light === 'nightfall' ? Math.max(0, Math.min(1, (o.y / (S.finish || 1) - 0.2) / 0.5)) : S.light === 'night' ? 1 : 0;
@@ -922,10 +922,14 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
   const lampOnly = S.sig === 'lamp';
   if (!shade && typeof document !== 'undefined') shade = document.createElement('canvas');
   if (!shade) return;
-  if (shade.width !== Math.round(w * dpr) || shade.height !== Math.round(h * dpr)) { shade.width = Math.round(w * dpr); shade.height = Math.round(h * dpr); }
+  // (performance, 2026-12-18) the dark is all soft light and shadow, so it's painted at
+  // LIGHT.res pixels a point, not the screen's 2 or 3, and stretched over the slope: a ninth of
+  // the painting on a 3× phone, and no edge in it sharp enough to tell
+  const res = Math.min(dpr, LIGHT.res || dpr), SW = Math.round(w * res), SH = Math.round(h * res);
+  if (shade.width !== SW || shade.height !== SH) { shade.width = SW; shade.height = SH; }
   const d = shade.getContext('2d');
-  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, shade.width, shade.height);
-  d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, SW, SH);
+  d.setTransform(res, 0, 0, res, 0, 0);
   const sky = d.createLinearGradient(0, 0, 0, h);
   const c = (a, b) => a.map((v, i) => i < 3 ? Math.round(mix(v, b[i])) : mix(v, b[i]).toFixed(3)).join(',');
   const dk = a => Math.min(0.96, a * LIGHT.dark);
@@ -956,7 +960,7 @@ function lights(g, view, S, o, sx, sy, u, top, bottom) {
     else hole(sx(p.x), sy(p.y), p.r * u, p.a * mix(0.75, 1));
   }
   d.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.drawImage(shade, 0, 0, Math.round(w * dpr), Math.round(h * dpr)); g.restore();
   if (NIGHT_SEE.on && !lampOnly) nightGlints(g, S, sx, sy, u, w, top, bottom, fade * Math.max(0.35, k));
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = fade;
   for (const p of more) if (p.glow) {

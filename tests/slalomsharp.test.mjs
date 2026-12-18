@@ -5,9 +5,11 @@ import { SHARP, sharpness, frame, settle, lateShare, resetSharp } from '../js/ga
 
 const run = (gap, lateEvery = 0, n = 300) => { let t = 1000; for (let i = 0; i < n; i++) { t += lateEvery && i % lateEvery === 0 ? gap * 3 : gap; frame(t); } };
 
-test('late share counts gaps over 1.5x the usual', () => {
+test('late share counts gaps that miss 60 a second by half a frame', () => {
   assert.equal(lateShare([16, 16, 16, 40]), 0.25);
   assert.equal(lateShare([]), 0);
+  assert.equal(lateShare([33, 33, 34, 33]), 1);     // steady at 30: every frame late
+  assert.equal(lateShare([8, 9, 8, 17]), 0);        // 120 Hz dropping to 60 now and then: fine
 });
 
 test('a 3x screen drops to 2x after a late run and tries 3x again after smooth runs', () => {
