@@ -27,7 +27,9 @@ const ENDS = { win: app('success'), over: app('error'), invalid: app('warning') 
 export const FEEL = {
   // count, countgo: the count-in after Retry (3, 2, 1, then GO; Jack, 2026-12-15). Today they
   // tick only where a phone can vibrate on its own (Android), not on an iPhone with no thumb down.
-  slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy'), count: app('light'), countgo: app('medium') },
+  slalom: { ...ENDS, gate: app('light'), skijump: app('medium'), spill: app('heavy'), count: app('light'), countgo: app('medium'),
+    // animal: a Free ride's company comes, or its fox comes back (Jack, 2026-12-17)
+    animal: app('light') },
 };
 
 // The sounds felt today in a game: the ones a web page can tick for.

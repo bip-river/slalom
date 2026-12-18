@@ -12,8 +12,9 @@ import * as K from './slalomkit.js';
 import * as LF from './slalomlift.js';
 import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
+import * as CO from './slalomcompany.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
-import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOn } from './slalomwild.js';
+import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
 export { GROUND, setGround } from './slalomsnow.js';
 import { drawSkier, skierStep, skierState } from './slalomskier.js';
 // each run keeps its own skier's motion (the start card's little run is a run of its own)
@@ -22,7 +23,7 @@ const motionOf = S => { let m = MOTION.get(S); if (!m) MOTION.set(S, (m = skierS
 export { SKIER, setSkier } from './slalomskier.js';
 import { SKIER } from './slalomskier.js';
 import { LIFE, drawSnow, breathStep, drawBreath } from './slalomlife.js';
-import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM } from './slalom.js';
+import { FALL, TUNE, hitRadius, under, ICE, MOGULS, BERM, BANKS, BANKS_MORE, bankAt, FORKS, CHUTE, JUMPS, LANDED, BONUS, MISS_FOR, PENALTY, timed, creekY, corniceY, WALL, onWall, FLATS, onFlat, SLUSH, onSlush, POND, pondAt, skied, GUST, gustAt, WELLS, wellOf, wellsOn, passed, inPatch, blobReach, blobPts, groomAt, pisteMid, likeOf, NATURE, GROOM, dayN } from './slalom.js';
 export { MOGULS, setMoguls } from './slalom.js';
 export { EDGES, setEdges } from './slalomedges.js';
 export { CREST, setCrest } from './slalomcrest.js';
@@ -1147,8 +1148,12 @@ export function drawScene(g, view, S, o) {
     VA.drawGround(g, u, S, it, sx, sy, top, bottom, !!o.calm);
     if (it.kind === 'stash') for (const t of it.trees) if (t.y > top - 6 && t.y < bottom + 12) { g.save(); g.translate(sx(t.x), sy(t.y)); TR.drawShadow(g, u, S, stashTree(t), 1.3, shadowsAt(S, o, t.x, t.y), dpr); P.foot(g, u, t.r, 8, []); g.restore(); }
   }
+  // a Free ride's little things off her line, and the company's prints (slalomcompany.js)
+  const company = CO.companyOn(S);
+  if (company) CO.drawGround(g, S, sx, sy, u, top, bottom, !!o.calm);
   // everything standing on the snow, far to near
   const things = [];
+  if (company) for (const v of CO.things(S, sx, sy, u, top, bottom)) things.push(v);
   const night = darkOf(S, o);
   for (const it of visits) for (const v of VA.standing(S, it, u, sx, sy, top, bottom, !!o.calm, night)) things.push(v.tree ? { y: v.y, t: stashTree(v.tree) } : v.bonus ? { y: v.y, bonus: v.bonus } : { y: v.y, visit: v });
   if (S.bear && S.bear.y > top - 10 && S.bear.y < bottom + 10) things.push({ y: S.bear.y, bear: S.bear });
@@ -1350,6 +1355,8 @@ export function drawScene(g, view, S, o) {
   }
   // ptarmigan put up, in the air over everything
   for (const it of visits) if (it.kind === 'birds' && it.state === 'up') VA.drawFlying(g, u, S, it, sx, sy, !!o.calm);
+  // a Free ride's owl and ravens
+  if (company) CO.drawAir(g, S, sx, sy, u, top, bottom);
   // a whiteout: the hill white ahead of you (the Open hill's cloud)
   if (S.fogs && S.fogs.length) {
     const fk = fogAt(S, o.y);
@@ -1370,8 +1377,18 @@ export function drawScene(g, view, S, o) {
     C.veil(g, u, c, sx, sy, w, C.hideOf(c, o.y));
   }
   if (S.light) lights(g, view, S, o, sx, sy, u, top, bottom);
+  // the company's moonlit look over the night's shade
+  if (company) CO.drawMoon(g, S, sx, sy, u, top, bottom);
   // the northern lights, on some Open hill nights
-  if (S.mode === 'open' && S.light === 'cycle' && S.dark > 0.5 && S.gates[S.next] && auroraOn(S, S.gates[S.next].n)) BR.drawAurora(g, w, view.h, Math.min(1, (S.dark - 0.5) * 2) * (o.calm ? 0.6 : 1), o.calm ? 0 : S.time, S.seed % 97);
+  // (tonight's display, if any, where you are in the night: slalomwild.js; how bright it is eases
+  // from gate to gate)
+  if (S.mode === 'open' && S.light === 'cycle' && S.dark > 0.5) {
+    const D = auroraOf(S, dayN(S)), A = S.aurora || (S.aurora = { k: 0, act: 0, t: S.time });
+    const e = Math.min(1, Math.max(0, S.time - A.t) * 0.6); A.t = S.time;
+    A.k += ((D ? D.k : 0) - A.k) * (o.calm ? 1 : e); A.act += ((D ? D.act : 0) - A.act) * (o.calm ? 1 : e);
+    if (D) A.kind = D.kind, A.seed = D.seed;
+    if (A.k > 0.01 && A.kind) BR.drawAurora(g, w, view.h, Math.min(1, (S.dark - 0.5) * 2) * (o.calm ? 0.6 : 1), o.calm ? 0 : S.time, A);
+  }
 
   // falling snow, coming and going (slalomlife.js): over everything on the hill, under the strip
   if (LIFE.snow.weather !== 'off') drawSnow(g, view, S, top, lit, !!o.calm);
