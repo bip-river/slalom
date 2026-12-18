@@ -1495,7 +1495,11 @@ function nextOf(T, H) {
 // a flush's last gate learning it's last) with the marks skiing left on the old one (old: a gate
 // made, a ramp used, a tree hit) carried over; what the setter has already forgotten (behind cut)
 // stays as it was.
-const MARKS = ['state', 'at', 'hit', 'flap', 'used', 'top', 'topNear'];
+// (bend, a sapling bent under her: until 0.30.0 it wasn't kept, so laying a stretch out again took
+// it off the tree she'd just bent while the snow it sheds still pointed at it, and the next frame's
+// drawing stopped the game (Jack, Open hill Free ride, 2026-12-18). hopped, sunk, shook and spilt
+// are kept for the same reason: each says something already happened there.)
+const MARKS = ['state', 'at', 'hit', 'flap', 'used', 'top', 'topNear', 'bend', 'hopped', 'sunk', 'shook', 'spilt'];
 const keyOf2 = (kk, q) => (kk === 'gates' ? 'n' + q.n : (q.kind || '') + '|' + q.x + '|' + startOf(q));
 function lookMerge(kk, old, fresh, cut = -Infinity) {
   const by = new Map((old || []).map(q => [keyOf2(kk, q), q]));

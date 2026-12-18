@@ -11,6 +11,7 @@
 //     bpm: 108,                // optional: beats a minute, a number or a function giving one
 //     onHold(why) {},          // optional: the loop stopped itself or was stopped
 //     onGo() {},               // optional: the loop started
+//     onError(e) {},           // optional: a tick or a drawing threw (the loop carries on)
 //   });
 //
 //   loop.go()         start, or carry on (call it from a tap: see tapToGo below)
@@ -100,12 +101,21 @@ export function realtime(opts = {}) {
     if (covered()) { loop.hold('menu'); return; }
     const real = last ? (t - last) / 1000 : 0;
     last = t;
-    clock.advance(real, opts.tick, opts.beat);
+    // A step or a drawing that throws no longer stops the loop: through Slalom 0.30.0 one error
+    // left the screen frozen for good, and a saved run brought the same error back after a reload.
+    try { clock.advance(real, opts.tick, opts.beat); } catch (e) { fault(e); }
     if (dead || held) return;                    // a tick may end the game or hold it
     const t0 = performance.now();
-    if (opts.draw) opts.draw(clock.alpha, clock.time);
+    try { if (opts.draw) opts.draw(clock.alpha, clock.time); } catch (e) { fault(e); }
     meter.frame(real * 1000, performance.now() - t0);
     raf = requestAnimationFrame(frame);
+  };
+  // (each different error said once, for whoever is looking at the console; opts.onError hears every one)
+  const said = new Set();
+  const fault = e => {
+    const k = String(e && e.stack || e);
+    if (!said.has(k) && said.size < 20) { said.add(k); console.error('realtime: a frame failed and the game went on', e); }
+    if (opts.onError) try { opts.onError(e); } catch { /* nothing more to do */ }
   };
   const away = () => { if (typeof document === 'undefined' || document.hidden) loop.hold('away'); };
   const gone = () => loop.hold('away');
