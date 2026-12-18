@@ -80,6 +80,17 @@ export * from './slalompractice.js';
 // then `rest` s before the next. Measured on ten courses' good runs: about one bite every 1.5 to 20 s.
 export const EDGE_BITE = { k: 2.5, floor: 120, hold: 0.1, rest: 3, avg: 4, speed: 20, turn: 0.15, vary: 0.06, soft: 0.15 };
 
+// dusk and night courses: the frame and the start card go dark
+export const darkOf = S => !!S && (/^(dusk|night|nightfall)$/.test(S.light || '') || (S.light === 'cycle' && S.dark >= 0.25));
+const X_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+
+// TIDY.fin 'short': the finish card's title on one line, a size smaller at a time until it fits
+function fitTitle(node) {
+  const h = node && node.closest && node.closest('.dialog') && node.closest('.dialog').querySelector('h2');
+  if (!h) return;
+  for (let px = parseFloat(getComputedStyle(h).fontSize); h.scrollWidth > h.clientWidth && px > 12; px -= 0.5) h.style.fontSize = px - 0.5 + 'px';
+}
+
 export function goButton(node) {
   const i = node && node.querySelector('i');
   if (!i || i.classList.contains('sl-go')) return i;
@@ -109,6 +120,8 @@ const OPEN_MODES = [
   [false, 'Scored', n => `Make as many gates as you can. ${n === 3 ? 'Three' : n} misses or falls end your run.`],
   [true, 'Free ride', () => 'No score. Ski as long as you like.'],
 ];
+// TIDY.open 'short' (Jack's 1a, 2026-12-18: the Open hill card was too busy): one short line a tile
+const OPEN_SHORT = { false: n => `${n === 3 ? 'Three' : n} misses or falls end it.`, true: () => 'No score, no end.' };
 
 export default class Slalom {
   constructor(ctx) {
@@ -320,8 +333,8 @@ export default class Slalom {
   }
 
   // What the banner says before a run: the course, and what is new on it.
-  intro() {
-    const S = this.S, s = statsOf(S.mode, S.course);
+  intro(S = this.S) {
+    const s = statsOf(S.mode, S.course);
     if (S.mode === 'open') {
       // (the mode tiles on its card say what each way means: Jack, 2026-12-18)
       return '';
@@ -329,6 +342,10 @@ export default class Slalom {
     const best = s.bestTime == null ? '' : ` Best ${fmtRun(s.bestTime)}.`;
     const feat = S.feat || [];
     if (S.mode === 'daily') {
+      // TIDY.daily 'short' (Jack's 3a, 2026-12-18): the run it plays like and its things; the date is
+      // today's, the gates are in the top bar, and yesterday and days skied are in Statistics
+      const things = feat.length ? `, with ${listOf(feat.map(f => FEATURES[f].name))}` : '';
+      if (TIDY.daily === 'short') return `Plays like ${RUNS[likeOf(S.day)]}${things}.${best}`;
       const more = dailyLine(s, S.day);
       return `${weekdayName(S.day)}, ${dateOf(S.day)}. Plays like ${RUNS[likeOf(S.day)]}: ${S.gates.length} gates, with ${listOf(feat.map(f => FEATURES[f].name))}.${best}${more ? ' ' + more : ''}`;
     }
@@ -368,8 +385,7 @@ export default class Slalom {
     return s.bestTime != null ? `Beat your best: ${fmtRun(s.bestTime)}` : '';
   }
   // The start card's own pieces: the new thing in a moving picture, and the goals.
-  introMore() {
-    const S = this.S;
+  introMore(S = this.S) {
     if (S.mode === 'open') return this.openCard();
     if (!timed(S)) return null;
     const box = el('div', { class: 'sl-start' });
@@ -434,6 +450,12 @@ export default class Slalom {
         this.segRow('sl-free sl-from', 'Start from', starts.map(([n, name]) => [n, n ? [`Gate ${n}`, name] : 'Top', v.from === n]), act.start)));
     }
     const L = st.goalLevel || 0, done = st.goalDone || [];
+    if (TIDY.open === 'short') {
+      // only the next goal you haven't met, as a course's card shows it
+      const g = openGoals(L).find(q => !done.includes(q.id));
+      if (g) box.append(el('p', { class: 'sl-goal' }, el('span', { class: 'sl-goal-k', text: 'Your goal' }), el('span', { class: 'sl-goal-v', text: g.text })));
+      return box;
+    }
     const list = el('ul', { class: 'sl-goallist' });
     for (const g of openGoals(L)) {
       const on = done.includes(g.id);
@@ -470,7 +492,7 @@ export default class Slalom {
     const row = el('div', { class: 'sl-modes', role: 'radiogroup', 'aria-label': 'How to ski the Open hill' });
     for (const [free, name, what] of OPEN_MODES) {
       const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(on === free) },
-        el('b', { text: name }), el('span', { text: what(CHANCES) }));
+        el('b', { text: name }), el('span', { text: (TIDY.open === 'short' ? OPEN_SHORT[free] : what)(CHANCES) }));
       b.addEventListener('click', e => { e.stopPropagation(); pick(free); });
       row.append(b);
     }
@@ -744,7 +766,7 @@ export default class Slalom {
   refresh() {
     const S = this.S;
     // dusk and night courses darken the frame too (css/theme.css), so the lamp stays the brightest thing
-    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', !!S && (/^(dusk|night|nightfall)$/.test(S.light || '') || (S.light === 'cycle' && S.dark >= 0.25)));
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', darkOf(S));
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
     this.hintState();
@@ -925,7 +947,7 @@ export default class Slalom {
         const bits = [];
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
-        bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun));
+        bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
         { const L = ladderOf(S, rec.stats); bits.push(TIDY.ladder === 'next' ? CARD.ladder(...nextRungs(L), fmtRun) : CARD.ladder(L.rungs, L.you, fmtRun)); }
         const at = atOf(rec.medal > 0 ? have : 0);
         // TIDY.marks 'fresh': a goal shows here only the run you win it
@@ -941,7 +963,8 @@ export default class Slalom {
         this.shell.dialog({
           title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,
-          text: [rec.challenge ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
+          // (TIDY.fin 'short': the ticked Challenge mark says it already)
+          text: [rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
           center: true,
           rows: [
             ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
@@ -956,6 +979,7 @@ export default class Slalom {
             ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
           ],
         });
+        if (TIDY.fin === 'short') fitTitle(node);
         return;
       } else {
         // the Open hill's end, calm like a course's: the score big, how it stands
@@ -1257,6 +1281,7 @@ export default class Slalom {
   }
 
   closeMap() {
+    this.closeMapCard();
     if (!this.mapEl) return;
     this.mapEl.remove();
     this.mapEl = null;
@@ -1269,6 +1294,7 @@ export default class Slalom {
     const mode = s.run === 'daily' ? 'daily' : s.run === 'open' ? 'open' : 'course', n = mode === 'course' ? s.id : this.course;
     if (!s.open) { this.shell.toast(`${lockWhy(s.run).replace(/ to open$/, '')} opens ${runWord(s.run)}.`); return; }
     const go = () => { this.closeMap(); this.setRun(mode, n); };
+    if (TIDY.mapcard === 'start') { this.mapStart(mode, n, s.name, go); return; }
     // the course's card: its picture, best and goals, and Go (which skips the start card: you've just seen it)
     const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
     const st = mode === 'open' ? stats.get('slalom-open') : statsOf(mode, n);
@@ -1291,6 +1317,39 @@ export default class Slalom {
         { label: 'Go', primary: true, onTap: () => { go(); if (this.S && !this.S.started) this.go(); } },
       ],
     });
+  }
+
+  // TIDY.mapcard 'start' (Jack, 2026-12-18: the Courses card was "too busy, it should look like the
+  // other start screens"): a course tapped in Courses gets the very start card the slope shows
+  // (its words, its picture, your one next goal, GO), over the map, dark on a night course, with a ✕
+  // to keep looking. A tap on the card or GO starts the run there, as on the slope.
+  mapStart(mode, n, name, go) {
+    this.closeMapCard();
+    const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
+    const card = el('div', { class: 'rt-banner sl-mapstart' + (darkOf(S) ? ' sl-dark' : ''), role: 'button' });
+    const text = S ? this.intro(S) : '', more = S ? this.introMore(S) : this.mapOpenBox();
+    card.append(el('b', { text: mode === 'course' ? name : nameOf(mode, n) }));
+    if (text) card.append(el('span', { text }));
+    if (more) card.append(el('div', { class: 'rt-more' }, more));
+    card.append(el('i', { text: 'Tap to go' }));
+    goButton(card);
+    const x = el('button', { class: 'sl-mapstart-x', type: 'button', 'aria-label': 'Close', html: X_ICON });
+    x.addEventListener('click', e => { e.stopPropagation(); this.closeMapCard(); });
+    card.append(x);
+    card.addEventListener('click', () => { this.closeMapCard(); go(); if (this.S && !this.S.started) this.go(); });
+    const scrim = el('div', { class: 'sl-mapscrim' }, card);
+    scrim.addEventListener('click', e => { if (e.target === scrim) this.closeMapCard(); });
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) scrim.addEventListener(t, e => e.stopPropagation(), { passive: true });
+    this.mapCardKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); this.closeMapCard(); } };
+    window.addEventListener('keydown', this.mapCardKey, true);
+    (this.mapEl || this.wrap).append(scrim);
+    this.mapCard = scrim;
+  }
+  closeMapCard() {
+    if (!this.mapCard) return;
+    this.mapCard.remove();
+    this.mapCard = null;
+    window.removeEventListener('keydown', this.mapCardKey, true);
   }
 
   pickCourse(r) {

@@ -372,7 +372,7 @@ const TIER = {
 // out behind it as it lands (burst), and its name stands under it. A medal you already had is
 // smaller and still. Each medal is a step up from the one below, and Diamond arrives in its own
 // velvet case, descending slowly.
-export function medalHero(m, fresh) {
+export function medalHero(m, fresh, quiet = false) {
   const jewel = m === 4;
   const T = TIER[m], at = atOf(fresh ? m : 0).medal;
   const big = fresh ? T.size : 60;
@@ -396,7 +396,7 @@ export function medalHero(m, fresh) {
   if (fresh) name.style.fontSize = T.name + 'px';
   box.append(stage, name);
   if (jewel && fresh) { const rule = el('div', 'sl-hrule'); rule.append(el('i')); box.append(rule); box.append(el('div', 'sl-hnew', 'Fast, with every gate and no falls')); }
-  else if (fresh) box.append(el('div', 'sl-hnew', m === 4 ? 'Fast, with every gate and no falls!' : 'New medal!'));
+  else if (fresh && !(quiet && m < 4)) box.append(el('div', 'sl-hnew', m === 4 ? 'Fast, with every gate and no falls!' : 'New medal!'));
   return box;
 }
 
@@ -463,9 +463,10 @@ function burst(m, size, T = TIER[m], jewel = false, at = CEREMONY_AT.medal) {
 
 // The finish card's top: the time big, how it compares with your best before this run, and the
 // medal you hold here as the card's medal.
-export function bigTime(time, prev, medal, fresh, fmt) {
+// quiet: no "New medal!" under a fresh medal (its name and the ceremony say it; TIDY.fin 'short')
+export function bigTime(time, prev, medal, fresh, fmt, quiet = false) {
   const box = el('div', 'sl-big');
-  if (medal) box.append(medalHero(medal, fresh));
+  if (medal) box.append(medalHero(medal, fresh, quiet));
   box.append(el('div', 'sl-time', fmt(time)));
   if (prev == null) box.append(el('div', 'sl-vs', say('firstHere')));
   else {
