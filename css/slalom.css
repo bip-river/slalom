@@ -278,3 +278,10 @@ html.sl-night .sl-pause { background: #16263acc; color: #e9eef2; }
 .sm-shut { display: flex; align-items: center; gap: 6px; margin: -2px 0 4px 2px; font-size: 13px; color: var(--ink-soft, #5b6874); }
 .sm-shut svg { flex: none; opacity: .75; }
 body.sl-mapped #status, body.sl-mapped #tools { display: none; }
+
+/* Hint holds the run (HINTS.button 'hold'): its card sits low and small, so the line stays in sight. */
+.sl-wrap .rt-banner.sl-hintcard { top: auto; bottom: 10px; transform: translateX(-50%); width: min(360px, calc(100% - 20px)); padding: 10px 14px 12px; gap: 4px; background: #f7f9fbe8; }
+.sl-wrap .rt-banner.sl-hintcard b { font-size: 14px; letter-spacing: .14em; }
+.sl-wrap .rt-banner.sl-hintcard span { font-size: 15px; line-height: 1.35; }
+.sl-wrap .rt-banner.sl-hintcard i.sl-go { min-height: 44px; margin-top: 4px; }
+html.sl-night .sl-wrap .rt-banner.sl-hintcard { background: #0f1a2bd6; }
