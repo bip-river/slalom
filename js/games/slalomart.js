@@ -738,11 +738,13 @@ function bankSpray(g, u, S) {
   g.restore();
 }
 
-// A bank counted (BANK_COUNT, slalomscore.js): where she was as it counted, a small white disc
-// with a tick pops up just out on the wall, rises a little and fades; a puff of snow bursts off
-// the skis there. Drawn by the run's clock, so a replay of the run shows them at the same moments.
+// A bank (or a fork, crest, zone, bridge or pond) counted (BANK_COUNT, slalomscore.js): a puff of
+// snow bursts off the skis where she was, and a tick badge pops up beside her, floats up and fades. Drawn by the run's clock, so a replay of the run shows them at the same moments.
 // (Called with the canvas at the skier, mx, my.)
-export const BANK_TICK = { life: 1.1, pop: 0.15, r: 2.1, out: 4, rise: 3, ink: '#2d5f86' };
+// (2026-12-18, Jack on his iPhone: "I'm not seeing any of those things". The first tick, a small
+// white disc left on the bank's wall, was white on white snow and fell behind her at once. Now it is
+// a solid badge that rides with her, beside and above her head, and floats up as it fades.)
+export const BANK_TICK = { life: 1.3, pop: 0.18, r: 3.4, out: 5.5, up: 7, rise: 4, ink: '#2d5f86', mark: '#ffffff' };
 function bankTicks(g, u, S, mx, my) {
   const T = BANK_TICK;
   for (const t of S.ticks) {
@@ -758,15 +760,16 @@ function bankTicks(g, u, S, mx, my) {
         g.beginPath(); g.arc(x0 + t.side * Math.cos(a) * d, y0 + Math.sin(a) * d * 0.8, (0.3 + 0.25 * hash(i + t.at)) * u, 0, 7); g.fill();
       }
     }
-    // the tick
-    const pop = Math.min(1, e / T.pop), k = 0.55 + 0.45 * (1 - (1 - pop) * (1 - pop)) + 0.12 * Math.sin(Math.min(1, e / (T.pop * 2)) * Math.PI);
-    const fade = e < T.life * 0.55 ? 1 : 1 - (e - T.life * 0.55) / (T.life * 0.45);
-    const x = x0 + t.side * T.out * u, y = y0 - (1.5 + T.rise * Math.min(1, e / T.life)) * u, r = T.r * u * k;
+    // the tick: a badge beside and above her (on the bank's side; to her right otherwise)
+    const pop = Math.min(1, e / T.pop), k = 0.55 + 0.45 * (1 - (1 - pop) * (1 - pop)) + 0.15 * Math.sin(Math.min(1, e / (T.pop * 2)) * Math.PI);
+    const fade = e < T.life * 0.6 ? 1 : 1 - (e - T.life * 0.6) / (T.life * 0.4);
+    const x = (t.side || 1) * T.out * u, y = -(T.up + T.rise * Math.min(1, e / T.life)) * u, r = T.r * u * k;
     g.save(); g.globalAlpha = Math.max(0, fade);
-    g.shadowColor = 'rgba(22,38,58,.35)'; g.shadowBlur = 0.8 * u; g.shadowOffsetY = 0.25 * u;
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.shadowColor = 'rgba(22,38,58,.4)'; g.shadowBlur = 1.2 * u; g.shadowOffsetY = 0.35 * u;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r * 1.16, 0, 7); g.fill();
     g.shadowColor = 'transparent';
-    g.strokeStyle = T.ink; g.lineWidth = 0.5 * u * k; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.fillStyle = T.ink; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = T.mark; g.lineWidth = 0.6 * u * k; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(x - 0.95 * r * 0.55, y + 0.05 * r); g.lineTo(x - 0.15 * r, y + 0.45 * r); g.lineTo(x + 0.55 * r, y - 0.45 * r); g.stroke();
     g.restore();
   }
@@ -1458,7 +1461,7 @@ export function drawScene(g, view, S, o) {
         }
         g.globalAlpha = 1;
       }
-      // a bank counted (BANK_COUNT): a tick pops up on its wall and snow puffs off the skis
+      // a bank counted (BANK_COUNT): a tick pops up beside her and snow puffs off the skis
       if (S.ticks && S.ticks.length) bankTicks(g, u, S, mx, my);
       const pw = pondAt(S, o.y);
       if (pw && S.down > 0 && S.fall && S.fall.what === 'pond') inPond(g, u, S, k * u);
