@@ -20,7 +20,7 @@
 
 import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
-import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf } from './slalomheart.js';
+import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, finaleLine } from './slalomheart.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
@@ -274,8 +274,10 @@ export default class Slalom {
     this.S.assist = assistSpeed();
     // a heart (slalomheart.js): the one fox, if this course has a meeting; her best run as an old track
     heartPlan(this.S, this.heartForce || null); this.heartForce = null;
+    const finishedN = HEART.hill.on || HEART.pal.on ? Array.from({ length: lastCourse() }, (_, i) => statsOf('course', i + 1).won > 0).filter(Boolean).length : 0;
+    palPlan(this.S, finishedN);   // (her fox, round 2: every course, grown as she finishes more)
     this.old = HEART.hill.on && timed(this.S) && !this.S.practice ? store.get(ghostKeyOf(this.S)) : null;
-    this.crowdN = HEART.hill.on ? crowdCount(Array.from({ length: lastCourse() }, (_, i) => statsOf('course', i + 1).won > 0).filter(Boolean).length, lastCourse()) : null;
+    this.crowdN = HEART.hill.on ? crowdCount(finishedN, lastCourse()) : null;
     if (this.S.mode === 'open') wildLoad();   // (the wild things' recordings, ready before they're wanted)
     // QUICK: the same course again, already started this session: counted in, no card
     this.quickNext = !!(old && timed(this.S) && runKey(old) === runKey(this.S) && (this.seen.has(runKey(this.S)) || this.S.practice));
@@ -972,7 +974,7 @@ export default class Slalom {
           title: (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
-          text: [finale && HEART.finale.line ? `That was the last run of Season ${seasonNow(localStorage).n}.` : '', rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
+          text: [finale && HEART.finale.line ? finaleLine(seasonNow(localStorage).n) : '', rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
           center: true,
           rows: [
             ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
@@ -1011,7 +1013,7 @@ export default class Slalom {
     // (the season's last run: the card waits for the torches, and a tap brings it at once)
     const wait = Math.max(900, stopCard(stop) * 1000, finale ? finale.hold * 1000 : 0);
     this.endTimer = setTimeout(card, wait);
-    this.cardNow = finale || heartOf(S) ? () => { clearTimeout(this.endTimer); card(); } : null;
+    this.cardNow = finale || heartOf(S) || palOf(S) ? () => { clearTimeout(this.endTimer); card(); } : null;
     if (finale && !stop) this.stopLoop({ S, at: performance.now() / 1000, T: 0, side: 1, v0: 0, vx0: 0, none: true });
   }
   // Draws the hockey stop as it happens, then a moment of her standing, breathing hard.
@@ -1021,7 +1023,7 @@ export default class Slalom {
     let last = performance.now() / 1000;
     const frame = () => {
       if (this.dead || this.stopRun !== stop || this.S !== stop.S) return;
-      const now = performance.now() / 1000, F = finaleOf(stop.S), H = heartOf(stop.S);
+      const now = performance.now() / 1000, F = finaleOf(stop.S), H = heartOf(stop.S) || palOf(stop.S);
       this.heartDt = Math.min(0.05, now - last); last = now;
       this.draw(0);
       if (now - stop.at < stop.T + 1.8 || (F && now - stop.at < F.hold + 0.5) || (H && H.item && now - stop.at < 8)) requestAnimationFrame(frame);

@@ -1323,7 +1323,7 @@ export function drawScene(g, view, S, o) {
   // against, while she's down, so you see her and not only its branches)
   for (const t of S.obs) if (t.kind !== 'block' && t.y > top - 6 && t.y < bottom + 12) things.push({ y: (t.bend && S.time - t.bend.at < 0.7) || (S.down > 0 && S.fall && S.fall.o === t) ? Math.min(t.y, o.y - 0.02) : t.y, t });
   for (const gate of S.gates) if (gate.y > top - 4 && gate.y < bottom + 8) things.push({ y: gate.y, gate });
-  if (o.ghost && (o.ghost.show > 0.01 || (HE.HEART.lead.on && HE.HEART.lead.always)) && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
+  if (o.ghost && (o.ghost.show > 0.01 || (HE.HEART.lead.on && HE.HEART.lead.always) || HE.HEART.rival.on) && o.ghost.y > top - 6 && o.ghost.y < bottom + 6) things.push({ y: o.ghost.y - 0.01, ghost: true });
   for (const c of S.cornices || []) if (c.y > top - 24 && c.y < bottom + 6) things.push({ y: c.y, edge: c });
   for (const c of S.crests || []) if (c.y > top - 4 && c.y < bottom + 2) things.push({ y: c.y, post: c });
   // an Open hill lift's two stations, where its riders get on and off
@@ -1507,7 +1507,13 @@ export function drawScene(g, view, S, o) {
       // (HEART.lead: the pace you chase is the fox, slalomheart.js)
       const lf = HE.leadFox(S, o.ghost);
       if (lf) { g.translate(sx(lf.x), sy(lf.y)); drawQuad(g, lf, x => (x - lf.x) * u, y => (y - lf.y) * u, u * lf.sc, { T: S.time, night: darkOf(S, o) > 0.55 ? 1 : 0 }); }
-      else wisp(g, u, o.ghost, sx, sy);
+      else if (HE.HEART.rival.on) {
+        // (HEART.rival: the pace is another skier, in her own jacket)
+        const ri = HE.rivalOf(S, o.ghost), jk = SKIER.jacket;
+        g.translate(sx(o.ghost.x), sy(o.ghost.y));
+        SKIER.jacket = HE.HEART.rival.jacket;
+        try { drawSkier(g, u * 1.4, { vx: ri.vx, speed: ri.speed, down: false, lift: 0, time: S.time }); } finally { SKIER.jacket = jk; }
+      } else wisp(g, u, o.ghost, sx, sy);
     }
     g.restore();
   }

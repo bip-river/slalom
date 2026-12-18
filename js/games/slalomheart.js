@@ -43,6 +43,17 @@ export const HEART_V1 = {
   // pace you're chasing (or your best), all the way down, not only when near; beat it and it's
   // beside you, then behind. always: shown the whole way (else only near, as the wisp is).
   lead: { on: false, always: true },
+  // pal (round 2, without the old rules: Jack, 2026-12-18, "ignore those for this exercise"): her
+  // fox. A kit finds her at the start of her first course and runs every course with her from
+  // then on, on her side of the line; it grows up as she finishes more of the mountain (kit: its
+  // size at first, a share of grown; size: grown, against the Open hill's foxes; grown: courses finished to be full grown); at 'beside' (a
+  // little behind her, off to her side) | 'ahead' (a few lengths ahead, showing the way); falls
+  // 'come' (it comes and sits by her till she's up) | 'wait' (it waits where it is); at the
+  // season's end (the finale) ending 'pair' (its mate comes out of the trees and they go off
+  // together: next season a kit finds her again) | 'stays'.
+  pal: { on: false, size: 1.3, kit: 0.68, grow: true, grown: 16, at: 'beside', falls: 'come', ending: 'pair' },
+  // rival (round 2): a person, another skier in a teal jacket, skis the pace you chase.
+  rival: { on: false, jacket: '#2f7a78' },
 };
 export const HEART_READ = (() => { const o = copy(HEART_V1); o.fox.on = true; o.finale.on = true; o.hill.on = false; return o; })();
 export const HEART = copy(HEART_V1);
@@ -112,7 +123,7 @@ function body(x, y, heading, mode, act) {
 // Sets out this run's fox, if this course has a meeting (or it's an old friend's visit).
 // force: (the picks page) this meeting now, met or not.
 export function heartPlan(S, force = null) {
-  if (!HEART.fox.on || S.mode !== 'course' || S.practice) return null;
+  if (!HEART.fox.on || HEART.pal.on || S.mode !== 'course' || S.practice) return null;
   const mem = foxMemory(), here = meetsNow().find(m => m.course === S.course);
   let meet = null;
   if (force) meet = { ...force };
@@ -160,6 +171,7 @@ function look(f, x, y, most = 1.4) {
 const passedN = S => S.made + S.missed;
 // Each step of a course run (slalomski.js step).
 export function heartStep(S, dt) {
+  palStep(S, dt);
   const H = RUNS.get(S);
   if (!H || S.ended) return;
   H.t += dt;
@@ -210,7 +222,7 @@ export function heartEnd(S, firstFinish) {
   if (H) H.endT = 0;
   if (!HEART.finale.on || S.mode !== 'course' || S.practice || !(S.course === 24 || S.finaleForce)) return null;
   if (HEART.finale.when === 'first' && !firstFinish && !S.finaleForce) return null;
-  const F = { t: 0, hold: HEART.finale.hold, torches: [], n: HEART.finale.torches };
+  const F = { t: 0, hold: HEART.finale.hold + (PALS.get(S) && HEART.pal.ending === 'pair' ? 3 : 0), torches: [], n: HEART.finale.torches };
   FINALES.set(S, F);
   return F;
 }
@@ -243,7 +255,8 @@ function along(P, s) {
 export function heartFrame(S, dt, me, t) {
   const H = RUNS.get(S), F = FINALES.get(S);
   // the season's last run with the fox on: if it's not with her, it comes down after her
-  if (F && HEART.fox.on && HEART.finale.fox && HEART.fox.closest === 'beside' && t > 2.2 && (!H || !H.item || H.item.body.gone || Math.hypot(H.item.body.x - me.x, H.item.body.y - me.y) > 70)) {
+  if (PALS.get(S)) palFrame(S, dt, me, t, F);
+  if (F && HEART.fox.on && !HEART.pal.on && HEART.finale.fox && HEART.fox.closest === 'beside' && t > 2.2 && (!H || !H.item || H.item.body.gone || Math.hypot(H.item.body.x - me.x, H.item.body.y - me.y) > 70)) {
     const Hh = H || { meet: { act: 'end' } }, side = me.x < 50 ? 1 : -1;
     if (!H) RUNS.set(S, Hh);
     if (Hh.item) Hh.item.gone = true;
@@ -382,4 +395,130 @@ export function leadFox(S, p) {
   // (never over her: level with her, it runs out to its side)
   if (!S.ended) keepClear(L.f, S);
   return L.f;
+}
+
+// ---------- her fox (pal) ----------
+const PALS = new WeakMap();
+export const palOf = S => PALS.get(S) || null;
+// a body drawn k times its grown size (a kit), laid out straight behind its head
+function sized(f, k) {
+  f.sc *= k;
+  const h = f.heading, K = f.K;
+  f.spine.forEach((p, i) => { p.x = f.x - Math.sin(h) * K.seg * f.sc * i; p.y = f.y - Math.cos(h) * K.seg * f.sc * i; });
+  const last = f.spine[f.spine.length - 1];
+  f.tail.forEach((p, i) => { p.x = last.x - Math.sin(h) * K.tail.seg * f.sc * (i + 1); p.y = last.y - Math.cos(h) * K.tail.seg * f.sc * (i + 1); });
+  return f;
+}
+const moveAll = (f, dx, dy) => { for (const q of [...f.spine, ...f.tail]) { q.x += dx; q.y += dy; } f.x += dx; f.y += dy; };
+const itemOf = f => ({ kind: 'fox', body: f, dust: [], view: { top: f.y - 40, bottom: f.y + 130 }, x: f.x, y: f.y, y0: f.y, y1: f.y, heart: true });
+const sync = it => { it.x = it.body.x; it.y = it.body.y; it.y0 = it.y1 = it.body.y; };
+// Sets out her fox for this run, sitting by the start house. finished: courses she has finished
+// (this season), for how grown it is.
+export function palPlan(S, finished = 0) {
+  if (!HEART.pal.on || S.mode !== 'course' || S.practice) return null;
+  const k = HEART.pal.size * (HEART.pal.grow ? HEART.pal.kit + (1 - HEART.pal.kit) * clamp(finished / Math.max(1, HEART.pal.grown), 0, 1) : 1);
+  const side = S.x < 50 ? 1 : -1;
+  const f = sized(body(S.x + side * 5.5, S.y + 2.5, Math.PI - side * 0.6, 'start', 'sit'), k);
+  f.side = side; f.sitting = 0.9; f.alpha = 1; f.kit = k;
+  const V = S.visits || (S.visits = { next: {}, want: [], items: [] });
+  const P = { f, k, side, t: 0, item: itemOf(f) };
+  V.items.push(P.item);
+  PALS.set(S, P);
+  return P;
+}
+// out of the trees, rocks and logs it would run through
+function clearOfThings(f, S) {
+  for (const t of S.obs || []) {
+    const r = (t.r || 2) + 1.6 * f.sc, dx = f.x - t.x, dy = f.y - t.y, d = Math.hypot(dx, dy);
+    if (d < r) { const push = (r - d) / (d || 1); moveAll(f, dx * push, dy * push); }
+  }
+}
+function palStep(S, dt) {
+  const P = PALS.get(S);
+  if (!P || S.ended) return;
+  const f = P.f, A = HEART.pal;
+  P.t += dt;
+  if (!S.started) { f.sitting = 0.9; quadStep(f, dt, f.heading, 0, 2); look(f, S.x, S.y, 1.5); sync(P.item); return; }
+  // her side of the line: the side with room
+  if (S.x + P.side * 7 > 92) P.side = -1; else if (S.x + P.side * 7 < 8) P.side = 1;
+  const down = S.down > 0, ahead = A.at === 'ahead';
+  let tx, ty;
+  if (down) { if (A.falls === 'come') { tx = S.x + P.side * 4.2; ty = S.y - 1; } else { tx = f.x; ty = f.y; } }
+  else { tx = S.x + P.side * (ahead ? 5 : 7); ty = S.y + (ahead ? 12 : 1); }
+  const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy);
+  if (down && d < 1.4) {
+    // by her, sitting, looking at her till she's up
+    f.mode = 'nuzzle'; f.sitting = Math.min(0.9, (f.sitting || 0) + dt * 1.6);
+    quadStep(f, dt, f.heading, 0, 2); look(f, S.x, S.y, 1.5);
+  } else {
+    f.mode = 'with'; f.sitting = Math.max(0, (f.sitting || 0) - dt * 3);
+    const vx = down ? 0 : S.vx || 0, vy = down ? 0 : S.speed || 0;
+    const wx = vx + dx * 3.5, wy = vy + dy * 3.5, w = Math.hypot(wx, wy);
+    f.speed = Math.max(f.speed, w * 0.8);   // (it keeps up with her: no slow pick-up)
+    quadStep(f, dt, w > 0.5 ? Math.atan2(wx, wy) : f.heading, down ? clamp(d * 2, 2, 14) : w, 8);
+    if (!down) look(f, S.x, S.y, 0.5);
+  }
+  clearOfThings(f, S);
+  keepClear(f, S);
+  sync(P.item);
+}
+// After the line: it comes round to her side and sits; at the season's end, its mate.
+function palFrame(S, dt, me, t, F) {
+  const P = PALS.get(S), f = P.f;
+  const side = P.side || 1, tx = me.x + side * 6, ty = me.y - 1.5, d = Math.hypot(tx - f.x, ty - f.y);
+  const pair = F && HEART.pal.ending === 'pair', T0 = F ? F.hold - 7 : 1e9;
+  if (f.mode === 'beside' && d > 2.5) f.mode = 'come';   // (she slid on in her stop: round to her side again)
+  if (pair && t > T0) {
+    // its mate comes out of the trees; the two touch noses, then go off together, into the trees
+    if (!P.mate) {
+      const m = sized(body(me.x + side * 34, me.y + 16, -side * 1.2, 'mate', 'walk'), 1); m.alpha = 0; m.side = side;
+      P.mate = m; P.mateItem = itemOf(m); (S.visits.items || []).push(P.mateItem);
+    }
+    const m = P.mate, mx = f.x + side * 4.5, my = f.y + 1.5, md = Math.hypot(mx - m.x, my - m.y);
+    m.alpha = Math.min(1, m.alpha + dt * 1.2);
+    const go = t > T0 + 3.2;
+    if (!go) {
+      if (md > 1) quadStep(m, dt, Math.atan2(mx - m.x, my - m.y), clamp(md * 1.2, 2, 9), 3); else { quadStep(m, dt, m.heading, 0, 2); look(m, f.x, f.y, 1.4); }
+      f.sitting = Math.max(0, f.sitting - dt); quadStep(f, dt, f.heading, 0, 2); look(f, m.x, m.y, 1.5);
+    } else {
+      // off down the hill toward the trees, side by side, fading into the dark
+      const hx = side * 0.9, hy = 1;
+      const fade = clamp((t - (T0 + 4.4)) / 1.8, 0, 1);
+      quadStep(f, dt, Math.atan2(hx, hy), 6, 2.5); quadStep(m, dt, Math.atan2(hx, hy), 6, 2.5);
+      f.alpha = 1 - fade; m.alpha = 1 - fade;
+    }
+    sync(P.mateItem);
+  } else if (d > 0.8 && f.mode !== 'beside') {
+    f.mode = 'come'; f.sitting = 0;
+    quadStep(f, dt, Math.atan2(tx - f.x, ty - f.y), clamp(d * 1.6, 2.5, 30), 5);
+  } else {
+    f.mode = 'beside'; f.sitting = Math.min(0.9, (f.sitting || 0) + dt * 1.5);
+    quadStep(f, dt, f.heading, 0, 2); look(f, me.x, me.y, 1.5);
+  }
+  // never on her: no part of it, nose to tail, nearer her than this
+  for (const q of [f, ...f.spine, ...f.tail]) {
+    const dx = q.x - me.x, dy = q.y - me.y, dd = Math.hypot(dx, dy), R = 4.2;
+    if (dd < R) { const push = (R - dd) / (dd || 1); moveAll(f, dx * push, dy * push); }
+  }
+  sync(P.item);
+}
+// the card's line at the season's end
+export function finaleLine(n) {
+  const a = `That was the last run of Season ${n}.`;
+  return HEART.pal.on && HEART.pal.ending === 'pair' ? a + ' In spring, the fox went off with its mate.' : a;
+}
+
+// ---------- a person: the skier you race (rival) ----------
+const RIVALS = new WeakMap();
+// how she's moving, from where the pace was last drawn: { vx, speed }
+export function rivalOf(S, p) {
+  let R = RIVALS.get(S);
+  if (!R) { R = { px: p.x, py: p.y, t: S.time, vx: 0, speed: 30 }; RIVALS.set(S, R); }
+  const dt = (S.time || 0) - R.t;
+  if (dt > 1e-3) {
+    const vx = (p.x - R.px) / dt, vy = (p.y - R.py) / dt;
+    if (Math.abs(vx) < 200 && vy > -50 && vy < 300) { R.vx += (vx - R.vx) * 0.35; R.speed += (Math.max(8, vy) - R.speed) * 0.35; }
+    R.px = p.x; R.py = p.y; R.t = S.time;
+  }
+  return R;
 }
