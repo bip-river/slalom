@@ -58,7 +58,7 @@ import {
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
 } from './slalomscore.js';
-import { shelf, startSeason, question as seasonQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons } from './slalomseason.js';
+import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
 export * from './slalomhill.js';
 export * from './slalomski.js';
@@ -999,7 +999,7 @@ export default class Slalom {
     this.ghostVs = 'your best';
     // a new season (slalomseason.js): last season's you, until you beat that time this season
     const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course).bestTime;
-    if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = 'last season'; return; }
+    if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = last.vs; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
     if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); }
   }
@@ -1174,6 +1174,7 @@ export default class Slalom {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
+      season: pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : null,   // whose medals these are
       view: store.get('opt:slalom:courses', 'map'),
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
@@ -1263,19 +1264,37 @@ export default class Slalom {
   // course starts again. The game closes before the saves change, then the app starts afresh.
   askSeason() {
     const [title, text, go] = seasonQuestion(localStorage);
-    this.shell.dialog({ title, text, actions: [{ label: 'Cancel' }, { label: go, primary: true, onTap: () => {
-      this.destroy();
-      this.S = null;                       // nothing more to save on the way out
-      const n = startSeason(localStorage);
-      try { sessionStorage.setItem('slalom:season', String(n)); } catch { /* the note after is a nicety */ }
-      location.replace(location.pathname + location.search);
-    } }] });
+    this.shell.dialog({ title, text, actions: [{ label: 'Cancel' }, { label: go, primary: true, onTap: () =>
+      this.newSeason(() => startSeason(localStorage), n => `Season ${n} starts now. Every course is fresh.`) }] });
+  }
+
+  // Going back to a season on the shelf (Jack's pick): asked the same way, one question.
+  askSwitch(s) {
+    const [title, text, go] = switchQuestion(localStorage, s);
+    this.shell.dialog({ title, text, actions: [{ label: 'Cancel' }, { label: go, primary: true, onTap: () =>
+      this.newSeason(() => switchSeason(localStorage, s.n), () => `Back in ${seasonName(s)}. Everything is as you left it.`) }] });
+  }
+
+  // The saves change with the game closed, then the app starts afresh and says what happened.
+  newSeason(change, note) {
+    this.destroy();                        // (keeps a run part way down, as leaving does)
+    this.S = null;                         // nothing more to save on the way out
+    const n = change();                    // null: no room on the phone to keep the season, and nothing changed
+    try { sessionStorage.setItem('slalom:note', n == null ? 'There isn’t room on this phone to keep this season. Nothing changed.' : note(n)); } catch { /* the note after is a nicety */ }
+    location.replace(location.pathname + location.search);
+  }
+
+  // A season on the shelf: its best times, and (switching) the way back to it.
+  seasonOpen(s) {
+    const back = canPlay(localStorage, s.n);
+    this.shell.dialog({ title: seasonName(s), text: seasonDates(s), rows: seasonRows(s),
+      actions: back ? [{ label: 'Close' }, { label: `Play ${seasonName(s)}`, primary: true, onTap: () => this.askSwitch(s) }] : [{ label: 'Close', primary: true }] });
   }
 
   showStats() {
     const open = stats.get('slalom-open'), daily = stats.get('slalom-daily');
     const node = shelf(localStorage, {
-      onOpen: s => this.shell.dialog({ title: seasonName(s), text: seasonDates(s), rows: seasonRows(s), actions: [{ label: 'Close', primary: true }] }),
+      onOpen: s => this.seasonOpen(s),
       onStart: () => this.askSeason(),
     });
     const courses = Array.from({ length: lastCourse() }, (_, i) => stats.get(courseKey(i + 1))).filter((s, i) => i < 24 || runOf(i + 1) >= RUNS.length);

@@ -757,10 +757,10 @@ document.addEventListener('dblclick', e => e.preventDefault());
 haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
-// A new season just began (slalomseason.js): say so once, so the fresh map isn't a surprise.
+// A new season just began, or you went back to one (slalomseason.js): say so once, so the map isn't a surprise.
 try {
-  const n = sessionStorage.getItem('slalom:season');
-  if (n) { sessionStorage.removeItem('slalom:season'); toast(`Season ${n} starts now. Every course is fresh.`); }
+  const note = sessionStorage.getItem('slalom:note');
+  if (note) { sessionStorage.removeItem('slalom:note'); toast(note); }
 } catch { /* no session storage: no note */ }
 
 // Music: what plays where. The game says (musicScene): its run's track, and how loud. A menu,

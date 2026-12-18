@@ -521,3 +521,5 @@ button.ss-card:active { transform: translateY(1px); }
   .ss-plain { background: #1a2430; border-color: #e9eef21f; color: #e9eef2; }
   .ss-plain .ss-dates, .ss-plain .ss-pip small, .ss-plain .ss-nums small { color: #9fb0bd; }
 }
+/* the map says whose medals it shows once there is more than one season */
+.sm-title .sm-season { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 500; opacity: .7; margin-top: 1px; }

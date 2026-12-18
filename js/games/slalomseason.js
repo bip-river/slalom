@@ -14,12 +14,17 @@
 //             Your data), 'both'
 //   lifetime  a line of all-season totals over the shelf
 //   name      'number' ("Season 2"), 'winter' ("Winter 2026–27"), 'both'
+//   back      'keep': past seasons are keepsakes you only look at; 'switch': pick an old season
+//             on the shelf and carry on there, where you left it (Jack's pick)
 //
 // What's kept on the phone (all under slalom:):
-//   season           { n, from }: this season's number and when it began (none: season 1)
-//   seasons          the past seasons, oldest first, as summaries (summary() below)
+//   season           { n, from, ghostFrom }: the season you're in, when it began (none: season 1),
+//                    and the season whose runs it races (back 'switch')
+//   seasons          every other season, by number, as summaries (summary() below)
+//   season:data:N    back 'switch': everything season N had when you left it, to carry on there
+//                    (its courses, ghosts, Open hill), as the strings that were stored
 //   season:runs      the runs that stay open this season (runs 'open')
-//   season:ghost:…   last season's kept runs, by the same names as the course ghosts
+//   season:ghost:…   back 'keep': last season's kept runs, by the same names as the course ghosts
 // The functions that read or change saves take the storage (localStorage in the app), so the
 // tests can run them in Node.
 
@@ -27,8 +32,10 @@ import { el } from '../core/util.js';
 import { courseKey, goalsMet, runOpen, MEDALS, fmtRun, courseName, listOf } from './slalomscore.js';
 import { lastCourse, allRuns, RUNS, runOf } from './slalomhill.js';
 
-export const SEASON_READ = { runs: 'lock', open: 'season', daily: 'career', ghost: 'last', look: 'ticket', where: 'stats', lifetime: true, name: 'number' };
-export const SEASON = { ...SEASON_READ };
+export const SEASON_READ = { runs: 'lock', open: 'season', daily: 'career', ghost: 'last', look: 'ticket', where: 'stats', lifetime: true, name: 'number', back: 'keep' };
+// Jack's picks (round 1, 2026-12-18): my read, but you can switch back to any season
+export const SEASON_PICK = { ...SEASON_READ, back: 'switch' };
+export const SEASON = { ...SEASON_PICK };
 export const setSeason = o => Object.assign(SEASON, o);
 
 const NS = 'slalom:';
@@ -40,8 +47,21 @@ const dayIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 // the courses the map shows (the side areas' extra courses past 24 only where they belong)
 const shown = () => Array.from({ length: lastCourse() }, (_, i) => i + 1).filter(n => n <= 24 || runOf(n) >= RUNS.length);
 
-export const current = st => { const c = obj(read(st, 'season')); return { n: Math.max(1, c.n | 0 || 1), from: typeof c.from === 'string' ? c.from : null }; };
+export const current = st => { const c = obj(read(st, 'season')); return { n: Math.max(1, c.n | 0 || 1), from: typeof c.from === 'string' ? c.from : null, ghostFrom: c.ghostFrom | 0 || null }; };
 export const past = st => { const p = read(st, 'seasons', []); return Array.isArray(p) ? p.filter(s => s && typeof s === 'object') : []; };
+// the highest season number so far (a new one is the next)
+export const top = st => Math.max(current(st).n, ...past(st).map(s => s.n | 0));
+const dataKey = n => 'season:data:' + n;
+// Whether you can go back to season n and carry on there.
+export const canPlay = (st, n) => SEASON.back === 'switch' && n !== current(st).n && !!obj(read(st, dataKey(n))).data;
+const gone = (st, k) => { try { st.removeItem(NS + k); } catch { /* already gone */ } };
+// What belongs to a season, not to you: its courses, saved run, ghosts, kept-open runs, and (by
+// the dials) its Open hill, last course and Today's course. Settings never do.
+const owned = (k, swap) => k.startsWith('stats:slalom-c') || k === 'save:slalom' || k.startsWith('season:ghost:') || k === 'season:runs'
+  || (k.startsWith('slalom:ghost:') && k !== 'slalom:ghost:daily')
+  || ((k === 'stats:slalom-open' || k === 'opt:slalom:openFrom') && SEASON.open === 'season')
+  || (k === 'opt:slalom:course' && (swap || SEASON.runs === 'lock'))
+  || ((k === 'stats:slalom-daily' || k === 'slalom:ghost:daily') && swap && SEASON.daily === 'season');
 
 // This season so far, as it goes on the shelf.
 export function summary(st, now = new Date()) {
@@ -85,14 +105,29 @@ const openRuns = st => {
 // What a new season would do, in words and numbers, for the question before it starts.
 export function preview(st) {
   const s = summary(st), shut = SEASON.runs === 'lock' ? openRuns(st).map(r => allRuns()[r]) : [];
-  return { n: s.n, next: s.n + 1, medals: total(s), times: s.times, shut };
+  return { n: s.n, next: top(st) + 1, medals: total(s), times: s.times, shut };
+}
+
+// Puts the season you're in on the shelf: its summary, and (back 'switch') all it has, to come
+// back to. Returns the summary, or null if the phone has no room to keep it (nothing changed).
+function leave(st, now) {
+  const c = current(st), s = summary(st, now);
+  if (SEASON.back === 'switch') {
+    const data = {};
+    for (const k of keys(st)) if (owned(k, true)) data[k] = st.getItem(NS + k);
+    try { st.setItem(NS + dataKey(c.n), JSON.stringify({ season: c, data })); } catch { return null; }
+  }
+  write(st, 'seasons', [...past(st).filter(p => p.n !== c.n), s].sort((a, b) => a.n - b.n));
+  return s;
 }
 
 // Starts the next season: this one goes on the shelf, every course starts fresh. Settings stay.
 // Returns the new season's number.
+// Returns the new season's number, or null if there's no room on the phone to keep this one.
 export function startSeason(st, now = new Date()) {
-  const s = summary(st, now), stayOpen = SEASON.runs === 'open' ? openRuns(st) : [];
-  write(st, 'seasons', [...past(st), s]);
+  const stayOpen = SEASON.runs === 'open' ? openRuns(st) : [], was = current(st).n, next = top(st) + 1, swap = SEASON.back === 'switch';
+  const s = leave(st, now);
+  if (!s) return null;
   const gone = k => { try { st.removeItem(NS + k); } catch { /* already gone */ } };
   for (const k of keys(st)) {
     if (k.startsWith('stats:slalom-c') || k === 'save:slalom' || k.startsWith('season:ghost:')) gone(k);
@@ -101,23 +136,46 @@ export function startSeason(st, now = new Date()) {
   }
   if (SEASON.daily === 'season') gone('stats:slalom-daily');
   else { const d = obj(read(st, 'stats:slalom-daily')); write(st, 'stats:slalom-daily', { days: d.days | 0, medals: d.medals | 0 }); }
-  // this season's kept runs become last season's ghosts (the day's course ghost just goes)
+  // this season's kept runs become last season's ghosts (the day's course ghost just goes);
+  // with switching they're already kept with the season, and are raced from there
   for (const k of keys(st)) {
     if (!k.startsWith('slalom:ghost:')) continue;
-    const g = read(st, k);
+    const g = swap ? null : read(st, k);
     gone(k);
     if (SEASON.ghost === 'last' && k !== 'slalom:ghost:daily' && g && Array.isArray(g.x)) write(st, 'season:ghost:' + k.slice('slalom:ghost:'.length), g);
   }
   if (stayOpen.length) write(st, 'season:runs', stayOpen); else gone('season:runs');
-  write(st, 'season', { n: s.n + 1, from: dayIso(now) });
-  return s.n + 1;
+  write(st, 'season', { n: next, from: dayIso(now), ...(swap && SEASON.ghost === 'last' ? { ghostFrom: was } : {}) });
+  return next;
 }
 
-// Last season's run on a course, to race until you beat it, or null.
+// Goes back to season n, just as you left it; the season you're in goes on the shelf the same
+// way. Returns n, or null if it can't (no such season kept, or no room on the phone).
+export function switchSeason(st, n, now = new Date()) {
+  if (!canPlay(st, n)) return null;
+  const snap = obj(read(st, dataKey(n)));
+  if (!leave(st, now)) return null;
+  gone(st, dataKey(n));
+  for (const k of keys(st)) if (owned(k, true)) gone(st, k);
+  for (const [k, v] of Object.entries(obj(snap.data))) if (typeof v === 'string' && owned(k, true)) { try { st.setItem(NS + k, v); } catch { /* no room: that course starts fresh */ } }
+  write(st, 'seasons', past(st).filter(p => p.n !== n));
+  const c = obj(snap.season);
+  write(st, 'season', { n, from: typeof c.from === 'string' ? c.from : null, ...(c.ghostFrom ? { ghostFrom: c.ghostFrom } : {}) });
+  return n;
+}
+
+// Last season's run on a course, to race until you beat it, or null. Its vs says whose it is:
+// 'last season', or the season's name when you've gone back and the runs are from another.
 export function lastGhost(st, ghostKey) {
   if (SEASON.ghost !== 'last' || !ghostKey) return null;
-  const g = read(st, 'season:ghost:' + ghostKey.replace(/^slalom:ghost:/, ''));
-  return g && Array.isArray(g.x) && Array.isArray(g.y) && g.x.length === g.y.length ? g : null;
+  const k = ghostKey.replace(/^slalom:ghost:/, ''), c = current(st);
+  let g = read(st, 'season:ghost:' + k), vs = 'last season';
+  if (!g && c.ghostFrom) {
+    const raw = obj(obj(read(st, dataKey(c.ghostFrom))).data)['slalom:ghost:' + k];
+    try { g = typeof raw === 'string' ? JSON.parse(raw) : null; } catch { g = null; }
+    if (c.ghostFrom !== c.n - 1) vs = seasonName({ n: c.ghostFrom, from: (past(st).find(p => p.n === c.ghostFrom) || {}).from });
+  }
+  return g && Array.isArray(g.x) && Array.isArray(g.y) && g.x.length === g.y.length ? { ...g, vs } : null;
 }
 
 // ---------- words ----------
@@ -136,11 +194,17 @@ const many = (n, one, more = one + 's') => `${n.toLocaleString('en-US')} ${n ===
 export function question(st) {
   const p = preview(st);
   const kept = [p.medals ? many(p.medals, 'medal') : '', p.times ? many(p.times, 'best time') : ''].filter(Boolean);
-  const lines = [`Season ${p.n} goes on your shelf${kept.length ? ' with its ' + listOf(kept) : ''}. Every course starts fresh.`];
+  const lines = [`Season ${p.n} goes on your shelf${kept.length ? ' with its ' + listOf(kept) : ''}${SEASON.back === 'switch' ? ', and you can go back to it any time' : ''}. Every course starts fresh.`];
   if (p.shut.length) lines.push(`${listOf(p.shut)} lock${p.shut.length === 1 ? 's' : ''} again until you earn ${p.shut.length === 1 ? 'it' : 'them'}.`);
   if (SEASON.ghost === 'last' && p.times) lines.push('On each course you race last season’s you until you beat it.');
   lines.push('Your settings stay.');
   return [`Start Season ${p.next}?`, lines.join(' '), `Start Season ${p.next}`];
+}
+
+// The question before going back to a season: [title, text, button].
+export function switchQuestion(st, s) {
+  const name = seasonName(s), now = seasonName(summary(st));
+  return [`Go back to ${name}?`, `You carry on in ${name} where you left it, with its medals, best times and open runs. ${now} waits on your shelf, just as it is. Your settings stay.`, `Play ${name}`];
 }
 
 // ---------- the shelf ----------
@@ -181,17 +245,19 @@ export function seasonRows(s) {
 // and the button that starts the next one (where it lives there).
 export function shelf(st, { onOpen, onStart } = {}) {
   const box = el('div', { class: 'ss-shelf' });
-  const list = past(st).slice().reverse();
+  const list = past(st).slice().sort((a, b) => b.n - a.n), cur = current(st).n;
   if (SEASON.lifetime && list.length) {
     const L = lifetime(st);
     box.append(el('p', { class: 'ss-life' }, el('b', { text: `All ${L.seasons} seasons: ` }), `${many(L.medals, 'medal')}` + (L.diamonds ? `, ${L.diamonds} Diamond` : '') + (L.open ? ` · Open hill best ${L.open.toLocaleString('en-US')} gates` : '')));
   }
   box.append(seasonCard(summary(st), { now: true }));
-  if (list.length) box.append(el('h3', { class: 'ss-h', text: list.length === 1 ? 'Last season' : 'Past seasons' }), ...list.map(s => seasonCard(s, { onOpen })));
+  const head = list.some(s => s.n > cur) ? (list.length === 1 ? 'Your other season' : 'Your other seasons') : list.length === 1 ? 'Last season' : 'Past seasons';
+  if (list.length) box.append(el('h3', { class: 'ss-h', text: head }), ...list.map(s => seasonCard(s, { onOpen })));
+  if (list.length && SEASON.back === 'switch' && list.some(s => canPlay(st, s.n))) box.append(el('p', { class: 'ss-note', text: 'Tap a season to see its best times or go back to it.' }));
   if (onStart && SEASON.where !== 'settings') {
-    const b = el('button', { class: 'btn ss-start', type: 'button', text: `Start Season ${current(st).n + 1}` });
+    const b = el('button', { class: 'btn ss-start', type: 'button', text: `Start Season ${top(st) + 1}` });
     b.addEventListener('click', onStart);
-    box.append(b, el('p', { class: 'ss-note', text: 'A fresh start: this season goes on your shelf, and every course starts again.' }));
+    box.append(b, el('p', { class: 'ss-note', text: `A fresh start: this season goes on your shelf${SEASON.back === 'switch' ? ' to come back to' : ''}, and every course starts again.` }));
   }
   return box;
 }

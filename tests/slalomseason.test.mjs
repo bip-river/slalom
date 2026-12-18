@@ -2,7 +2,7 @@
 // deleted that the shelf needs and the settings untouched.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SEASON, SEASON_READ, setSeason, summary, startSeason, past, current, lifetime, lastGhost, question, seasonName, seasonDates, everPlayed, preview } from '../js/games/slalomseason.js';
+import { SEASON, SEASON_READ, SEASON_PICK, setSeason, summary, startSeason, switchSeason, canPlay, top, switchQuestion, past, current, lifetime, lastGhost, question, seasonName, seasonDates, everPlayed, preview } from '../js/games/slalomseason.js';
 import { courseKey } from '../js/games/slalomscore.js';
 import { lastCourse } from '../js/games/slalomhill.js';
 
@@ -29,6 +29,11 @@ function played() {
 }
 const reset = () => setSeason({ ...SEASON_READ });
 
+test('the game plays by Jack’s picks: my read, and you can go back to any season', () => {
+  assert.deepEqual(SEASON, SEASON_PICK);
+  assert.deepEqual(SEASON_PICK, { ...SEASON_READ, back: 'switch' });
+});
+
 test('the summary counts this season', () => {
   reset();
   const s = summary(played(), new Date(2026, 11, 18));
@@ -46,7 +51,7 @@ test('a new season shelves this one, starts every course fresh and keeps setting
   const st = played();
   const n = startSeason(st, new Date(2026, 11, 18));
   assert.equal(n, 2);
-  assert.deepEqual(current(st), { n: 2, from: '2026-12-18' });
+  assert.deepEqual(current(st), { n: 2, from: '2026-12-18', ghostFrom: null });
   assert.equal(past(st).length, 1);
   assert.equal(past(st)[0].times, 8);
   const ks = st.keys();
@@ -104,4 +109,79 @@ test('names, dates and the question', () => {
   assert.equal(go, 'Start Season 2');
   assert.equal(text, 'Season 1 goes on your shelf with its 8 medals and 8 best times. Every course starts fresh. Blue locks again until you earn it. On each course you race last season’s you until you beat it. Your settings stay.');
   assert.ok(lastCourse() >= 24);
+});
+
+test('switching: go back to a season and carry on where you left it, then return', () => {
+  setSeason({ ...SEASON_PICK });
+  const st = played();
+  assert.ok(!canPlay(st, 1), 'nothing to go back to yet');
+  assert.equal(startSeason(st, new Date(2026, 11, 18)), 2);
+  assert.deepEqual(current(st), { n: 2, from: '2026-12-18', ghostFrom: 1 });
+  assert.ok(!st.keys().some(k => k.startsWith('slalom:season:ghost:')), 'ghosts stay with their season, not copied');
+  // season 2 races season 1's run, kept with season 1
+  const g = lastGhost(st, 'slalom:ghost:c1lq');
+  assert.equal(g.time, 30);
+  assert.equal(g.vs, 'last season');
+  assert.ok(canPlay(st, 1) && !canPlay(st, 2));
+  // a little of season 2
+  st.setItem('slalom:stats:' + courseKey(1), J({ played: 1, won: 1, bestTime: 28, medal: 4 }));
+  st.setItem('slalom:slalom:ghost:c1lq', J({ time: 28, x: [5], y: [5] }));
+  st.setItem('slalom:stats:slalom-open', J({ played: 1, bestScore: 90 }));
+  // back to season 1: everything as it was
+  assert.equal(switchSeason(st, 1, new Date(2026, 11, 20)), 1);
+  assert.deepEqual(current(st), { n: 1, from: null, ghostFrom: null });
+  assert.equal(JSON.parse(st.getItem('slalom:stats:' + courseKey(4))).medal, 4);
+  assert.equal(JSON.parse(st.getItem('slalom:stats:' + courseKey(1))).bestTime, 30);
+  assert.equal(JSON.parse(st.getItem('slalom:slalom:ghost:c1lq')).time, 30);
+  assert.equal(JSON.parse(st.getItem('slalom:stats:slalom-open')).bestScore, 412);
+  assert.equal(st.getItem('slalom:opt:slalom:openFrom'), '230');
+  assert.equal(st.getItem('slalom:save:slalom'), J({ y: 3 }), 'the run part way down waits too');
+  assert.equal(st.getItem('slalom:opt:slalom:course'), '8');
+  assert.equal(JSON.parse(st.getItem('slalom:stats:slalom-daily')).days, 12, 'Days skied is yours, not a season’s');
+  assert.equal(st.getItem('slalom:opt:slalom:speed'), '0.8');
+  assert.equal(st.getItem('slalom:season:data:1'), null, 'the season you are in is not kept twice');
+  assert.deepEqual(past(st).map(s => s.n), [2]);
+  assert.equal(past(st)[0].medals[4], 1);
+  assert.equal(lastGhost(st, 'slalom:ghost:c1lq'), null, 'season 1 has no season before it');
+  assert.equal(top(st), 2);
+  const [title, text, go] = switchQuestion(st, past(st)[0]);
+  assert.equal(title, 'Go back to Season 2?');
+  assert.equal(go, 'Play Season 2');
+  assert.match(text, /Season 1 waits on your shelf, just as it is/);
+  assert.equal(question(st)[0], 'Start Season 3?', 'a new season is past the highest');
+  assert.match(question(st)[1], /you can go back to it any time/);
+  // and back to season 2, as left
+  assert.equal(switchSeason(st, 2), 2);
+  assert.deepEqual(current(st), { n: 2, from: '2026-12-18', ghostFrom: 1 });
+  assert.equal(JSON.parse(st.getItem('slalom:stats:' + courseKey(1))).bestTime, 28);
+  assert.equal(st.getItem('slalom:stats:' + courseKey(4)), null);
+  assert.equal(JSON.parse(st.getItem('slalom:stats:slalom-open')).bestScore, 90);
+  assert.equal(lifetime(st).seasons, 2);
+  reset();
+});
+
+test('switching: a new season started from an old one races the one you left', () => {
+  setSeason({ ...SEASON_PICK });
+  const st = played();
+  startSeason(st);
+  startSeason(st);
+  switchSeason(st, 1);
+  assert.equal(startSeason(st, new Date(2027, 0, 5)), 4);
+  assert.deepEqual(past(st).map(s => s.n), [1, 2, 3]);
+  const g = lastGhost(st, 'slalom:ghost:c1lq');
+  assert.equal(g.time, 30);
+  assert.equal(g.vs, 'Season 1');
+  assert.equal(switchSeason(st, 4), null, 'you are in it already');
+  assert.equal(switchSeason(st, 9), null, 'no such season');
+  reset();
+});
+
+test('switching: no room on the phone leaves everything as it was', () => {
+  setSeason({ ...SEASON_PICK });
+  const st = played(), set = st.setItem;
+  st.setItem = (k, v) => { if (k.startsWith('slalom:season:data:')) throw new Error('QuotaExceededError'); set(k, v); };
+  const before = J([...st.m]);
+  assert.equal(startSeason(st), null);
+  assert.equal(J([...st.m]), before);
+  reset();
 });
