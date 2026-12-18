@@ -4,7 +4,7 @@
 // hut stands up as the trees do. The sun from the upper left, shadows down and to the right. In
 // hill units (u px each).
 
-import { herdOf, VISITS, DEER, FAUNA, HUT_SIZE, YARD } from './slalomvisits.js';
+import { herdOf, VISITS, DEER, FAUNA, HUT_SIZE, YARD, REACT, STARE } from './slalomvisits.js';
 
 const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -202,6 +202,22 @@ function deer(g, u, it, i, time, calm, R = null) {
   const o = { kind, bull, calf, calm, time, i };
   if (R && !calm) {
     const e = time - R.at, away = (R.fall || 1) * dir;   // (across its body, the way it's knocked: in its own frame)
+    // turning round to run away from her (R.go against the way it was walking): it swings its body
+    // round over a third of a second, from above a half turn
+    const moving = R.phase === 'go' || R.kind === 'startle';
+    if (moving && R.go && R.go !== dir) {
+      const t0 = R.kind === 'startle' ? R.at : R.at + (REACT[R.kind] || [0, 0, 0]).reduce((a, b) => a + b, 0) + (STARE[R.kind] || 0);
+      const q = Math.min(1, Math.max(0, (time - t0) / 0.35));
+      g.rotate(Math.PI * (q * q * (3 - 2 * q)));
+    }
+    // staring at her: still, its head (front) turned a little toward her
+    if (R.phase === 'stare') { walked = R.at; g.rotate(-Math.sign(R.fall || 1) * 0.12 * Math.sin(Math.min(1, R.p * 2) * Math.PI / 2)); }
+    // running: snow kicked up off its hooves behind it
+    if (moving && (R.run || 0) > 0.3) {
+      g.fillStyle = 'rgba(255,255,255,.8)';
+      const M = u * FAUNA.m;
+      for (let j = 0; j < 5; j++) { const ph = (time * 3 + j * 0.2) % 1; g.beginPath(); g.arc((-1.1 - ph * 1.4) * M, ((j % 2 ? 0.25 : -0.25) + Math.sin(j * 2.3) * 0.1) * M, (0.16 + 0.12 * (1 - ph)) * M, 0, 7); g.fill(); }
+    }
     // a run, after: legs going twice as fast
     if (R.phase === 'go' || R.kind === 'startle') walked *= R.kind === 'flinch' ? 1.6 : 2.4;
     if (R.kind === 'flinch' && e < 0.5) g.rotate(-away * 0.35 * Math.sin(Math.min(1, e / 0.12) * Math.PI / 2) * (1 - e / 0.5));

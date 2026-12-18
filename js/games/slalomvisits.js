@@ -209,15 +209,20 @@ function herd(it, t) {
 // herd startles and trots on. R.p: how far through; R.face the way it heads (radians, from +x).
 // (how long each takes, seconds: shove, down on the snow, getting up)
 export const REACT = { flinch: [0.35, 0, 0], stagger: [0.8, 0, 0], down: [0.45, 1.3, 0.7] };
+// after the hit and before it runs: how long it stands and stares at her (s), as big animals do
+export const STARE = { flinch: 0.25, stagger: 0.55, down: 0.35 };
 function startReact(S, it, i, m, a) {
   const base = herd({ ...it, react: null }, S.time - it.t0);
   it.react = it.react || [];
   const away = a ? a.from : 1;
   it.react[i] = { kind: a ? a.react : 'flinch', where: a ? a.where : 'flank', at: S.time, x: m.x, y: m.y, hit: true,
     // shoved along the way she was going, and on away from her
-    vx: (a ? a.push[0] : 0) - away * (a && a.react === 'down' ? 4 : 2), vy: a ? a.push[1] + 1.5 : 1.5, fall: -away * it.dir, run: 0, p: 0 };
+    vx: (a ? a.push[0] : 0) - away * (a && a.react === 'down' ? 4 : 2), vy: a ? a.push[1] + 1.5 : 1.5, fall: -away * it.dir, run: 0, p: 0,
+    // (then off the way it was knocked, away from her: turning round if that's back the way it came)
+    go: 0 };
+  { const R = it.react[i]; R.go = Math.abs(R.vx) > 1 ? Math.sign(R.vx) : Math.sign(m.x - S.x) || it.dir; }
   // the others startle: they trot on, a little faster
-  for (let j = 0; j < it.n; j++) if (!it.react[j]) it.react[j] = { kind: 'startle', at: S.time, x: base[j].x, y: base[j].y, vx: it.dir * it.walk * 1.8, vy: 1.2, run: 1, p: 0 };
+  for (let j = 0; j < it.n; j++) if (!it.react[j]) { const go = Math.sign(base[j].x - S.x) || it.dir; it.react[j] = { kind: 'startle', at: S.time, x: base[j].x, y: base[j].y, vx: go * it.walk * 1.8, vy: 1.2, run: 1, p: 0, go }; }
 }
 function reactStep(S, it, dt) {
   for (const R of it.react) {
@@ -231,12 +236,13 @@ function reactStep(S, it, dt) {
       R.p = e / T[0]; R.phase = 'shove';
     } else if (e < T[0] + T[1]) { R.phase = 'down'; R.p = (e - T[0]) / T[1]; }
     else if (e < T[0] + T[1] + T[2]) { R.phase = 'up'; R.p = (e - T[0] - T[1]) / T[2]; }
+    else if (e < T[0] + T[1] + T[2] + (STARE[R.kind] || 0)) { R.phase = 'stare'; R.p = (e - T[0] - T[1] - T[2]) / (STARE[R.kind] || 1); }
     else {
-      // away at a run (or on at a quick walk after a flinch), off the far side of the run
+      // away at a run (or on at a quick walk after a flinch), away from her, off the side of the run
       R.phase = 'go';
       const sp = it.walk * (R.kind === 'flinch' ? 1.6 : 2.6);
       R.run = Math.min(1, (R.run || 0) + dt * 2);
-      R.x += it.dir * sp * R.run * dt; R.y += 1.2 * dt;
+      R.x += (R.go || it.dir) * sp * R.run * dt; R.y += 1.2 * dt;
     }
   }
   // gone well off the run: the visit is over

@@ -209,10 +209,20 @@ export function drawSkier(g, u, info) {
   const s = info.st || mine;
   // her skis and poles where they came off, up the slide (a fall with a way down: f.gear)
   if (info.down && f && f.gear && f.gear.length) strewn();
-  if (info.down && !standing) { g.save(); fallen(look); g.restore(); g.restore(); return; }
+  if (info.down && !standing) {
+    // down: the fall itself (sliding, coming to rest, lying still a moment), then up onto her knees
+    // with her skis across the hill, crossfading so nothing pops (the life-like pass, Jack's ask
+    // 2026-12-17 6:15 PM MT)
+    const p = info.p || 0, kq = f && f.how ? clamp((p - 0.3) / 0.1, 0, 1) : 0;
+    if (kq < 1) { g.save(); g.globalAlpha *= 1 - kq; alive(); fallen(look); g.restore(); }
+    if (kq > 0) { g.save(); g.globalAlpha *= kq; kneel(clamp((p - 0.3) / 0.25, 0, 1)); g.restore(); }
+    g.restore(); return;
+  }
   if (standing) {
     // up again, stepping sideways across: skis square to the hill, one foot then the other
     const q = (info.p - 0.55) / 0.45, step = Math.sin(q * Math.PI * 6) * 0.35;
+    // (up from her knees with her skis across the hill, she steps them round to point down it)
+    if (f && f.how) g.rotate((Math.sign(f.dx || f.vx) || 1) * Math.PI / 2 * (1 - ease(Math.min(1, q * 1.7))));
     for (const [x, d] of [[-1.1, step], [1.1, -step]]) { strip(x, -3.3 + d, x, 3.9 + d, 0.7, INK); blob(x, 4.1 + d, 0.36, 0.42, INK, 'base', 0.5); }
     for (const sd of [-1, 1]) strip(sd * 1.9, 1.3, sd * 2.8, 3.0, 0.28, POLE);
     blob(0, -0.2, 1.4, 1.1, shade(k.jacket, 0.7), 'base', 0.4);
@@ -227,13 +237,18 @@ export function drawSkier(g, u, info) {
   const wb = info.wob, we = wb ? info.time - wb.at : -1;
   const wk = wb && we >= 0 && we < wb.dur ? { style: wb.style, side: wb.side || 1, a: wb.amp * (1 - we / wb.dur) * (1 - we / wb.dur), e: we, q: we / wb.dur } : null;
   if (wk) {
-    const { style, side, a, e } = wk, swing = Math.sin(e * Math.PI * 2 * 2.8);
-    if (style === 'quiver') g.rotate(Math.sin(e * 46) * 0.09 * Math.max(0.35, a / 0.3));
-    else if (style === 'rock') g.rotate(side * swing * 0.32 * a);
-    else if (style === 'twist') g.rotate(side * 0.85 * a * Math.min(1, e / 0.12));
-    else if (style === 'ski') g.rotate(-side * 0.16 * a + swing * 0.08 * a);
-    else if (style === 'hand') { g.translate(side * 0.9 * a * u, 0.2 * a * u); g.rotate(side * 0.28 * a); }
-    else if (style === 'back') { g.translate(0, -0.5 * a * u); g.rotate(swing * 0.1 * a); }
+    const { style, side, a, e } = wk, amp = wb.amp, swing = Math.sin(e * Math.PI * 2 * 2.8);
+    // the jolt: her knees take it (a quick squash), then the catch: each kind springs back past
+    // where it started and settles, as a body does, rather than easing out in a straight line
+    const jolt = e < 0.12 ? Math.sin((e / 0.12) * Math.PI) * Math.min(1, amp * 1.6) : 0;
+    if (jolt) g.scale(1 + 0.07 * jolt, 1 - 0.12 * jolt);
+    const spring = (t0, k = 6, w = 8) => (e < t0 ? e / t0 : Math.exp(-(e - t0) * k) * Math.cos((e - t0) * w));
+    if (style === 'quiver') g.rotate(Math.sin(e * 46) * 0.09 * Math.max(0.35, a / 0.3) + Math.sin(e * 17) * 0.03 * a);
+    else if (style === 'rock') g.rotate(side * Math.sin(e * Math.PI * 2 * (3.2 - 1.2 * wk.q)) * 0.34 * a);   // (slowing as she finds her balance)
+    else if (style === 'twist') g.rotate(side * 0.85 * amp * spring(0.12, 4.5, 9));
+    else if (style === 'ski') g.rotate(-side * 0.16 * amp * spring(0.08, 5, 10) + swing * 0.08 * a);
+    else if (style === 'hand') { const h = spring(0.1, 3.5, 6); g.translate(side * 0.9 * amp * Math.max(0, h) * u, 0.2 * a * u); g.rotate(side * 0.28 * amp * h); }
+    else if (style === 'back') { const h = spring(0.1, 4, 8); g.translate(0, -0.5 * amp * h * u); g.rotate(swing * 0.1 * a); }
   } else if (info.stumble) {
     // a graze: a quick wobble away from the tree, settling in under half a second
     const a = info.time - info.stumble.at;
@@ -301,6 +316,43 @@ export function drawSkier(g, u, info) {
       if (keep > 0.95) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(x * u, (y + 0.4) * u, 1.3 * u, 0.7 * u, q.a, 0, 7); g.fill(); }
       strip(x - c * L, y - sn * L, x + c * L, y + sn * L, q.what === 'ski' ? 0.7 : 0.28, q.what === 'ski' ? INK : POLE);
     }
+  }
+  // the fall alive: while she slides, snow piles up ahead of her and she rocks over the bumps;
+  // as she stops, a last settle; lying still, a breath or two (none of it in the old falls)
+  function alive() {
+    if (!f || !f.how) return;
+    const slid = info.slid ?? 1, e = info.time - f.at, stop = e - (f.t || 0);
+    if (slid < 1) {
+      const go = 1 - slid;
+      // (the snow she plows: a bow of white ahead, down the hill, the faster the bigger)
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 6; i++) {
+        const a = -0.9 + i * 0.36, r = (0.45 + 0.35 * go) * (0.8 + 0.4 * Math.sin(i * 2.1 + e * 9));
+        g.beginPath(); g.arc(Math.sin(a) * 2.6 * u, (3.2 + Math.cos(a) * 0.8 - go * 0.3) * u, r * u, 0, 7); g.fill();
+      }
+      g.rotate(Math.sin(e * 11) * 0.06 * go);
+    } else if (stop < 0.3) {
+      const q = stop / 0.3;
+      g.scale(1 + 0.05 * Math.sin(q * Math.PI) * (1 - q), 1 - 0.07 * Math.sin(q * Math.PI) * (1 - q));
+    } else {
+      const b = Math.sin(info.time * 2.6) * 0.018;
+      g.scale(1 + b, 1 + b * 0.6);
+    }
+  }
+  // up onto her knees, skis across the hill below her, the uphill pole planted, pushing up (q 0 to 1)
+  function kneel(q) {
+    const side = Math.sign(f.dx || f.vx) || 1, skisOn = f.gear ? 2 - f.gear.filter(x => x.what === 'ski').length : 2;
+    const r = 0.84 + 0.16 * ease(q), sway = Math.sin(info.time * 5) * 0.04 * (1 - q);
+    g.rotate(sway);
+    for (let i = 0; i < Math.max(1, skisOn); i++) { const y = 1.3 + i * 0.9; strip(-3.4 * side, y, 3.4 * side, y + 0.15, 0.7, INK); blob(3.6 * side, y + 0.15, 0.42, 0.36, INK, 'base', 0.4); }
+    // the pole she pushes on, planted uphill; the other hand on her knee
+    strip(-1.5 * side, -0.4 * r, -2.6 * side, -2.4, 0.28, POLE);
+    g.save(); g.scale(r, r);
+    blob(0, 0.2, 1.7, 1.15, shade(k.jacket, 0.72), 'base', 0.4);
+    blob(0, 0.5, 1.95, 1.2, k.jacket, 'base', 0.55);
+    glove(-1.6 * side, -0.4, k.jacket); glove(1.3 * side, 1.1, k.jacket);
+    helmetTop(0.4 + 0.3 * q, k.helmet);
+    g.restore();
   }
   function fallen(look) {
     const side = Math.sign(f.dx || f.vx) || 1, p = info.p || 0, back = info.back || { x: 0, y: 0 };

@@ -1175,8 +1175,11 @@ export function drawScene(g, view, S, o) {
         // in a gust the trees lean with it and sway (a little motion, Jack's pick)
         const gu = S.gusts && S.gusts.length ? gustAt(S, it.t.y) / (GUST.push || 1) : 0;
         const sway = gu ? gu * 0.035 + Math.sin(S.time * 3.1 + n) * 0.025 * Math.abs(gu) : 0;
-        if (it.t.bend && S.time - it.t.bend.at < BEND_LOOK.long) bentTree(g, u, S, it.t, dpr, sway);
-        else TR.drawTree(g, u, S, it.t, it.t.big ? 1.75 : 1.3, shake, dpr, sway);
+        // (a tree she bent: the snow it shed lies round its foot, and it stands a little crooked after)
+        const B = it.t.bend, rest = B ? B.dx * 0.08 * (0.4 + B.size) : 0;
+        if (B) shedSnow(g, u, it.t);
+        if (B && S.time - B.at < BEND_LOOK.long) bentTree(g, u, S, it.t, dpr, sway + rest * Math.min(1, (S.time - B.at) / BEND_LOOK.long));
+        else TR.drawTree(g, u, S, it.t, it.t.big ? 1.75 : 1.3, shake, dpr, sway + rest);
       }
       else if (k === 'log') { if (it.t.tan) g.rotate(-Math.atan(it.t.tan)); TH.drawLog(g, u, S, it.t, dpr); }
       else if (k === 'rock') TH.drawRock(g, u, S, it.t, 1.25 * P.drawnSize('rock', n) / 1.075, dpr);
@@ -1268,6 +1271,8 @@ export function drawScene(g, view, S, o) {
       g.save();
       const land = S.landAt != null ? S.time - S.landAt : 9;
       if (land < 0.3) { const q = 1 - land / 0.3; g.scale(1 + 0.08 * q, 1 - 0.14 * q); }   // the knees take the landing
+      // the moment of a fall: thrown, her body squashed along the way she was going, as a hit does
+      if (S.down > 0 && f && f.how && e < 0.16) { const q = Math.sin((e / 0.16) * Math.PI) * Math.min(1, (f.v || 30) / 60); g.scale(1 + 0.12 * q, 1 - 0.16 * q); }
       drawSkier(g, u * 1.4, {
         rise: S.air > 0 ? JUMPS.rise : 1,
         vx: S.vx, speed: S.speed, down: S.down > 0, lift: air, time: S.time, stumble: S.stumble, st: motion, wob: S.down > 0 ? null : S.wob,
@@ -1445,6 +1450,19 @@ export function drawScene(g, view, S, o) {
 // the cosine of the bend), so flat it's a smudge of green under her. long: seconds until it's still; flat: how far
 // it goes over (radians, a sapling taken square); spring: swings a second as it settles.
 export const BEND_LOOK = { long: 2.4, flat: 1.25, spring: 1.7, settle: 2.6 };
+// the snow a bent tree shook off: clumps and a scatter round its foot, thrown down the hill and
+// the way she was going
+function shedSnow(g, u, t) {
+  const B = t.bend, n = t.x * 7.3 + t.y * 1.9, r = 1.2 + 1.6 * B.size;
+  g.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < 9; i++) {
+    const h1 = hash(n + i * 3.1), h2 = hash(n + i * 5.7);
+    const x = (B.dx * 0.9 + (h1 - 0.5) * 2) * r, y = (0.6 + h2 * 1.4) * r * 0.7;
+    g.beginPath(); g.ellipse(x * u, y * u, (0.35 + 0.4 * h2) * u, (0.25 + 0.25 * h1) * u, 0, 0, 7); g.fill();
+  }
+  g.fillStyle = 'rgba(120,140,170,.12)';
+  g.beginPath(); g.ellipse(B.dx * 0.9 * r * u, 1.2 * r * 0.7 * u, r * 1.1 * u, r * 0.55 * u, 0, 0, 7); g.fill();
+}
 function bentTree(g, u, S, t, dpr, sway) {
   const B = t.bend, e = S.time - B.at, L = BEND_LOOK;
   const hold = 0.16 + 0.12 * B.size;
