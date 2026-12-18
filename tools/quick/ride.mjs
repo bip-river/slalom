@@ -2,7 +2,7 @@ import * as M from '../../js/games/slalom.js';
 import { LINE_BASES } from '../../js/games/slalomline.js';
 import { STILLS, stillAim } from '../../js/games/slalomscore.js';
 import { stripX } from '../../js/games/slalomquick.js';
-export const LEAD = 14, LOOK = 3;
+export const LEAD = 14, LOOK = 6;
 // p: line policy or null (hint); quick: strips; ride: steer onto the strips
 export function run(c, p, quick, ride = false) {
   const T = M.newCourse(c); T.noDodge = true; if (quick) T.quick = quick;

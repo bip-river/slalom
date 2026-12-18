@@ -59,7 +59,7 @@ export const quickTop = S => { const q = stripAt(S); return q ? q.top : 1; };
 export const quickIce = S => { const q = stripAt(S); return !!q && q.look === 'ice'; };
 
 // Each frame: how much of each strip the skier has ridden; returns the strip just ridden through
-// (most of its length: `most`) as the skier leaves it, once a run.
+// (70% of its length) as the skier leaves it, once a run.
 export function quickStep(S, ev) {
   if (!S.quick) return;
   const on = stripAt(S);
@@ -67,7 +67,7 @@ export function quickStep(S, ev) {
     if (S.y >= q.y0 && S.y <= q.y1) { q.seen++; if (on === q) q.rode++; }
     else if (S.y > q.y1 && q.seen && !q.done) {
       q.done = true;
-      if (q.rode / q.seen >= 0.75) { q.held = true; ev.push({ quick: q }); }
+      if (q.rode / q.seen >= 0.7) { q.held = true; ev.push({ quick: q }); }
     }
   }
 }
@@ -85,7 +85,7 @@ export const quickFound = last => { let n = 0; for (let c = 1; c <= last; c++) n
 
 // How the fastest line rides them: from LEAD units above a strip it eases over onto it, aiming
 // LOOK units ahead along it, and holds it to its end.
-const LEAD = 14, LOOK = 3;
+const LEAD = 14, LOOK = 6;
 export function rideAim(T, tx) {
   if (!T.quick) return tx;
   for (const q of T.quick) if (T.y > q.y0 - LEAD && T.y < q.y1 - 2) {
