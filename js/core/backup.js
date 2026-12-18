@@ -58,7 +58,7 @@ export function readBackup(text) {
     return { ok: false, why: 'This backup is damaged and can’t be read.' };
   }
   if (b.format > FORMAT) {
-    return { ok: false, why: 'This backup is from a newer version of Arcade. Connect to the internet so the app can update, then try again.' };
+    return { ok: false, why: 'This backup is from a newer version of Slalom. Connect to the internet so the app can update, then try again.' };
   }
   if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) {
     return { ok: false, why: 'This backup is damaged and can’t be read.' };

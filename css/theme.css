@@ -511,3 +511,55 @@ html.sl-night .sl-goal-v { color: inherit; }
 }
 .sl-scrub-box[hidden], .sl-pick-strip[hidden], .sl-pick-go[hidden] { display: none; }
 .sl-strip-say.sl-strip-gate-on { color: var(--ink); font-weight: 600; }
+
+/* Seasons (Jack, 2026-12-18): the shelf in Statistics. Each season is a keepsake card: a lift
+   ticket (my read), a race bib, or a plain card (slalomseason.js SEASON.look). The ticket and the
+   bib are paper things, so they stay paper in dark mode too. */
+.ss-shelf { display: grid; gap: 12px; margin: 2px 0 18px; }
+.ss-card { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: #16263a; text-align: left; }
+button.ss-card { cursor: pointer; }
+button.ss-card:active { transform: translateY(1px); }
+.ss-name { display: block; font: 600 20px/1.15 Jost, system-ui, sans-serif; }
+.ss-dates { display: block; margin-top: 2px; font-size: 13.5px; color: #4d5e70; }
+.ss-pips { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 10px 0 0; }
+.ss-pip { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.ss-pip i { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 -2px 0 #0002, 0 0 0 1px #16263a22; }
+.ss-pip small { font-size: 12.5px; color: #4d5e70; }
+.ss-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.ss-nums b { display: block; font: 600 19px/1.1 Jost, system-ui, sans-serif; }
+.ss-nums small { display: block; font-size: 12px; line-height: 1.2; color: #4d5e70; }
+.ss-now { position: absolute; right: 12px; top: 36px; padding: 2px 9px 3px; border-radius: 9px; background: #c8322a; color: #fff; font: 600 12px/1.3 Jost, system-ui, sans-serif; letter-spacing: .04em; }
+.ss-life { margin: 0; font-size: 14.5px; line-height: 1.4; }
+.dialog .ss-h { border: 0; padding: 0; font-family: inherit; margin: 6px 2px -2px; font-size: 12.5px; font-weight: 400; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-soft); }
+.dialog .btn.ss-start { width: 100%; flex: none; margin-top: 4px; font-weight: 700; }
+.ss-note { margin: -4px 4px 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); text-align: center; }
+
+/* the lift ticket: paper with notches at the stub, a red band, a perforated stub with a wire wicket */
+.ss-ticket { background: #fffdf7; border-radius: 10px; box-shadow: 0 1px 0 #16263a14, 0 6px 14px -8px #16263a66;
+  -webkit-mask: radial-gradient(circle 8px at 0 calc(100% - 38px), #0000 98%, #000) , radial-gradient(circle 8px at 100% calc(100% - 38px), #0000 98%, #000);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.ss-ticket .ss-band { display: flex; justify-content: space-between; padding: 6px 14px; border-radius: 10px 10px 0 0; background: #c8322a; color: #fff; font: 600 11.5px/1.3 Jost, system-ui, sans-serif; letter-spacing: .18em; }
+.ss-ticket .ss-body { padding: 10px 14px 12px; }
+.ss-ticket .ss-stub { display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 14px; border-top: 2px dashed #16263a2e; font: 500 12.5px Jost, system-ui, sans-serif; letter-spacing: .12em; color: #4d5e70; }
+.ss-wicket { width: 22px; height: 22px; border: 2px solid #9aa6b2; border-radius: 50%; box-shadow: inset 0 0 0 4px #fffdf7, inset 0 0 0 6px #c8322a33; }
+.ss-ticket:not(.now):nth-of-type(odd) { transform: rotate(-.6deg); }
+.ss-ticket:not(.now):nth-of-type(even) { transform: rotate(.5deg); }
+
+/* the race bib: four safety pins, a red sponsor strip, the season's number big */
+.ss-bib { padding: 0 16px 14px; background: #fff; border-radius: 6px; box-shadow: 0 1px 0 #16263a14, 0 6px 14px -8px #16263a66; text-align: center; }
+.ss-bib .ss-strip { margin: 0 -16px; padding: 5px 0; border-radius: 6px 6px 0 0; background: #c8322a; color: #fff; font: 600 12px/1.3 Jost, system-ui, sans-serif; letter-spacing: .3em; }
+.ss-bib .ss-big { font: 700 64px/1 Jost, system-ui, sans-serif; letter-spacing: -.02em; margin: 6px 0 2px; }
+.ss-bib .ss-pips { justify-content: center; }
+.ss-pin { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #c9cfd6; box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #8b97a3; }
+.ss-pin.a { left: 8px; top: 34px; } .ss-pin.b { right: 8px; top: 34px; } .ss-pin.c { left: 8px; bottom: 8px; } .ss-pin.d { right: 8px; bottom: 8px; }
+.ss-bib .ss-now { top: 32px; right: 24px; }
+
+/* the plain card: a Settings-style group */
+.ss-plain { padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px solid #16263a1f; }
+.ss-plain .ss-now { top: 12px; }
+@media (prefers-color-scheme: dark) {
+  .ss-plain { background: #1a2430; border-color: #e9eef21f; color: #e9eef2; }
+  .ss-plain .ss-dates, .ss-plain .ss-pip small, .ss-plain .ss-nums small { color: #9fb0bd; }
+}
+/* the map says whose medals it shows once there is more than one season */
+.sm-title .sm-season { display: block; font-size: 11px; letter-spacing: .12em; font-weight: 500; opacity: .7; margin-top: 1px; }

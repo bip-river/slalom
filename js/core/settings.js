@@ -14,6 +14,7 @@ import { meter } from './framemeter.js';
 import { music, SETS } from './music.js';
 import { FALLING, setFalling } from '../games/slalomlife.js';
 import { hintLine } from '../games/slalomscore.js';
+import { SEASON, current as seasonNow } from '../games/slalomseason.js';
 
 const { sound } = S;
 
@@ -42,7 +43,7 @@ export function soundSummary() {
 }
 
 // ctx: { game: { name } | null, version, standalone, onChange(),
-//        details(), saveBackup(), pickBackup() }
+//        details(), saveBackup(), pickBackup(), season() }
 // page: 'home' | 'music' | 'about', the page to open on.
 export function openSettings(ctx, page = 'home') {
   const overlay = document.getElementById('overlay');
@@ -154,6 +155,8 @@ export function openSettings(ctx, page = 'home') {
         })()),
         ...group('More',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),
+          // a new season from here too, where the picks put it (slalomseason.js SEASON.where)
+          SEASON.where !== 'stats' && ctx.season ? row('New season', `Now: Season ${seasonNow(localStorage).n}`, () => { close(); ctx.season(); }, { art: 'flake' }) : null,
           row('About', ctx.version, () => go('about'), { art: 'info' })),
       ]];
     },
