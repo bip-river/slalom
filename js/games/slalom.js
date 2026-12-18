@@ -20,7 +20,7 @@
 
 import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
-import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, finaleLine } from './slalomheart.js';
+import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, palEnd, finaleLine } from './slalomheart.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
@@ -275,7 +275,7 @@ export default class Slalom {
     // a heart (slalomheart.js): the one fox, if this course has a meeting; her best run as an old track
     heartPlan(this.S, this.heartForce || null); this.heartForce = null;
     const finishedN = HEART.hill.on || HEART.pal.on ? Array.from({ length: lastCourse() }, (_, i) => statsOf('course', i + 1).won > 0).filter(Boolean).length : 0;
-    palPlan(this.S, finishedN);   // (her fox, round 2: every course, grown as she finishes more)
+    palPlan(this.S);   // (her fox: by how much it trusts her)
     this.old = HEART.hill.on && timed(this.S) && !this.S.practice ? store.get(ghostKeyOf(this.S)) : null;
     this.crowdN = HEART.hill.on ? crowdCount(finishedN, lastCourse()) : null;
     if (this.S.mode === 'open') wildLoad();   // (the wild things' recordings, ready before they're wanted)
@@ -915,6 +915,7 @@ export default class Slalom {
     const finale = this.finale = heartEnd(S, timed(S) && !(statsOf(S.mode, S.course).won > 0));   // the season's last run (slalomheart.js)
     const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course)) : [];
     const rec = this.record(S);
+    palEnd(S, { finished: S.y >= S.finish - 1, medal: rec.stats && !S.missed ? rec.stats.medal || 0 : 0 });   // (her fox's trust)
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
     // still shut: what the next run waits for, said once you've reached the end of this one
     // the last course of a run while the next run is still shut: on to the first course of this
