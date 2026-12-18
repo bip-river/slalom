@@ -1257,7 +1257,9 @@ export function drawScene(g, view, S, o) {
         }
       }
     } else if (it.me) {
-      g.translate(sx(o.x), sy(o.y));
+      // (sliding to her hockey stop, she's drawn ahead of where the view is: o.stop.dx, dy)
+      const mx = o.x + (o.stop ? o.stop.dx : 0), my = o.y + (o.stop ? o.stop.dy : 0);
+      g.translate(sx(mx), sy(my));
       if (WALL.wind && S.down === 0 && onWall(S, o.y)) windStreaks(g, u, S);
       else if (o.rush > 0 && S.down === 0 && S.air <= 0) windStreaks(g, u, S, o.rush);
       // riding a bank high: snow thrown off the wall, then streaks while its speed lasts (BANKS_MORE.spray)
@@ -1283,14 +1285,16 @@ export function drawScene(g, view, S, o) {
         // the life-like pass (slalomlife.js): waiting through 3, 2, 1 (real seconds), and the
         // first moments of the run (her push out of the start)
         idle: !S.started && o.idle != null ? o.idle : null, push: S.started && S.time < 1 ? S.time : null,
+        // her hockey stop past the line (slalom.js stopRun; k: hill units per skier unit)
+        stop: o.stop ? { ...o.stop, kk: k } : null,
       });
       g.restore();
       if (LIFE.breath.show) {
         // her breath in the cold (by the run's clock, or the real one while she waits)
-        const tt = S.started ? S.time : o.idle != null ? 100 + o.idle : null;
-        if (tt != null && motion.face && S.down === 0) breathStep(S, { x: o.x + motion.face.x * k, y: o.y + motion.face.y * k }, motion.face.ux, motion.face.uy, motion.effort || 0, tt);
-        else if (tt != null && S.down > 0) breathStep(S, { x: o.x, y: o.y - 1.5 * k }, 0, -1, 0.8, tt);
-        if (tt != null) drawBreath(g, u, S, o, tt, dpr);
+        const tt = S.started ? S.time + (o.stop ? o.stop.t : 0) : o.idle != null ? 100 + o.idle : null;
+        if (tt != null && motion.face && S.down === 0) breathStep(S, { x: mx + motion.face.x * k, y: my + motion.face.y * k }, motion.face.ux, motion.face.uy, motion.effort || 0, tt);
+        else if (tt != null && S.down > 0) breathStep(S, { x: mx, y: my - 1.5 * k }, 0, -1, 0.8, tt);
+        if (tt != null) drawBreath(g, u, S, { x: mx, y: my }, tt, dpr);
       }
       if (land < 0.5) {
         // snow bursting out round the skis on landing, harder the harder the landing

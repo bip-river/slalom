@@ -32,8 +32,8 @@ import { drawScene } from './slalomart.js';
 export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
 export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
-import { LIFE, breathHard } from './slalomlife.js';
-export { LIFE, LIFE_V1, LIFE_READ, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowAmount, snowCount, breathPuffs } from './slalomlife.js';
+import { LIFE, breathHard, stopOf, stopAt, stopCard, setFalling } from './slalomlife.js';
+export { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowKind, snowAmount, gustNow, snowCount, breathPuffs, FALLING, setFalling, stopOf, stopAt, stopCard } from './slalomlife.js';
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
@@ -105,6 +105,7 @@ export default class Slalom {
     this.stage = ctx.stage;
     this.S = null;
     this.dead = false;
+    setFalling(store.get('opt:slalom:snowfall', true) !== false);   // Settings › Look › Falling snow
     const mode = store.get('opt:slalom:mode', 'course');
     this.mode = mode === 'open' || mode === 'daily' ? mode : 'course';
     this.course = clamp(store.get('opt:slalom:course', 1) | 0, 1, lastCourse());
@@ -782,6 +783,15 @@ export default class Slalom {
     haptics.dragging(false);
     this.loop.hold('ended');
     if (timed(S) && !S.practice) sfx('finish');
+    // the hockey stop (LIFE.act.stop, Jack's pick): over the line she skids to a stop in a spray,
+    // and the card comes once she has stopped
+    const stop = this.stopRun = stopOf(S);
+    if (stop) {
+      stop.S = S; stop.at = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+      breathHard(S, 0.85);
+      sfx('skid', { gain: 0.35 + 0.45 * Math.min(1, stop.v0 / 60), pan: stop.side * 0.2 });
+      this.stopLoop(stop);
+    }
     this.banner.hide();
     store.del('save:slalom');
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
@@ -859,7 +869,17 @@ export default class Slalom {
           actions: [{ label: 'Retry', primary: true, onTap: () => this.newRun() }],
         });
       }
-    }, 900);
+    }, Math.max(900, stopCard(stop) * 1000));
+  }
+  // Draws the hockey stop as it happens, then a moment of her standing, breathing hard.
+  stopLoop(stop) {
+    if (typeof requestAnimationFrame !== 'function') return;
+    const frame = () => {
+      if (this.dead || this.stopRun !== stop || this.S !== stop.S) return;
+      this.draw(0);
+      if (performance.now() / 1000 - stop.at < stop.T + 1.8) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
 
   // Counts a finished or abandoned run, once. `medal` is set when this run earned a
@@ -954,8 +974,18 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || !this.w) return;
     const moving = !this.loop.held && S.down === 0;
-    const x = moving ? this.prev.x + (S.x - this.prev.x) * alpha : S.x;
-    const y = moving ? this.prev.y + (S.y - this.prev.y) * alpha : S.y;
+    let x = moving ? this.prev.x + (S.x - this.prev.x) * alpha : S.x;
+    let y = moving ? this.prev.y + (S.y - this.prev.y) * alpha : S.y;
+    // past the line, sliding to her hockey stop (drawn only: the run is over and scored)
+    let stop = null;
+    const sr = this.stopRun;
+    if (S.ended && sr && sr.S === S) {
+      const t = typeof performance !== 'undefined' ? Math.min(sr.T + 1.8, performance.now() / 1000 - sr.at) : sr.T + 1.8;
+      const p = stopAt(sr, t);
+      // the view follows her only part of the way, so the finish stays in sight as she stops
+      stop = { ...p, t, T: sr.T, side: sr.side, v0: sr.v0, vx0: sr.vx0, dx: p.x * 0.65, dy: p.y * 0.65 };
+      x += p.x * 0.35; y += p.y * 0.35;
+    }
     // VIEW: near top speed the skier rides higher, eased so the slope never jumps
     const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0, dtv = Math.min(0.1, Math.max(0, now - (this.viewT || now)));
     this.viewT = now;
@@ -966,7 +996,7 @@ export default class Slalom {
     const B = S.bear, chased = !!B && ['wake', 'run', 'gather', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
     this.back = (this.back || 0) + ((chased ? 1 : 0) - (this.back || 0)) * Math.min(1, dtv / 0.6);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
-      x, y, trail: this.trail,
+      x, y, trail: this.trail, stop,
       at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
       calm: this.calm,
       idle: this.counting && this.countAt != null && typeof performance !== 'undefined' ? performance.now() / 1000 - this.countAt : null,

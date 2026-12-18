@@ -16,7 +16,7 @@
 // Nothing here knows the rules.
 
 import * as P from './slalompaper.js';
-import { LIFE } from './slalomlife.js';
+import { LIFE, stopAt } from './slalomlife.js';
 
 const INK = '#1c1917', NAVY = '#213a5c', POLE = '#675d4f', SHADE = 'rgba(126,150,172,.42)';
 export const SKIER = { jacket: '#5e3557', helmet: '#c9a55b', size: 1, heading: 1, counter: 0.5, lean: 0.35, shoulders: 1.95, hips: 1.5 };
@@ -195,8 +195,11 @@ const PANTS = '#4a5470', BOOT = '#2f3238';
 export function drawSkier(g, u, info) {
   const k = SKIER, lift = info.lift || 0, rise = info.rise || 1;   // rise: how high a lift of 1 is (1 as through 0.50.0)
   u *= k.size * (LIFE.look.size || 1);
-  const life = LIFE.look.arms || LIFE.look.skis || LIFE.look.legs || LIFE.look.head || LIFE.look.build || LIFE.move.lean || LIFE.move.stance || LIFE.move.skid || LIFE.move.skate || LIFE.move.air || LIFE.act.wait || LIFE.act.glance || LIFE.act.snowy;
-  const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading;
+  const life = LIFE.look.arms || LIFE.look.skis || LIFE.look.legs || LIFE.look.head || LIFE.look.build || LIFE.move.lean || LIFE.move.stance || LIFE.move.skid || LIFE.move.skate || LIFE.move.air || LIFE.act.wait || LIFE.act.glance || LIFE.act.snowy || LIFE.act.stop;
+  // the hockey stop past the line (LIFE.act.stop): her heading swings to the fall line as she stops
+  const stp = LIFE.act.stop && info.stop && !info.down ? info.stop : null;
+  const head = -Math.atan2(info.vx, Math.max(20, info.speed)) * k.heading * (stp ? 1 - stp.k : 1);
+  if (stp) stopMarks(g, u, stp, head);
   // its shadow: down and to the right as through 0.50.0, or (shade) cast away from the light
   // there is ({ a, k, alpha } as for trees; none by dark, where the skier's own lamp is the light)
   const sh = info.shade === undefined ? null : info.shade;
@@ -209,7 +212,7 @@ export function drawSkier(g, u, info) {
       const st0 = info.st || mine, ins = st0.ln || 0, sp = st0.mix > 0.5 ? 0.75 : 1.05;
       const bx = LIFE.move.lean ? ins * LEAN_BODY * LIFE.move.lean : 0, kx = LIFE.move.lean ? -ins * LEAN_SKIS * LIFE.move.lean : 0;
       g.translate((ox * 0.6 + lift * 2.4 * rise) * u, (oy * 0.6 + lift * 4.2 * rise) * u);
-      g.rotate(head);
+      g.rotate(head - (stp ? stp.side * 1.45 * stp.k : 0));
       g.globalAlpha *= 0.55;
       for (const sd of [-1, 1]) { g.beginPath(); g.ellipse((kx + sd * sp) * u, 0.3 * u, 0.36 * u, 3.9 * u, 0, 0, 7); g.fill(); }
       g.globalAlpha /= 0.55;
@@ -609,10 +612,14 @@ export function drawSkier(g, u, info) {
     const B = L.look.build || 0, SH = (k.shoulders || 2.15) + (1.5 - (k.shoulders || 2.15)) * B, HP = (k.hips || 1.4) + (1.12 - (k.hips || 1.4)) * B, HD = 1 - 0.2 * B;
     const idle = L.act.wait && info.idle != null ? info.idle : null;
     const air = L.move.air && lift > 0.04 ? Math.min(1, lift * 2.2) : 0;
-    const skid = L.move.skid ? s.skid || 0 : 0, skidA = skid * 0.55 * (s.skidSide || 0);
+    const skid = L.move.skid && !stp ? s.skid || 0 : 0;
+    // the hockey stop: skis thrown across the hill (side: the way she was drifting), on their edges,
+    // her body leaning up the hill while she's still sliding, then standing
+    const sK = stp ? stp.k : 0, sV = stp ? stp.v : 0, sStand = stp && stp.t > stp.T ? Math.max(0, 1 - (stp.t - stp.T) / 0.5) : 1;
+    const skidA = stp ? stp.side * 1.45 * sK : skid * 0.55 * (s.skidSide || 0);
     const push = L.move.skate && info.push != null && info.push < 0.95 ? info.push / 0.95 : -1;
     const sk = L.move.skate && s.skate && t - s.skate.at < 0.42 && t >= s.skate.at ? { q: (t - s.skate.at) / 0.42, dir: s.skate.dir || 1 } : null;
-    const ins = idle != null ? 0 : s.ln || 0;
+    const ins = idle != null ? 0 : stp ? stp.side * sK * (0.3 + 0.7 * sV) * sStand : s.ln || 0;
     const ln = L.move.lean * (1 - 0.7 * m) * (1 - air);
     const bodyX = L.move.lean ? ins * LEAN_BODY * ln : -ins * k.lean, skisX = L.move.lean ? -ins * LEAN_SKIS * ln : 0;
     const fl = s.flex || 0, up0 = 1 + GRACE.rise * 0.16 * (0.5 - fl) * (1 - m), fwd0 = GRACE.rise * 0.9 * fl * (1 - m);
@@ -620,13 +627,14 @@ export function drawSkier(g, u, info) {
     const pushK = push >= 0 ? Math.sin(Math.min(1, push / 0.7) * Math.PI) : 0;
     const fwd = fwd0 + 0.8 * pushK, up = up0 * (1 - 0.05 * pushK) * (idle != null ? 1 + 0.022 * Math.sin(idle * Math.PI * 2 * 1.1) : 1) * (1 - 0.05 * air);
     g.save();
+    if (stp) stopSpray(g, u, stp);
     g.rotate(head - skidA);
     // ---- skis (and the fan of snow off them in a skid) ----
     const speed = info.speed || 0;
     const sx0 = L.move.stance ? lerp(1.35 - 0.5 * Math.min(1, speed / 55), 0.72) : lerp(1.1, 0.7);
     const sx = sx0 + (0.72 - sx0) * air;
     const t0 = lerp(-3.3, -3.8), t1 = lerp(3.9, 4.4), lead = (1 - m) * (L.move.stance ? 0.9 : 0.5);
-    const tilt = L.look.skis ? Math.min(1, Math.abs(ins) * 1.15 + skid * 0.5) : 0;
+    const tilt = L.look.skis ? Math.min(1, Math.abs(ins) * 1.15 + skid * 0.5 + sK * (0.25 + 0.6 * sV)) : 0;
     if (skid > 0.08) {
       // snow thrown out from the edges, the way she was sliding (the outside of the turn)
       const sd = -(s.skidSide || 1), ga = g.globalAlpha;
@@ -706,6 +714,7 @@ export function drawSkier(g, u, info) {
       }
     }
     g.translate(bodyX * u, 0);
+    if (stp) g.rotate(stp.side * 1.45 * sK * 0.72);   // her body still faces down the hill
     if (sk) g.translate(sk.dir * 0.45 * Math.sin(sk.q * Math.PI) * u, 0);
     // ---- where her head looks: the next gate (ahead of her body), a glance back ----
     let look = 0, gl = 0;
@@ -806,4 +815,86 @@ export function drawSkier(g, u, info) {
     s.face = { x: mx * ca - my * sa, y: mx * sa + my * ca, ux: -Math.sin(la), uy: Math.cos(la) };
     g.restore();
   }
+}
+
+// ---------- the hockey stop (LIFE.act.stop) ----------
+// info.stop (from slalomart): stopAt(stop, t) and { t, T, side, v0, vx0 }, kk the hill units in
+// one skier unit.
+// The snow she scraped up and pushed into a little bank below her skis, drawn on the snow
+// (under her shadow). g at the skier, world-aligned; u a skier unit.
+function stopMarks(g, u, st, head) {
+  const hu = st.kk || 1.5, P0 = stopAt(st, st.t);
+  const grow = 1 - P0.v, ga = g.globalAlpha;
+  g.save();
+  // the scrape: from where her skis came round to where she stands, as long as her skis
+  const P1 = stopAt(st, Math.min(st.t, 0.12)), ax = (P1.x - P0.x) / hu, ay = (P1.y - P0.y) / hu;
+  if (ay < -0.5) {
+    const gr = g.createLinearGradient ? g.createLinearGradient(0, ay * u, 0, 0.8 * u) : null;
+    if (gr) { gr.addColorStop(0, 'rgba(176,192,212,0)'); gr.addColorStop(0.7, 'rgba(176,192,212,.13)'); gr.addColorStop(1, 'rgba(176,192,212,.2)'); }
+    g.fillStyle = gr || 'rgba(176,192,212,.12)';
+    g.beginPath();
+    g.moveTo((ax - 2.6) * u, ay * u); g.lineTo((ax + 2.6) * u, ay * u);
+    g.lineTo(4.2 * u, 0.8 * u); g.lineTo(-4.2 * u, 0.8 * u); g.closePath(); g.fill();
+  }
+  // the bank of snow pushed up below the skis, growing as she slows
+  if (grow > 0.05) {
+    g.globalAlpha = ga * Math.min(1, grow * 1.4);
+    // a low ridge just below the downhill ski: lit on top, a cool shade on its far side
+    const by = 2.35 + 0.3 * grow, bh = 0.18 + 0.42 * grow;
+    g.fillStyle = 'rgba(150,168,190,.42)';
+    g.beginPath(); g.ellipse(st.side * 0.4 * u, (by + 0.25) * u, 4.3 * u, (bh + 0.12) * u, 0, 0, 7); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(st.side * 0.4 * u, by * u, 4.1 * u, bh * u, 0, 0, 7); g.fill();
+  }
+  g.globalAlpha = ga;
+  g.restore();
+}
+// a soft clot of snow: white, its edge a cool grey so it reads over the snow (made once)
+let PUFF = null;
+function puff() {
+  if (PUFF !== null) return PUFF || null;
+  const px = 48, c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(px, px) : (typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: px, height: px }) : null);
+  const g = c && c.getContext('2d');
+  if (!g || !g.createRadialGradient) { PUFF = false; return null; }
+  const r = px / 2, gr = g.createRadialGradient(r * 0.85, r * 0.8, 0, r, r, r);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.92)');
+  gr.addColorStop(0.72, 'rgba(146,164,188,.45)'); gr.addColorStop(1, 'rgba(146,164,188,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(r, r, r, 0, 7); g.fill();
+  return (PUFF = c);
+}
+// The spray thrown off her skis, down the hill ahead of her, thick at first and thinning as she
+// slows, then a cloud of it hanging and settling. Fixed in the air where it was thrown (she
+// slides on through it). g at the skier, world-aligned; u a skier unit.
+function stopSpray(g, u, st) {
+  const hu = st.kk || 1.5, now = stopAt(st, st.t), ga = g.globalAlpha, N = 46;
+  const H = n => { const s = Math.sin(n * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };
+  const img = puff();
+  const dot = (x, y, r, a) => {
+    if (img) { g.globalAlpha = ga * Math.min(1, a); g.drawImage(img, (x - r * 1.5) * u, (y - r * 1.5) * u, r * 3 * u, r * 3 * u); return; }
+    g.globalAlpha = ga * a; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x * u, y * u, r * u, 0, 7); g.fill();
+  };
+  for (let i = 0; i < N; i++) {
+    const te = (i / N) * st.T * 0.95, a = st.t - te, life = 0.55 + 0.4 * H(i);
+    if (a < 0 || a > life) continue;
+    const then = stopAt(st, te), str = 1 - te / st.T;
+    if (str < 0.08) continue;
+    // where it left the skis (along her downhill edge), and how it flew: on with her speed then,
+    // and thrown out ahead and across
+    // (one in three a fine crystal flung farther and faster, the rest clots of snow)
+    const fine = i % 3 === 2, along = (H(i * 3 + 1) - 0.45) * 8.5 * st.side, ox = (then.x - now.x) / hu + along, oy = (then.y - now.y) / hu + 1.1;
+    const vnow = (st.v0 * (1 - te / st.T)) / hu, out = (Math.abs(along) / 4.2) * Math.sign(along);
+    const vy = vnow * 1.05 + (8 + 12 * H(i * 5 + 2)) * str * (fine ? 1.6 : 1), vx = (out * 7 + st.side * (1 + 3 * H(i * 7 + 3))) * str * (fine ? 1.5 : 1) + (st.vx0 / hu) * 0.3 * str;
+    const c = fine ? 2 : 2.6, d = (1 - Math.exp(-c * a)) / c;
+    const q = a / life;
+    dot(ox + vx * d, oy + vy * d, (fine ? 0.16 + 0.2 * q : 0.28 + 0.85 * q + 0.3 * H(i * 11)) * (0.6 + 0.6 * str), Math.pow(1 - q, 1.4) * Math.min(1, str * 1.6) * (fine ? 1 : 0.95));
+  }
+  // the cloud: a few soft puffs hanging where she stopped, drifting down and settling
+  if (st.t > st.T * 0.5) {
+    const e = st.t - st.T * 0.5, life = 1.3;
+    if (e < life) for (let j = 0; j < 5; j++) {
+      const q = e / life, x = (H(j * 13 + 5) - 0.5) * 7 * st.side + st.side * 1.5, y = 2.8 + H(j * 17 + 9) * 2 + q * 1.5;
+      dot(x, y, 1.1 + 1.6 * q + H(j) * 0.8, 0.45 * Math.pow(1 - q, 1.6) * Math.min(1, st.v0 / 40));
+    }
+  }
+  g.globalAlpha = ga;
 }

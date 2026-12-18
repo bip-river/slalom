@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
 import { drawScene } from '../js/games/slalomart.js';
 import { skierState, skierStep, drawSkier } from '../js/games/slalomskier.js';
-const { LIFE, LIFE_V1, LIFE_READ, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowAmount, snowCount, breathPuffs, newCourse, newRun, step, steer, follow, total, lastCourse } = M;
+const { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, FALLING, setFalling, stopOf, stopAt, stopCard, snowKind, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowAmount, snowCount, breathPuffs, newCourse, newRun, step, steer, follow, total, lastCourse } = M;
 
 const pen = () => new Proxy({}, { get: (t, k) => ['createLinearGradient', 'createRadialGradient'].includes(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : k === 'getTransform' ? () => ({}) : t[k] || (() => {}), set: (t, k, v) => { t[k] = v; return true; } });
 const VIEWP = { w: 390, h: 700, dpr: 1, unit: 3.9 };
@@ -21,11 +21,13 @@ function ski(S, aim, every = 0, secs = 120) {
 // a thumb that wanders off the line and comes back late: falls, skids, glances
 const wander = () => { let k = 0; return S => follow(S) + 16 * Math.sin((k += 1 / 60) * 2.3); };
 
-test('off by default: the game is as through 0.21.0 until Jack picks', () => {
-  assert.deepEqual(LIFE, LIFE_V1);
-  assert.equal(lifeOn(), false);
-  withLife(LIFE_READ, () => assert.equal(lifeOn(), true));
-  assert.equal(lifeOn(), false);
+test("on by default as Jack picked (my read and the hockey stop); LIFE_V1 is the game as through 0.21.0", () => {
+  assert.deepEqual(LIFE, LIFE_PICK);
+  assert.equal(LIFE.act.stop, 1);
+  assert.equal(lifeOn(), true);
+  withLife(LIFE_V1, () => assert.equal(lifeOn(), false));
+  assert.equal(lifeOn(), true);
+  assert.equal(FALLING.on, true);
 });
 
 test('a run skis the same, to the hundredth, with all of it on and drawn every frame', () => {
@@ -84,8 +86,10 @@ test('snow comes and goes: lulls and bursts, never past the most it can be', () 
 
 test('her breath: puffs come and go, quicker when she works hard', () => {
   withLife(LIFE_READ, () => {
-    const S = ski(newCourse(3), follow, 1, 12);
-    assert.ok(breathPuffs(S) > 0 && breathPuffs(S) <= 40);
+    const S = newCourse(3);
+    let most = 0;
+    for (let i = 0; i < 60 * 12 && !S.ended; i++) { steer(S, follow(S)); step(S, 1 / 60); drawScene(pen(), VIEWP, S, { x: S.x, y: S.y, trail: [] }); most = Math.max(most, breathPuffs(S)); }
+    assert.ok(most > 0 && most <= 40, 'puffs ' + most);
   });
 });
 
@@ -102,5 +106,52 @@ test('the skier draws in every state with every piece on', () => {
     const s2 = skierState();
     for (let i = 0; i < 40; i++) { S.time = i / 60; S.vx = i * 5.5; skierStep(S, s2); }
     assert.ok(s2.skid > 0, 'a skid in a hard slow turn');
+  });
+});
+
+test('every kind of snow draws, the Settings switch stops it, and Reduce Motion does too', () => {
+  withLife(LIFE_PICK, () => {
+    for (const kind of Object.keys(WEATHERS)) {
+      if (kind === 'clear') continue;
+      const S = newCourse(3); S.weather = kind;
+      for (let i = 0; i < 90; i++) { steer(S, follow(S)); step(S, 1 / 60); drawScene(pen(), VIEWP, S, { x: S.x, y: S.y, trail: [] }); }
+      assert.ok(snowCount(S) > 0, kind + ' falls');
+    }
+    const S = newCourse(3); S.weather = 'heavy';
+    setFalling(false);
+    try { for (let i = 0; i < 30; i++) { step(S, 1 / 60); drawScene(pen(), VIEWP, S, { x: S.x, y: S.y, trail: [] }); } assert.equal(snowCount(S), 0); }
+    finally { setFalling(true); }
+    const C = newCourse(3); C.weather = 'heavy';
+    for (let i = 0; i < 30; i++) { step(C, 1 / 60); drawScene(pen(), VIEWP, C, { x: C.x, y: C.y, trail: [], calm: true }); }
+    assert.equal(snowCount(C), 0, 'none under Reduce Motion');
+    // the Open hill's snow changes character as you go
+    const O = newRun('open');
+    const kinds = new Set(Array.from({ length: 30 }, (_, i) => { O.y = i * 900; return snowKind(O).name; }));
+    assert.ok(kinds.size >= 3, [...kinds].join(', '));
+  });
+});
+
+test('the hockey stop: she slides to rest past the line, and the card waits for it', () => {
+  withLife(LIFE_PICK, () => {
+    const S = ski(newCourse(1), follow);
+    assert.ok(S.ended);
+    const st = stopOf(S);
+    assert.ok(st && st.T >= 0.45 && st.T <= 1.05, JSON.stringify(st));
+    let y = -1;
+    for (let t = 0; t <= st.T + 1; t += 0.05) { const p = stopAt(st, t); assert.ok(p.y >= y - 1e-9); y = p.y; }
+    const end = stopAt(st, st.T + 1);
+    assert.equal(end.v, 0);
+    assert.ok(end.y > 3 && end.y < 40, 'slides ' + end.y.toFixed(1));
+    assert.ok(stopCard(st) * 1000 <= 1700, 'the card within 1.7 s');
+    // drawn through it, every frame finite
+    for (let t = 0; t <= st.T + 1.8; t += 0.1) {
+      const p = stopAt(st, t);
+      drawScene(pen(), VIEWP, S, { x: S.x + p.x * 0.35, y: S.y + p.y * 0.35, trail: [], stop: { ...p, t, T: st.T, side: st.side, v0: st.v0, vx0: st.vx0, dx: p.x * 0.65, dy: p.y * 0.65 } });
+    }
+    // nothing to stop when she's down, in the air or barely moving; nor with the stop off
+    assert.equal(stopOf({ ...S, down: 1 }), null);
+    assert.equal(stopOf({ ...S, air: 0.3 }), null);
+    assert.equal(stopOf({ ...S, speed: 4 }), null);
+    withLife({ act: { stop: 0 } }, () => assert.equal(stopOf(S), null));
   });
 });
