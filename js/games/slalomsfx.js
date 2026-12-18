@@ -55,15 +55,9 @@ const TRUNK = ['trunk1', 'trunk2', 'trunk3'];
 const ROCK = ['rock1', 'rock2'];
 const LOG = ['log1', 'log2'];
 const THUD = ['thud1', 'thud2', 'thud3'];
-const SPLASH = ['splash1', 'splash2'];
-// round 2: into a pond, dry and outdoors (a lake splash lighter, a big splash harder)
-const PLUNGE = ['plungeA', 'plungeB'];
-function plunge(f, o) {
-  const p = VARY.plunge || 'tiers';
-  if (p === 'old') hitT(SPLASH, f, o);
-  else if (p === 'tiers') hitT(PLUNGE, f, o);
-  else play(p, shaped(0.5 + 0.5 * f, o));
-}
+// into a pond, dry and outdoors (Jack's round 2 pick): a lake splash lighter, a big splash harder
+const PLUNGE = ['plunge1', 'plunge2'];
+const plunge = (f, o) => hitT(PLUNGE, f, o);
 
 // What's underfoot for the skis' sound (core/sfx.js SURFACE): skimming a pond, slush, or the
 // patch she's on (ice, deep powder, moguls, a tree well), or plain snow (null)
@@ -155,9 +149,8 @@ export function actionSound(e, S, ctx) {
     // a bigger, faster jump: a longer, deeper rush of air
     const air = clamp((S.air || 0) / 1.2, 0, 1), f = clamp(0.5 * sp + 0.5 * air, 0, 1);
     ctx.air = S.air || 0;
-    const j = VARY.jump || 'air';
-    // (0.18.0's air was cut long, so it was slowed for a big jump; the new takes keep their speed)
-    play(j, shaped(f, { rate: j === 'air' ? 1.06 - 0.14 * air : 1.02 - 0.04 * air }));
+    // (real skis leaving the snow: Jack's round 2 pick)
+    play('jump', shaped(f, { rate: 1.02 - 0.04 * air }));
   }
   if (e.land) {
     // how hard: how long she was up, a short (knuckle) landing, minus a clean one in the zone

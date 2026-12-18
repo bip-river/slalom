@@ -192,16 +192,6 @@
     "splash1"
    ]
   },
-  "807961": {
-   "title": "splash 1",
-   "author": "Logicogonist",
-   "license": "CC0 1.0",
-   "page": "https://freesound.org/s/807961/",
-   "preview": "https://cdn.freesound.org/previews/807/807961_3797507-hq.mp3",
-   "clips": [
-    "splash2"
-   ]
-  },
   "450856": {
    "title": "ice drill pull out of hole gushy splash with slush and snow nice detail.wav",
    "author": "kyles",
@@ -229,36 +219,7 @@
    "page": "https://freesound.org/s/592379/",
    "preview": "https://cdn.freesound.org/previews/592/592379_3728489-hq.mp3",
    "clips": [
-    "jumpA"
-   ]
-  },
-  "567839": {
-   "title": "(the game's edge bite, sfx 'edge')",
-   "author": "see sources.json",
-   "license": "CC0 1.0",
-   "page": "https://freesound.org/s/567839/",
-   "clips": [
-    "jumpB"
-   ]
-  },
-  "60013": {
-   "title": "Whoosh",
-   "author": "qubodup",
-   "license": "CC0 1.0",
-   "page": "https://freesound.org/s/60013/",
-   "preview": "https://cdn.freesound.org/previews/60/60013_71257-hq.mp3",
-   "clips": [
-    "jumpB"
-   ]
-  },
-  "568834": {
-   "title": "swish/whoosh",
-   "author": "JSilverSound",
-   "license": "CC0 1.0",
-   "page": "https://freesound.org/s/568834/",
-   "preview": "https://cdn.freesound.org/previews/568/568834_6566796-hq.mp3",
-   "clips": [
-    "jumpC"
+    "jump"
    ]
   },
   "524524": {
@@ -268,7 +229,7 @@
    "page": "https://freesound.org/s/524524/",
    "preview": "https://cdn.freesound.org/previews/524/524524_6605732-hq.mp3",
    "clips": [
-    "plungeA"
+    "plunge1"
    ]
   },
   "444018": {
@@ -278,17 +239,7 @@
    "page": "https://freesound.org/s/444018/",
    "preview": "https://cdn.freesound.org/previews/444/444018_1744434-hq.mp3",
    "clips": [
-    "plungeB"
-   ]
-  },
-  "637974": {
-   "title": "water splashes big hand slaps spray and wave.flac",
-   "author": "kyles",
-   "license": "CC0 1.0",
-   "page": "https://freesound.org/s/637974/",
-   "preview": "https://cdn.freesound.org/previews/637/637974_612689-hq.mp3",
-   "clips": [
-    "plungeC"
+    "plunge2"
    ]
   },
   "379329": {

@@ -49,13 +49,13 @@
    "page": "https://freesound.org/s/683789/",
    "cut": "1.2 s from 10.4 s"
   },
-  "air": {
-   "id": "730959",
-   "title": "Heavy Whoosh",
-   "author": "SoundBiterSFX",
+  "jump": {
+   "id": "592379",
+   "title": "Ski passby",
+   "author": "cribbler",
    "license": "CC0 1.0",
-   "page": "https://freesound.org/s/730959/",
-   "cut": "1.1 s from 18.0 s"
+   "page": "https://freesound.org/s/592379/",
+   "cut": "1.25 s from 0.2 s (tools/sfx/vary.py; replaced 730959 \"Heavy Whoosh\", which Jack heard as a room)"
   },
   "land": {
    "id": "450848",
