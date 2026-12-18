@@ -1,3 +1,11 @@
+// Places the hidden quick lines on one course (slalomquick.js): strips of faster snow where the
+// hint line never goes, each one worth time to a rider who holds it. Candidates follow the
+// fastest line where it runs well off the hint line, or run 3.5 units off the hint line; each
+// must stay clear of trees, rocks, poles and the slope's edges, inside each gate it crosses.
+// Each is scored by how much a rider that eases onto it (ride.mjs) gains on the fastest line;
+// the best (at least 0.03 s each, 140 units apart, up to COUNT) are kept while the run stays
+// clean, and all are dropped if together they gain nothing. Prints one line of JSON.
+//   for c in $(seq 1 32); do node tools/quick/place.mjs $c; done | node tools/quick/merge.mjs
 import * as M from '../../js/games/slalom.js';
 import { LINES } from '../../js/games/slalomlines.js';
 import { run } from './ride.mjs';
@@ -35,5 +43,7 @@ for (const q of cands) {
   pick.push(q);
 }
 pick.sort((a, b) => a.y0 - b.y0);
-const all = run(c, LINES[c], pick, true), hq = run(c, null, pick);
+let all = run(c, LINES[c], pick, true);
+if (!all.clean || all.time >= L.time - 0.02) { pick.length = 0; all = L; }
+const hq = run(c, null, pick);
 console.log(JSON.stringify({ c, name: M.courseName(c), line: L.time, withq: all.time, clean: all.clean, hintSame: hq.time === h.time, cands: cands.length, strips: pick.map(q => ({ y0: q.y0, y1: q.y1, xs: q.xs, how: q.how, gain: q.gain })) }));

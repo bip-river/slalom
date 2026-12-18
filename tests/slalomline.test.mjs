@@ -9,7 +9,7 @@ test('line: every course has a fastest line that still skis clean (else run tool
   for (let c = 1; c <= M.lastCourse(); c++) {
     const p = LINES[c];
     assert.ok(p, `course ${c} has a line`);
-    const r = M.lineRun({ mode: 'course', course: c }, p);
+    const r = M.lineRun({ mode: 'course', course: c }, p, false, false);   // (as found: not riding the quick lines)
     assert.ok(r.clean, `course ${c}: the line misses or falls now`);
     assert.ok(Math.abs(r.time - p.t) < 0.05, `course ${c}: the line takes ${r.time}, was ${p.t}: the hill changed, find it again`);
   }

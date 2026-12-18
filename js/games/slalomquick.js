@@ -1,7 +1,7 @@
-// Hidden quick lines (a sketch for the options page, thread "Raise Slalom's skill ceiling",
-// 2026-12-18: Jack picked "hidden quick lines" to explore next). Strips of faster snow off the
-// hint line: a sharp skier who spots one and holds it carries more speed. Rules only; the
-// drawing is slalomquickart.js.
+// Hidden quick lines (Jack, 2026-12-18, thread "Raise Slalom's skill ceiling": he picked them
+// to explore past the fastest line, then every dial and question at my read on the sketch
+// page). Strips of faster snow off the hint line: a sharp skier who spots one and holds it
+// carries more speed. Rules only; the drawing is slalomquickart.js.
 //
 // Why strips and not gaps through trees: time in Slalom comes from speed down the hill, not
 // distance (every run covers the same distance down), and the straight way between gates is
@@ -17,14 +17,17 @@
 // half: half a strip's width (the skier's middle must be this near its middle); count: most a
 // course has (up to 3 found); look: 'rut' (a polished racers' groove), 'crust' (wind-polished
 // snow) or 'ice' (a glazed seam, faster still but slippery: ice rules); show: how plain to see,
-// 0 hidden to 1 plain; found: a small "Quick line" chip the first time you ride most of one;
-// line: the fastest line rides them.
+// 0 hidden to 1 plain; found: a tick where you held one, "You found a quick line!" the first
+// time on a course, and a count in Statistics; line: the fastest line rides them (when that
+// skis clean and quicker). Nothing tells a player they exist: you spot one, or see the fastest
+// line's ghost take one after Diamond. Courses only (not Today's course or the Open hill).
+// QLINE_V1 is the game as through 0.34.0: none.
 import { store } from '../core/store.js';
 import { QUICKS } from './slalomquicks.js';
 
-export const QLINE = { on: false, top: 1.12, half: 1.3, count: 3, look: 'rut', show: 0.5, found: true, line: true };
+export const QLINE = { on: true, top: 1.12, half: 1.3, count: 3, look: 'rut', show: 0.6, found: true, line: true };
 export const QLINE_V1 = { ...QLINE, on: false };
-export const QLINE_READ = { ...QLINE, on: true };
+export const QLINE_READ = { ...QLINE };
 export const setQline = o => Object.assign(QLINE, o);
 export const STRIP_DY = 1;
 
