@@ -337,6 +337,46 @@ html.sl-night .rt-banner .sl-from-label { color: #e9eef299; }
 .rt-banner .sl-free.sl-from { width: min(100%, 330px); margin-top: 0; }
 .rt-banner .sl-free.sl-from button { min-height: 36px; padding: 2px 4px; font-size: 14px; line-height: 1.05; white-space: normal; overflow-wrap: normal; }   /* (a long name, "Double black", goes on two lines inside its button, never past it) */
 .rt-banner .sl-start .sl-free + .sl-chips, .rt-banner .sl-start .sl-from + .sl-chips { margin-top: 10px; }
+/* The Open hill's card, on the start card and the trail map's card alike (Jack, 2026-12-18: the
+   pieces were hard to tell apart). Each kind of thing has its own look: the two ways to ski are
+   tiles that say what they mean, the picked one ringed in racing red; a setting is a labeled row
+   of small buttons with a quiet line under it; the goals are a checklist. The start card stays
+   light (dark at night); the map's card follows the phone, like every dialog. */
+.sl-modes { display: flex; gap: 8px; width: min(100%, 340px); margin: 4px auto 0; }
+.sl-modes button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px 11px; border: 0; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1.5px #16263a33; color: inherit; font: 400 13px/1.3 Jost, system-ui, sans-serif; text-align: left; cursor: pointer; transition: box-shadow .15s, background .15s; }
+.sl-modes button b { font: 600 17px/1.1 Jost, system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+.rt-banner .sl-modes { gap: 6px; }
+.rt-banner .sl-modes button { padding: 8px 9px 9px; font-size: 12.5px; line-height: 1.25; }
+.rt-banner .sl-modes button b { font-size: 16px; }
+.sl-modes button span { opacity: .8; }
+.sl-modes button[aria-checked="true"] { background: #c8322a0f; box-shadow: inset 0 0 0 2.5px var(--race, #c8322a); }
+.sl-modes button[aria-checked="true"] b { color: var(--race, #c8322a); }
+.sl-modes button[aria-checked="true"] b::before { content: '● '; font-size: 12px; vertical-align: 2px; }
+html.sl-night .rt-banner .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
+html.sl-night .rt-banner .sl-modes button[aria-checked="true"], html.sl-night .rt-banner .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
+html.sl-night .rt-banner .sl-modes button[aria-checked="true"] b { color: #ff8a7c; }
+@media (prefers-color-scheme: dark) {
+  .dialog .sl-modes button { box-shadow: inset 0 0 0 1.5px #ffffff38; }
+  .dialog .sl-modes button[aria-checked="true"] { background: #ff6a5a14; box-shadow: inset 0 0 0 2.5px #ff7a6b; }
+  .dialog .sl-modes button[aria-checked="true"] b { color: #ff8a7c; }
+}
+.sl-open-best { margin: 10px 0 0; font-size: 14px; }
+.rt-banner .sl-setting { margin-top: 10px; }
+.rt-banner .sl-open-best { margin-top: 8px; }
+.sl-setting { display: flex; flex-direction: column; align-items: center; width: min(100%, 340px); margin: 12px auto 0; }
+.sl-setting .sl-from-label { margin: 0 0 5px; font: 600 12px/1 Jost, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+.rt-banner .sl-setting .sl-from-label { opacity: 1; }
+.sl-setting .sl-free.sl-from { width: 100%; margin: 0; gap: 2px; }
+.sl-setting .sl-free.sl-from button { flex: 1 1 auto; min-height: 38px; padding: 3px 3px; font-size: clamp(11px, 3.6vw, 14px); line-height: 1.05; white-space: normal; overflow-wrap: normal; }
+.sl-from button b { display: block; font: inherit; text-transform: none; letter-spacing: 0; }
+.sl-from button small { display: block; margin-top: 2px; font-size: .78em; opacity: .75; }
+.sl-setting-note { margin: 5px 0 0; font-size: 12.5px; line-height: 1.3; opacity: .7; text-align: center; }
+.sl-goallist { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+.sl-goallist li { display: flex; gap: 9px; align-items: center; font-size: 14px; line-height: 1.25; text-align: left; }
+.sl-goallist li .sl-box { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .55; font: normal 700 12px/1 system-ui, sans-serif; }
+.sl-goallist li.done .sl-box { background: #2e7d4f; color: #fff; box-shadow: none; opacity: 1; }
+.sl-goallist li.done span:not(.sl-box) { opacity: .7; }
+.sl-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* (Jack, 2026-12-15: in the guide, the ✕ scrolled away under the level tabs, the title nearly
    touched "‹ Menu" and the tabs were jammed.) The page's top bar stays above everything as you
