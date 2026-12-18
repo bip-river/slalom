@@ -23,7 +23,7 @@ import { store, stats } from '../core/store.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad } from '../core/sfx.js';
-import { actionSound, surfaceOf } from './slalomsfx.js';
+import { actionSound, surfaceOf, placeSound } from './slalomsfx.js';
 import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
@@ -585,6 +585,7 @@ export default class Slalom {
     // sharper than this run's usual, held a moment, at speed (EDGE_BITE)
     this.edgeBite(S, dt, flying);
     carveAt(S.speed, !flying && !(S.down > 0) && !S.ended, this.turnSm, surfaceOf(S));
+    placeSound(S, dt);   // the wind past her, the finish area's crowd (REAL)
     // in the air the thumb's spot drifts with the skier, so the next move counts from there
     if (aloft && this.drag) this.drag.tx0 += S.x - this.prev.x;
     if (!was && S.down === 0 && S.speed > 4 && !flying) {

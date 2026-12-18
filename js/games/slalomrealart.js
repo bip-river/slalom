@@ -1,0 +1,201 @@
+// How the life-like things of REAL (slalomreal.js) look (Jack, 2026-12-18: "go with your read").
+// Drawn from slalomart.js; each one only when its dial is on.
+import { layer, SNOW, LIFE, FLAG } from './slalompaper.js';
+import * as K from './slalomkit.js';
+
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// B3: a Giant Slalom or Super-G gate's side: two poles, the turning pole on the gate's edge and
+// an outside pole beyond it, a panel of cloth stretched between them. Drawn from where the
+// turning pole stands, as P.pole is. side: -1 the gate's left side (its outside pole further
+// left), 1 its right. tilt: the turning pole's knock (poleTilt), down: knocked flat, when the
+// panel tears off it and hangs from the outside pole alone.
+export const PANEL = { gap: 2.3, h: 5.6, top: 0.3, bottom: 2.4 };
+export function drawPanel(g, u, color, side, fade, t = 0, n = 0, tilt = null, flap = 0, limp = 0, down = false) {
+  const P = PANEL, H = P.h, ox = side * P.gap * u;
+  g.globalAlpha = fade;
+  // snow kicked up round both feet
+  for (const [x, k] of [[0, 1], [ox, 0.8]]) {
+    g.fillStyle = 'rgba(110,135,165,.3)'; g.beginPath(); g.ellipse(x + 0.3 * u, 0.3 * u, 1.1 * u * k, 0.45 * u * k, 0, 0, 7); g.fill();
+    g.fillStyle = SNOW; g.beginPath(); g.ellipse(x, 0.12 * u, 0.8 * u * k, 0.34 * u * k, 0, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 3; i++) {
+    const x = ox * 0.5 + (hash(n + i * 1.7) - 0.5) * 3.2 * u, y = (0.5 + hash(n + i * 2.9) * 0.9) * u, r = (0.14 + 0.14 * hash(n + i)) * u;
+    g.fillStyle = 'rgba(150,170,195,.55)'; g.beginPath(); g.arc(x + r * 0.4, y + r * 0.4, r, 0, 7); g.fill();
+    g.fillStyle = SNOW; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // the top of the turning pole, tipped as P.pole tips it (seen from above, a pole tipped down
+  // the hill looks shorter)
+  let tx = 0, ty = -1;
+  if (tilt) { tx = Math.sin(tilt.ax); ty = Math.sin(tilt.ay) * Math.cos(tilt.ax) - Math.cos(tilt.ax) * Math.cos(tilt.ay); }
+  const inner = f => [tx * H * u * f, ty * H * u * f], outer = f => [ox, -H * u * f];
+  g.lineCap = 'round';
+  for (const [a, b] of [[[0, 0], inner(1)], [[ox, 0], outer(1)]]) {
+    g.strokeStyle = '#1c1917'; g.lineWidth = 0.5 * u;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.32)'; g.lineWidth = 0.12 * u;
+    g.beginPath(); g.moveTo(a[0] - 0.12 * u, a[1] - 1.2 * u); g.lineTo(b[0] - 0.12 * u, b[1] + 0.2 * u); g.stroke();
+  }
+  // the panel: its corners on the two poles, its edges billowing in the wind and after a brush
+  const wind = (LIFE.wind ? FLAG.wind : 0) * (1 - limp);
+  const bil = (wind * Math.sin(t * 5 + n) * 0.22 + flap * Math.sin(t * 22) * 0.7) * u;
+  const ftop = 1 - P.top / H, fbot = 1 - P.bottom / H;
+  let a = inner(ftop), b = outer(ftop), c = outer(fbot), d = inner(fbot);
+  if (down) {
+    // torn off the turning pole: it hangs from the outside pole's top corner
+    a = [ox - side * 0.5 * u, b[1] + 2.2 * u]; d = [ox - side * 0.2 * u, c[1] + 2.6 * u];
+  }
+  const sag = limp * 0.9 * u;
+  const path = () => {
+    g.moveTo(a[0], a[1]);
+    g.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + bil * 0.6 + sag * 0.4, b[0], b[1]);
+    g.quadraticCurveTo(b[0] + side * bil * 0.3, (b[1] + c[1]) / 2, c[0], c[1]);
+    g.quadraticCurveTo((c[0] + d[0]) / 2, (c[1] + d[1]) / 2 + bil + sag, d[0], d[1]);
+    g.closePath();
+  };
+  layer(g, u, path, 'accent', color, 0.8);
+  // soft folds across the cloth, and a pale band through its middle as real panels have
+  g.save(); g.beginPath(); path(); g.clip();
+  const x0 = Math.min(a[0], d[0], b[0]) - u, x1 = Math.max(a[0], d[0], b[0]) + u;
+  const sh = Math.sin(t * 4 + n) * 0.3 * u, gr = g.createLinearGradient(x0 + sh, 0, x1 + sh, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,.12)'); gr.addColorStop(0.4, 'rgba(0,0,0,0)'); gr.addColorStop(0.6, 'rgba(0,0,0,.14)'); gr.addColorStop(1, 'rgba(255,255,255,.06)');
+  g.fillStyle = gr; g.fillRect(x0, Math.min(a[1], b[1]) - u, x1 - x0, 6 * u);
+  const my = (a[1] + d[1]) / 2, mb = (b[1] + c[1]) / 2;
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.55 * u;
+  g.beginPath(); g.moveTo(a[0], my); g.lineTo(b[0], mb); g.stroke();
+  g.restore();
+  g.globalAlpha = 1;
+}
+
+// A1: the hill's own steeps and easings, seen: the snow a shade bluer where it drops away and
+// warmer where it eases (only as strong as the speed it gives or takes). Drawn over the ground.
+export const PITCH_LOOK = { steep: 0.17, ease: 0.14, step: 3 };
+export function drawPitch(g, w, h, S, top, bottom, sy, at) {
+  const L = PITCH_LOOK;
+  let any = false;
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  for (let y = Math.floor(top / L.step) * L.step; y <= bottom + L.step; y += L.step) {
+    const p = at(y), f = Math.min(1, Math.max(0, sy(y) / h));
+    if (Math.abs(p) > 0.02) any = true;
+    gr.addColorStop(f, p > 0 ? `rgba(70,100,145,${(L.steep * p).toFixed(3)})` : `rgba(255,236,200,${(-L.ease * p).toFixed(3)})`);
+  }
+  if (!any) return;
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}
+
+// B1: the start of a race course: a start house over the top of the ramp, its banner, a timing
+// wand at her shins that she pushes open going out (it swings back once she's gone), rope
+// lines either side of the start, and a starter beside the wand. Look only: the clock is as it
+// was. x: where she waits; sx, sy: hill to screen. sy(0) is where she stands.
+export function drawStart(g, u, sx, sy, x, S, t, font, colors) {
+  const { red, ink } = colors, X = sx(x), Y0 = sy(0);
+  // the packed ramp out of the house, scraped by every racer
+  g.fillStyle = 'rgba(150,170,195,.16)';
+  g.beginPath(); g.moveTo(X - 5 * u, sy(-12)); g.lineTo(X + 5 * u, sy(-12)); g.lineTo(X + 6.5 * u, sy(10)); g.lineTo(X - 6.5 * u, sy(10)); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(150,170,195,.22)'; g.lineWidth = 0.18 * u;
+  g.beginPath(); for (let i = -2; i <= 2; i++) { g.moveTo(X + i * 1.6 * u, sy(-11)); g.lineTo(X + i * 2.1 * u, sy(10)); } g.stroke();
+  // rope lines down both sides of the start
+  for (const s of [-1, 1]) K.ropeLine(g, u, [2, 8, 14, 20].map(y => [X + s * (12 + y * 0.12) * u, sy(y)]), 40 + s * 7);
+  // the house: four posts, a pitched roof seen from above (the sunny slope lighter), a banner
+  const H = 7, L = X - 11 * u, R = X + 11 * u, back = sy(-12), front = sy(-4);
+  for (const px of [L + 0.6 * u, R - 0.6 * u]) {
+    g.save(); g.translate(px, front); g.scale(u, u); K.seat(g, 1.1, px, 1); K.post(g, 0, 0.2, -H, 0.9, [110, 84, 58], [64, 46, 30]); g.restore();
+  }
+  const rb = back - H * u, rf = front - H * u, mid = (rb + rf) / 2;
+  g.save(); g.shadowColor = 'rgba(30,50,80,.25)'; g.shadowOffsetX = 1.4 * u; g.shadowOffsetY = 2.4 * u;
+  g.fillStyle = '#24364f'; g.fillRect(L - 0.8 * u, rb, R - L + 1.6 * u, rf - rb + 0.6 * u); g.restore();
+  g.fillStyle = '#34507a'; g.fillRect(L - 0.8 * u, rb, R - L + 1.6 * u, mid - rb);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(L - 0.8 * u, mid - 0.25 * u, R - L + 1.6 * u, 0.5 * u);
+  K.snowEdge(g, L - 0.8 * u, R + 0.8 * u, rb + 0.2 * u, 0.7 * u, 11);
+  // the banner along its front edge
+  const bt = rf + 0.4 * u, bb = rf + 3 * u;
+  g.save(); g.shadowColor = 'rgba(30,50,80,.22)'; g.shadowOffsetX = 0.7 * u; g.shadowOffsetY = 0.9 * u;
+  g.fillStyle = red; g.beginPath(); g.moveTo(L, bt); g.lineTo(R, bt);
+  g.lineTo(R, bb); g.quadraticCurveTo(X, bb + 0.5 * u + Math.sin(t * 2) * 0.1 * u, L, bb); g.closePath(); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(255,250,240,.9)'; g.lineWidth = 0.25 * u;
+  g.beginPath(); g.moveTo(L, bt + 0.2 * u); g.lineTo(R, bt + 0.2 * u); g.stroke();
+  g.fillStyle = '#fbf6e8'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('START', X, (bt + bb) / 2 + 0.2 * u);
+  // the timing wand: a post on her left and a bar across at her shins, pushed open down the hill
+  // as she goes out, swinging back shut behind her
+  const y = S.started ? S.y : 0;
+  const open = !S.started ? 0 : y < 3 ? Math.min(1, Math.max(0, (y - 0.4) / 1.4)) : Math.max(0, Math.exp(-(y - 3) / 9) * Math.cos((y - 3) / 5));
+  const hx = X - 5 * u, hy = sy(2.4), ang = open * 1.25, len = 8.5 * u, lift = 1.6 * u;
+  g.save(); g.translate(hx, hy); g.scale(u, u); K.seat(g, 0.9, 3, 1); K.post(g, 0, 0.2, -2.6, 0.8, [70, 96, 130], [22, 38, 58]); g.restore();
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(110,135,165,.28)'; g.lineWidth = 0.35 * u;
+  g.beginPath(); g.moveTo(hx + 0.6 * u, hy + 0.3 * u); g.lineTo(hx + 0.6 * u + Math.cos(ang) * len, hy + 0.3 * u + Math.sin(ang) * len); g.stroke();
+  g.strokeStyle = ink; g.lineWidth = 0.32 * u;
+  g.beginPath(); g.moveTo(hx, hy - lift); g.lineTo(hx + Math.cos(ang) * len, hy - lift + Math.sin(ang) * len * 0.8); g.stroke();
+  g.strokeStyle = '#e8c23a'; g.lineWidth = 0.16 * u; g.setLineDash([0.6 * u, 0.6 * u]);
+  g.beginPath(); g.moveTo(hx, hy - lift); g.lineTo(hx + Math.cos(ang) * len, hy - lift + Math.sin(ang) * len * 0.8); g.stroke(); g.setLineDash([]);
+  // the starter, beside the wand: seen from above, a red hat, a navy jacket, shadow on the snow
+  person(g, u, X - 9 * u, sy(1.2), { coat: '#24364f', hat: red, face: 1 }, t, 3);
+}
+
+// Someone standing on the snow, seen from above as the skier is: shadow, coat, arms, a hat.
+// look: { coat, hat, pants, face (1: facing down the hill) }, n: a number that keeps their shape.
+export function person(g, u, x, y, look, t = 0, n = 0, scale = 1) {
+  const s = u * scale, sway = Math.sin(t * 1.3 + n) * 0.08 * s;
+  g.fillStyle = 'rgba(110,135,165,.35)'; g.beginPath(); g.ellipse(x + 1.6 * s, y + 1.4 * s, 2.6 * s, 1.1 * s, 0.5, 0, 7); g.fill();
+  // boots and legs
+  g.fillStyle = look.pants || '#2b2d33';
+  g.beginPath(); g.ellipse(x - 0.7 * s, y + 0.2 * s, 0.55 * s, 0.8 * s, 0, 0, 7); g.ellipse(x + 0.7 * s, y + 0.2 * s, 0.55 * s, 0.8 * s, 0, 0, 7); g.fill();
+  // coat: shoulders and body, lit on the left
+  const coat = () => { g.beginPath(); g.ellipse(x + sway, y - 1.6 * s, 1.75 * s, 1.35 * s, 0, 0, 7); };
+  layer(g, s, coat, 'accent', look.coat, 0.6);
+  g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.ellipse(x - 0.6 * s + sway, y - 2 * s, 0.8 * s, 0.6 * s, 0, 0, 7); g.fill();
+  // arms by their sides, or raised (arms 0..1: cheering)
+  const ar = look.arms || 0;
+  g.fillStyle = look.coat; g.beginPath();
+  for (const k of [-1, 1]) g.ellipse(x + k * (1.75 + 0.2 * ar) * s + sway, y - (1.2 + 2.2 * ar) * s, 0.45 * s, (0.95 + 0.5 * ar) * s, k * (-0.15 + 0.35 * ar), 0, 7);
+  g.fill();
+  if (ar > 0.3) { g.fillStyle = '#1c1917'; for (const k of [-1, 1]) { g.beginPath(); g.arc(x + k * 2.05 * s + sway, y - (3.6 + 1.2 * ar) * s, 0.35 * s, 0, 7); g.fill(); } }
+  // head: face (a touch of skin) toward the hill below, then the hat
+  g.fillStyle = '#e2b892'; g.beginPath(); g.arc(x + sway, y - 2.75 * s + (look.face ? 0.25 * s : -0.25 * s), 0.72 * s, 0, 7); g.fill();
+  g.fillStyle = look.hat; g.beginPath(); g.arc(x + sway, y - 2.85 * s + (look.face ? -0.12 * s : 0.12 * s), 0.7 * s, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(x - 0.2 * s + sway, y - 3.05 * s, 0.25 * s, 0, 7); g.fill();
+}
+
+// B2: a race course's finish area: blue padded fences funnelling to the line, and people behind
+// them with a few flags on sticks, waving as she comes and cheering when she crosses. level: 0 a
+// few people, 1 a crowd (Jack's pick), 2 packed. fy: the finish line's hill y.
+const COATS = ['#a52a21', '#2f5d46', '#c98a1b', '#213a5c', '#5e3557', '#3b6ea5', '#d9822b', '#2b2d33', '#8a3d62', '#4f7a3a'];
+const HATS = ['#c8322a', '#f3f1ea', '#1c1917', '#e8c23a', '#2d5f86', '#c9a55b'];
+export function drawCrowd(g, u, sx, sy, fy, S, t, level = 1) {
+  const n = level > 1 ? 52 : level > 0 ? 30 : 6;
+  const near = S.ended ? 1 : Math.max(0, Math.min(1, 1 - (fy - S.y - 10) / 50));   // how excited: she's coming
+  // the fences: from 34 units above the line to 10 below, closing in toward the posts
+  for (const s of [-1, 1]) {
+    const at = y => [sx(50 + s * (41.5 - 2 * Math.min(1, Math.max(0, (y - fy + 34) / 34)))), sy(y)];
+    const ys = []; for (let y = fy - 34; y <= fy + 10; y += 4) ys.push(y);
+    const pts = ys.map(at), H = 1.7 * u;
+    g.fillStyle = 'rgba(110,135,165,.28)';
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x + 0.9 * u, y + 0.5 * u) : g.moveTo(x + 0.9 * u, y + 0.5 * u))); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0] + 2.2 * u, pts[i][1] + 0.5 * u); g.closePath(); g.fill();
+    const T = 0.9 * u * s;   // the pad's thickness, outward
+    g.fillStyle = '#2d5f86';
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1] - H); g.closePath(); g.fill();
+    g.fillStyle = '#3d76a6';
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y - H) : g.moveTo(x, y - H))); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0] + T, pts[i][1] - H + 0.2 * u); g.closePath(); g.fill();
+    g.fillStyle = '#24507a';
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x - T * 0.0 + T, y + 0.2 * u) : g.moveTo(x + T, y + 0.2 * u))); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0] + T, pts[i][1] - H + 0.2 * u); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 0.22 * u;
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y - H) : g.moveTo(x, y - H))); g.stroke();
+    g.strokeStyle = 'rgba(20,35,55,.5)'; g.lineWidth = 0.18 * u;
+    g.beginPath(); for (const [x, y] of pts) { g.moveTo(x, y); g.lineTo(x, y - H); } g.stroke();
+  }
+  // the people, outside the fences, most toward the line
+  for (let i = 0; i < n; i++) {
+    const s = i % 2 ? 1 : -1, h1 = hash(i * 3.1 + 1), h2 = hash(i * 7.7 + 2), h3 = hash(i * 1.3 + 5);
+    const y = fy - 30 + 40 * Math.sqrt(h1), edge = 41.5 - 2 * Math.min(1, Math.max(0, (y - fy + 34) / 34));
+    const x = 50 + s * (edge + 2.2 + h2 * 4.5);
+    const cheer = near * (0.5 + 0.5 * Math.sin(t * (5 + 3 * h3) + i)) * (h3 > 0.25 ? 1 : 0.3);
+    person(g, u, sx(x), sy(y) - cheer * 0.35 * u, { coat: COATS[Math.floor(h2 * COATS.length)], hat: HATS[Math.floor(h3 * HATS.length)], face: 1, arms: cheer }, t, i, 0.82);
+    // a few flags on sticks, waving more as she comes
+    if (i % 7 === 3) {
+      const fx = sx(x) + 1.2 * u, fy0 = sy(y) - 2 * u, wv = Math.sin(t * (3 + 4 * near) + i) * (0.3 + 0.7 * near);
+      g.strokeStyle = '#4a3a28'; g.lineWidth = 0.18 * u; g.beginPath(); g.moveTo(fx, fy0); g.lineTo(fx + wv * 0.6 * u, fy0 - 4.5 * u); g.stroke();
+      layer(g, u, () => { g.moveTo(fx + wv * 0.6 * u, fy0 - 4.5 * u); g.lineTo(fx + wv * 0.6 * u + 2.6 * u, fy0 - 4.1 * u + wv * 0.3 * u); g.lineTo(fx + wv * 0.5 * u + 2.4 * u, fy0 - 3 * u + wv * 0.3 * u); g.lineTo(fx + wv * 0.55 * u, fy0 - 3.2 * u); g.closePath(); }, 'accent', HATS[(i >> 1) % HATS.length] === '#f3f1ea' ? '#c8322a' : HATS[(i >> 1) % HATS.length], 0.6);
+    }
+  }
+}

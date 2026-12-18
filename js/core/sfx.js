@@ -27,7 +27,10 @@ export const VARIED = ['body1', 'body2', 'body3', 'tumble', 'slide', 'clatter1',
   'splash1', 'slush', 'skid',
   // round 2 (Jack: the jump sounded like a room and the plunge echoey or underwater): dry,
   // outdoor takes he picked (the jump is above), and the skis' own sound on ice, slush and water
-  'plunge1', 'plunge2', 'carveice', 'carveslush', 'carvewater'];
+  'plunge1', 'plunge2', 'carveice', 'carveslush', 'carvewater',
+  // life-like (2026-12-18, js/games/slalomreal.js): the wind rushing past at speed; the finish
+  // area's people: a crowd under it all, cowbells shaken, a cheer at the line, an "ohh" at a fall
+  'rush', 'crowd', 'cowbell', 'cheer', 'ohh'];
 // How the effects vary (the options page sets these; VARY.mode 'fixed' is the game as it was):
 //   fixed   one sound per kind of moment, always the same (0.18.0)
 //   shape   the same sound per kind, louder, brighter and heavier the harder or faster
@@ -50,7 +53,8 @@ export const LEVEL = { carve: 0.1, edge: 0.062, swish: 0.056, thwack: 0.119, mis
   trunk1: 0.12, trunk2: 0.12, trunk3: 0.12, treehit: 0.11, needles: 0.09, shake: 0.09, twigs: 0.08, snap: 0.09, plop1: 0.1, plop2: 0.1,
   scrape: 0.08, rock1: 0.11, rock2: 0.11, log1: 0.11, log2: 0.11, thud1: 0.13, thud2: 0.13, thud3: 0.13, grunt: 0.09, hooves: 0.1,
   splash1: 0.1, slush: 0.09, skid: 0.07,
-  plunge1: 0.11, plunge2: 0.11, carveice: 0.08, carveslush: 0.08, carvewater: 0.08 };
+  plunge1: 0.11, plunge2: 0.11, carveice: 0.08, carveslush: 0.08, carvewater: 0.08,
+  rush: 0.07, crowd: 0.05, cowbell: 0.035, cheer: 0.07, ohh: 0.06 };
 // Jack 2026-12-17: "I am worried about the sounds tiring the ear." What tires it is the same
 // steady noise for a long time, a bright top end, and many sounds landing at once. So:
 //   settle  a surface's own loop eases down the longer you stay on it (to `low` of its level,
@@ -206,6 +210,39 @@ export function carveStop() {
   } catch { /* gone */ }
 }
 
+// A steady sound that isn't the skis (the wind past her, a crowd): call every frame with how loud
+// (0..1 of its level) and how open (a low-pass, Hz); when the calls stop it fades out (over
+// `tau` s) by itself. Each runs through the same low-pass ceiling as the surface loops (EASE.top).
+const loops = {};   // name -> { ac, src, g, lp, fed, tau }
+let loopWatch = 0;
+export function loopAt(name, k, lp = EASE.top, tau = 0.25) {
+  const dst = out(), was = loops[name];
+  if (!dst || !bufs.has(name)) { if (was && !dst) loopStop(name); if (!bufs.has(name)) load(); return; }
+  if (!loopWatch && typeof setInterval !== 'undefined') loopWatch = setInterval(() => { for (const n of Object.keys(loops)) if (clock() - loops[n].fed > 150) loopStop(n); }, 100);
+  let l = was;
+  if (!l || l.ac !== dst.ac) {
+    if (l) loopStop(name);
+    if (!(k > 0.001)) return;
+    const { ac } = dst, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), b = bufs.get(name);
+    src.buffer = b; src.loop = true; src.loopStart = 0.03; src.loopEnd = b.duration - 0.03;
+    // (each starts somewhere in its loop, so two runs never begin the same)
+    f.type = 'lowpass'; f.frequency.value = Math.min(lp, EASE.top); f.Q.value = 0.5; g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(dst.out); src.start(0, Math.random() * (b.duration - 0.1));
+    l = loops[name] = { ac, src, g, lp: f };
+    heard[name] = (heard[name] || 0) + 1;
+  }
+  l.fed = clock(); l.tau = tau;
+  const t = l.ac.currentTime;
+  l.g.gain.setTargetAtTime(LEVEL[name] * Math.max(0, Math.min(1.5, k)), t, tau);
+  l.lp.frequency.setTargetAtTime(Math.min(lp, EASE.top), t, tau);
+}
+export function loopStop(name) {
+  const l = loops[name];
+  if (!l) return;
+  delete loops[name];
+  try { const t = l.ac.currentTime, f = Math.max(0.08, l.tau || 0.08); l.g.gain.setTargetAtTime(0, t, f); l.src.stop(t + f * 6); } catch { /* gone */ }
+}
+
 // The game's old note names, caught: each plays its recording (or nothing), and the vibration
 // still hears it.
 const was = sound.play.bind(sound);
@@ -218,4 +255,4 @@ sound.play = (name, opts = {}) => {
   play(to, { pan: opts.side ? opts.side * 0.45 : 0 });
   return undefined;
 };
-switches.watch(() => { if (!switches.sounds) carveStop(); });
+switches.watch(() => { if (!switches.sounds) { carveStop(); for (const n of Object.keys(loops)) loopStop(n); } });

@@ -13,6 +13,8 @@ import * as LF from './slalomlift.js';
 import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
+import * as RA from './slalomrealart.js';
+import { REAL, pitchAt } from './slalomreal.js';
 import { job, need, pending, nearTo } from './slalomwork.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
@@ -1067,6 +1069,8 @@ export function drawScene(g, view, S, o) {
   // groomed, natural, or a groomed piste down the middle (GROOM, slalomnature.js)
   const like = S.mode === 'daily' && S.day ? likeOf(S.day) : 1;
   N.ground(g, view, top, bottom, sx, sy, u, S.time || 0, lit, GROOM.on && NATURE.on ? y => groomAt(S, y, like) : null, GROOM.piste, GROOM.marks ?? 0.5, y => pisteMid(S, y));
+  // the hill's own steeps and easings (REAL.pitch)
+  if (REAL.pitch.on) RA.drawPitch(g, w, view.h, S, top, bottom, sy, y => pitchAt(S, y));
   // what comes into view in the next screen or two, painted between frames (slalomwork.js)
   warmAhead(S, u, dpr, top, bottom);
 
@@ -1196,9 +1200,12 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  // a race course's start house (REAL.start)
+  if (REAL.start.on && S.mode !== 'open' && top < 26) RA.drawStart(g, u, sx, sy, WIDE_ / 2, S, S.time || 0, `700 ${2.1 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
   // the finish
-  if (S.finish != null && S.finish < bottom + 10) {
+  if (S.finish != null && S.finish < bottom + (REAL.crowd.on ? 40 : 10)) {
     const y = sy(S.finish);
+    if (REAL.crowd.on && S.mode !== 'open') RA.drawCrowd(g, u, sx, sy, S.finish, S, S.time || 0, REAL.crowd.level);
     K.drawFinish(g, u, sx, y, S.time, `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
   }
 
@@ -1329,7 +1336,9 @@ export function drawScene(g, view, S, o) {
         let i = 0;
         for (const o of [q, q.alt, q.alt2].filter(Boolean)) for (const side of [-1, 1]) {
           g.save(); g.translate(sx(o.x + side * o.w / 2), y);
-          P.pole(g, pu, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i), limp);
+          // Giant Slalom and Super-G: panels (REAL.panels)
+          if (q.panel && REAL.panels.on) RA.drawPanel(g, pu, color, side, fade, S.time, q.n * 2 + i, lean(i), flap(i), limp, !!(q.hit && q.hit.i === i && q.hit.mode === 'down'));
+          else P.pole(g, pu, color, -side, fade, S.time, q.n * 2 + i, lean(i), false, flap(i), limp);
           g.restore(); i++;
         }
       }
