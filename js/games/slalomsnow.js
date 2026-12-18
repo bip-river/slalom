@@ -14,6 +14,7 @@ export const GROUND = { light: 0.5, sparkle: 0.3, depth: 0.6, relief: 1 };
 // per stretch of hill at low resolution and scaled up softly, so it costs nothing per frame.
 // 0: the old bands (0.15.0).
 export const setGround = o => Object.assign(GROUND, o);
+import { job, need, pending } from './slalomwork.js';
 
 // A number from 0 to 1 that is always the same for the same n.
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -92,27 +93,46 @@ const v2 = (x, y, sd) => {
 // how high the snow lies at (x, y), in hill units: big swells, smaller rolls, a little ripple
 export const reliefZ = (x, y) => 3.2 * v2(x / 46 + 0.3 * v2(y / 90, x / 90, 4), y / 58, 1) + 1.4 * v2(x / 19, y / 23, 2) + 0.35 * v2(x / 7, y / 8, 3);
 const CHUNK = 60, RES = 1.25, RCACHE = new Map();
-function reliefChunk(k, G) {
-  const key = `${k}|${G.light}|${G.relief}`;
-  let c = RCACHE.get(key);
-  if (c) return c;
+// Each stretch is worked out a few rows at a time between frames (slalomwork.js), ahead of the
+// skier, and kept: every course lies on the same hill, so a stretch painted once serves every
+// run after it (Retry and Next start with theirs ready). About 20 KB each.
+const RKEEP = 96;
+const rkey = (k, G) => `${k}|${G.light}|${G.relief}`;
+function* paintChunk(k, G, key) {
   const W = Math.ceil(120 / RES) + 1, H = Math.ceil(CHUNK / RES) + 1;
   const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(W, H) : typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : null;
-  if (!cv) return null;
+  if (!cv) return;
   const cg = cv.getContext('2d'), img = cg.createImageData(W, H), d = img.data;
   const L = [-0.55, -0.83, 0.55], ln = Math.hypot(...L), lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln, e = 0.5, A = G.light * G.relief;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = -10 + (i + 0.5) * RES, y = k * CHUNK + (j + 0.5) * RES;
-    const dx = (reliefZ(x + e, y) - reliefZ(x - e, y)) / (2 * e), dy = (reliefZ(x, y + e) - reliefZ(x, y - e)) / (2 * e), nl = Math.hypot(dx, dy, 1);
-    const lit = (-dx * lx - dy * ly + lz) / nl - lz, o = (j * W + i) * 4;
-    if (lit >= 0) { d[o] = 255; d[o + 1] = 253; d[o + 2] = 246; d[o + 3] = Math.min(255, lit * 900 * A); }
-    else { d[o] = 112; d[o + 1] = 140; d[o + 2] = 176; d[o + 3] = Math.min(255, -lit * 520 * A); }
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const x = -10 + (i + 0.5) * RES, y = k * CHUNK + (j + 0.5) * RES;
+      const dx = (reliefZ(x + e, y) - reliefZ(x - e, y)) / (2 * e), dy = (reliefZ(x, y + e) - reliefZ(x, y - e)) / (2 * e), nl = Math.hypot(dx, dy, 1);
+      const lit = (-dx * lx - dy * ly + lz) / nl - lz, o = (j * W + i) * 4;
+      if (lit >= 0) { d[o] = 255; d[o + 1] = 253; d[o + 2] = 246; d[o + 3] = Math.min(255, lit * 900 * A); }
+      else { d[o] = 112; d[o + 1] = 140; d[o + 2] = 176; d[o + 3] = Math.min(255, -lit * 520 * A); }
+    }
+    if (j % 6 === 5) yield;
   }
   cg.putImageData(img, 0, 0);
-  c = { cv, W, H };
-  if (RCACHE.size > 12) RCACHE.delete(RCACHE.keys().next().value);
-  RCACHE.set(key, c);
-  return c;
+  if (RCACHE.size >= RKEEP) RCACHE.delete(RCACHE.keys().next().value);
+  RCACHE.set(key, { cv, W, H });
+}
+// Asks for the stretches from hill distance y0 to y1 to be painted between frames.
+export function warmRelief(y0, y1, G = GROUND) {
+  if (!(G.light > 0 && G.relief > 0)) return;
+  for (let k = Math.max(0, Math.floor(y0 / CHUNK)); k * CHUNK <= y1; k++) {
+    const key = rkey(k, G);
+    if (!RCACHE.has(key)) job('relief:' + key, () => paintChunk(k, G, key), k * CHUNK);
+  }
+}
+function reliefChunk(k, G) {
+  const key = rkey(k, G);
+  let c = RCACHE.get(key);
+  if (c) return c;
+  if (pending('relief:' + key)) need('relief:' + key);
+  else for (const _ of paintChunk(k, G, key));      // (all at once)
+  return RCACHE.get(key) || null;
 }
 function relief(g, w, top, bottom, sx, sy, u, G) {
   g.save(); g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';

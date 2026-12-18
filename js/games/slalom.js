@@ -28,7 +28,7 @@ import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
-import { drawScene } from './slalomart.js';
+import { drawScene, warmCourse } from './slalomart.js';
 export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
 export { VARIETY, setVariety } from './slalomtrees.js';
 export { GROUND, setGround } from './slalomsnow.js';
@@ -45,6 +45,8 @@ import {
 } from './slalomhill.js';
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
 import { WILD, fogAt } from './slalomwild.js';
+import { afterFrame } from './slalomwork.js';
+import { sharpness, frame as sharpFrame, pause as sharpPause, settle as sharpSettle } from './slalomsharp.js';
 import { wildLoad, wildSound } from './slalomwildsound.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HINTS, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
@@ -53,7 +55,7 @@ import {
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
-  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid
+  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
 } from './slalomscore.js';
 
 export * from './slalomhill.js';
@@ -241,6 +243,7 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
+    sharpSettle();   // a run left part way still counts toward how sharply the next is drawn
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
@@ -252,6 +255,9 @@ export default class Slalom {
     store.del('save:slalom');
     sound.play('deal');
     this.build();
+    // this course's medal times, and the next course's, found between frames (slalomwork.js)
+    warmMedals(this.S);
+    if (this.S.mode === 'course' && nextCourse(this.S.course) != null) warmMedals({ mode: 'course', course: nextCourse(this.S.course) }, 2e7);
   }
 
   build() {
@@ -823,6 +829,23 @@ export default class Slalom {
     this.refresh();
     this.draw(0);
     sound.progress(progress(S));
+    // while the finish card is up: Retry's and Next's start pictures and Next's medal times,
+    // worked out between frames so either opens at once (slalomwork.js)
+    // how sharply the next run is drawn, judged from this one's frames: fitted now, so the
+    // pictures below are painted at the sharpness they'll be drawn at
+    if (sharpSettle()) this.fit();
+    if (S.mode === 'course' && !S.practice) {
+      const view = { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, scr = this.h / this.unit;
+      const plan = n => {
+        const make = () => { const T = newCourse(n); T.assist = assistSpeed(); return T; };
+        CARD.planAhead(make, sigOf(n), (statsOf('course', n).won || 0) > 0);
+        const T = make(), at = thingY(T);
+        warmCourse(T, view, [[0, scr * 1.5], ...(at != null ? [[at - scr, at + scr]] : [])]);
+      };
+      const after = nextCourse(S.course);
+      plan(S.course);
+      if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); }
+    }
     // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
     this.endTimer = setTimeout(() => {
       if (this.dead || this.S !== S) return;
@@ -948,7 +971,7 @@ export default class Slalom {
   fit() {
     const W = this.stage.clientWidth, H = this.stage.clientHeight;
     if (!W || !H) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = sharpness();   // the screen's own, or 2× on a phone whose runs came late (slalomsharp.js)
     this.w = Math.min(W, 540);
     this.h = H;
     this.unit = this.w / WIDE;
@@ -1010,6 +1033,7 @@ export default class Slalom {
     // with a grizzly after you, the view drops back so you can see her coming (WILD.view)
     const B = S.bear, chased = !!B && ['wake', 'run', 'gather', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
     this.back = (this.back || 0) + ((chased ? 1 : 0) - (this.back || 0)) * Math.min(1, dtv / 0.6);
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail, stop,
       at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
@@ -1023,6 +1047,8 @@ export default class Slalom {
       strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
+    // the time left before the next frame goes to work done a little at a time (slalomwork.js)
+    if (!this.loop.held) { const dt = performance.now() - t0; afterFrame(dt); sharpFrame(t0, dt); } else sharpPause();
   }
 
   // ----- hint, menu, keys -----
