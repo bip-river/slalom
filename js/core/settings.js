@@ -13,6 +13,7 @@ import { store } from './store.js';
 import { meter } from './framemeter.js';
 import { music, SETS } from './music.js';
 import { FALLING, setFalling } from '../games/slalomlife.js';
+import { hintLine } from '../games/slalomscore.js';
 
 const { sound } = S;
 
@@ -138,6 +139,18 @@ export function openSettings(ctx, page = 'home') {
             return b;
           }));
           return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Game speed', el('small', { text: say('speedNote') })), seg);
+        })(), (() => {
+          // Hint line (Jack, 2026-12-18): the way through the next gates, without lifting your
+          // thumb to ask for it. Off: only when you press Hint. After a slip: on by itself after a
+          // missed gate or a fall. Always: on the whole run.
+          const KEY = 'opt:slalom:hint', now = () => hintLine();
+          const seg = el('span', { class: 'set-speed set-hint', role: 'radiogroup', 'aria-label': 'Hint line' }, [['off', 'Off'], ['slip', 'After a slip'], ['always', 'Always']].map(([v, label]) => {
+            const b = el('button', { type: 'button', role: 'radio', text: label });
+            marks.push(() => b.setAttribute('aria-checked', String(now() === v)));
+            b.addEventListener('click', () => { store.set(KEY, v); redraw(); });
+            return b;
+          }));
+          return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, 'Hint line', el('small', { text: say('hintNote') })), seg);
         })()),
         ...group('More',
           row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),

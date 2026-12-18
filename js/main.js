@@ -20,7 +20,7 @@ import { meter, describe as frameWords } from './core/framemeter.js';
 import { lowered, SHARP } from './games/slalomsharp.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');

@@ -49,13 +49,13 @@ import { afterFrame } from './slalomwork.js';
 import { sharpness, frame as sharpFrame, pause as sharpPause, settle as sharpSettle } from './slalomsharp.js';
 import { wildLoad, wildSound } from './slalomwildsound.js';
 import {
-  CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
+  CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HINTS, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
   VIBE, VIEW, assistSpeed, atOf, before, challengeDone, challengeOf, medalTime, count, countPace, courseKey, courseName, dailyLine,
   dailyStats, dateOf, feelsOf, flowOf, fmtRun, gapShows, gateIndexAt, ghostKeyOf, ghostPlace,
   ghostShown, ghostTimeAt, goalChips, goalsMet, keyOf, ladderOf, lastOfLine, listOf, lockWhy,
   mapSigns, medal, nameOf, nextCourse, nextGoal, openGoalMet, openGoals, paceGhost, paceMode,
   practiceRun, progress, runKey, runOpen, runWord, sameDaily, speedShare, spotsOf, statsOf,
-  stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
+  hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals
 } from './slalomscore.js';
 
 export * from './slalomhill.js';
@@ -181,7 +181,7 @@ export default class Slalom {
       (SKIM.grip < 1 ? 'Ponds are meltwater across the hill. Your skis can’t turn on the water, so be on your line to the gate before you reach it: some you cross straight, some at an angle. Come in slow and you sink.\n' : 'Ponds are meltwater across the hill. Finish your turn before the water, then hold your thumb still until you’re across. Turn on the water, or come in slow, and you sink.\n') +
       'Today’s course: One more course, new every day: easiest on Monday, hardest on Sunday.' + ' Its sign shows the run it plays like that day: Green early in the week, Blue midweek, Black on Saturday, Double black on Sunday. Its start card shows how you did yesterday.' + '\n' +
       `Open hill: It starts easy at first light and never ends. It climbs to Double black by about gate 230, then harder still, faster and narrower, to about gate 1,500, then holds there. The deeper you go, the more new things come in, squalls too, and every so often a few gates of one course's own idea: a frozen lake, a lift line, rollers, a mogul field and more. The day goes round as you ski: dawn, a long day, dusk, night by your lamp, then dawn again. It's wild out there, too. Now and then a soft drift on your line is a grizzly's den: she wakes as you pass and gives chase. When she crouches to leap, cut away; if she catches you it costs a chance. Moose and elk walk across, and a groomer works at night. At night, ski through a warming hut's lit yard to win back a chance, and look for powder stashes behind the trees: their gold gates add to your score. You get ${CHANCES} chances: a missed gate or a fall uses one. The score is the gates you make. Three goals at a time; finish all three for a new, harder set.` + ' Once your best reaches far enough, Start at lets you begin at the pace of Blue, Black or Double black. The gates above count toward your score.' + ' Or pick Free ride on its start card (or in the menu): no chances and no score, it climbs from the top like a Scored run to the pace you pick (Double black unless you pick Blue, Black, Expert or Extreme) and holds there, and nothing ends it.' + `\n\n` +
-      'Anything that interrupts a run holds it until you tap. Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
+      'Anything that interrupts a run holds it until you tap. ' + (HINTS.button === 'hold' ? 'Hint stops the run and draws the way a good run takes through the next gates, in beads that bunch up where it slows, with a word on what’s coming. Tap the snow to go on. In Settings, Hint line can show it by itself: after a slip (a missed gate or a fall) or always.' + (HINTS.card ? ' It also shows through the first gates as each run starts.' : '') + (HINTS.diamond ? ' Diamond needs a run without Hint and with Hint line not set to Always.' : '') + ' ' : 'Hint draws the line a good run takes through the next gates, in beads that bunch up where it slows. ') + 'The pace ghost skis with you as a soft blue light when it’s near: the speed you need for the next medal you haven’t won on that course, then, once you’ve won them all, your best run. At each gate a chip says how far ahead (green) or behind (red) of it you are. In the menu, Pace ghost picks what it races: Medal (the next one you haven’t won there), Best (your best run there), or Off.';
   }
 
   start() {
@@ -264,6 +264,7 @@ export default class Slalom {
     const S = this.S;
     this.trail = [];
     this.lineTo = 0;
+    this.hintSay = null;
     this.prev = { x: S.x, y: S.y };
     this.ghost = null;
     this.gap = null;               // the last gate's gap to the ghost, while it shows
@@ -283,8 +284,11 @@ export default class Slalom {
     this.stopCount();
     if (this.quickNext) { this.quickNext = false; this.countIn(); } else this.showBanner();
     sound.progress(progress(S));
-    // a gentle start: on your first run of the first two courses the hint line shows itself
-    if (S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) this.showHint(true);
+    // a gentle start: on your first run of the first two courses the hint line shows itself.
+    // HINTS.card: the line through the first gates shows on the start card and the 3-2-1 too.
+    const pick = hintLine();
+    if ((S.mode === 'course' && S.course <= 2 && !(statsOf(S.mode, S.course).played > 0)) || (HINTS.card && pick !== 'off') || pick === 'always') this.showHint(true);
+    if (pick === 'always') S.helped = true;
   }
 
   askNew() {
@@ -325,9 +329,12 @@ export default class Slalom {
   showBanner() {
     const S = this.S;
     if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.carded(false); this.hintState(); return; }
-    if (S.started) this.banner.show('Paused', tell('paused'));
+    if (S.started && this.hintSay) this.banner.show('Hint', this.hintSay);
+    else if (S.started) this.banner.show('Paused', tell('paused'));
     else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
     else this.banner.show(nameOf(S.mode, S.course), this.intro(), this.introMore());
+    // (the held Hint's card sits low and small, so the line it's about stays in sight)
+    this.banner.node.classList.toggle('sl-hintcard', !!(S.started && this.hintSay));
     this.carded(!S.started);
     this.hintState();
   }
@@ -437,6 +444,7 @@ export default class Slalom {
     if (this.dead || !S || S.ended) return;
     haptics.tick();
     if (timed(S)) this.seen.add(runKey(S));
+    this.hintSay = null;           // the held Hint's words go when the run goes on
     const counted = this.counting;
     this.stopCount();
     if (counted) this.countGo();
@@ -588,6 +596,11 @@ export default class Slalom {
     for (const e of events) {
       // back on their feet somewhere new: a thumb still down steers from here, not from before
       if (e.up && this.drag) { this.drag.x0 = this.drag.at; this.drag.tx0 = S.x; this.drag.off = 0; }
+      // HINTS: the line on its own after a missed gate or once back up from a fall ('slip'), and
+      // kept running ahead ('always': worked out again when fewer than two gates are left on it)
+      { const pick = hintLine();
+        if (pick === 'slip' && ((e.gate && !e.made) || e.up)) this.showHint(true);
+        else if (pick === 'always' && (e.up || (e.gate && this.lineTo - passed(S) < 2))) this.showHint(true); }
       if (e.gate) {
         // In a Score: a gate made is a sound of the run on its side (Slalom is not a conductor
         // game), and a course's last gate is a landmark. A miss is its own soft sound.
@@ -677,7 +690,9 @@ export default class Slalom {
   // (Jack, 2026-12-14: it showed over the start card and the map).
   hintState() {
     const S = this.S;
-    this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || this.banner.shown });
+    // (HINTS.button 'hold': on the Paused card it still works, and shows its words there)
+    const pausedOk = HINTS.button === 'hold' && !!S && S.started && this.loop.held;
+    this.shell.tool('hint', { disabled: !S || !!S.ended || !!this.mapEl || (this.banner.shown && !pausedOk) });
   }
 
   // PRACTICE: the named spots as buttons (one tap starts), and "Other spot…" opening a strip of the
@@ -1044,10 +1059,15 @@ export default class Slalom {
     const S = this.S;
     if (this.dead || !S || S.ended) return;
     // nothing to point at under the map, a card or a menu
-    if (!quiet && (this.mapEl || this.banner.shown || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
-    this.lineTo = passed(S) + HINT.reach;
-    this.hintPath = skied(S);
-    if (quiet) return;                 // the line only (a first run's gentle start)
+    const hold = HINTS.button === 'hold';
+    const pausedHere = hold && S.started && this.loop.held && this.banner.shown && !this.mapEl;
+    if (!quiet && !pausedHere && (this.mapEl || this.banner.shown || (typeof document !== 'undefined' && document.querySelector('.scrim')))) return;
+    // 'always' looks further ahead, so it's worked out less often
+    const reach = hintLine() === 'always' ? HINT.reach + 2 : HINT.reach;
+    this.lineTo = passed(S) + reach;
+    this.hintPath = skied(S, reach);
+    if (quiet) { if (this.loop.held) this.draw(0); return; }   // the line only (a start, a slip, always on)
+    if (S.started) S.helped = true;    // (HINTS.diamond: asked for help on this run)
     sound.play('select');
     const g = S.gates[S.next], after = S.gates[S.next + 1];
     const between = o => o.y > S.y && g && o.y < g.y;
@@ -1082,6 +1102,13 @@ export default class Slalom {
     else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
     else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
     else say = 'The next two gates line up. Go through the middle and keep your speed.';
+    // HINTS.button 'hold': the run holds, and the words sit on the card until you tap the snow
+    if (hold && S.started) {
+      this.hintSay = say;
+      if (!this.loop.held) this.loop.hold(); else this.showBanner();
+      this.draw(0);
+      return;
+    }
     this.shell.toast(say);
     if (this.loop.held) this.draw(0);
   }
