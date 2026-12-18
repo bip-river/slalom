@@ -15,7 +15,8 @@ const yanker = (lag = 0.3, off = 3) => { let tx = null, cool = 0; return S => { 
 const ON = { berm: 13, crest: 15, moguls: 16, fork: 17, mixed: 18, chute: 20, landing: 21, ridge: 23, all: 24 };
 // mechanics at every setting, on the shapes as through 0.15.0 (the natural shapes at the game's
 // own settings: tests/slalomnature.test.mjs)
-const old = fn => { M.setNature({ on: false }); try { return fn(); } finally { M.setNature({ on: true }); } };
+// (as through 0.15.0's shapes, and 0.26.0's physics: REAL, slalomreal.js)
+const old = fn => { M.setNature({ on: false }); const r = JSON.parse(JSON.stringify(M.REAL)); M.resetReal(M.REAL_V1); try { return fn(); } finally { M.setNature({ on: true }); M.resetReal(r); } };
 // try fn with some dials changed, then put them back
 const withDials = (o, dials, fn) => { const keep = { ...o }; Object.assign(o, dials); try { return fn(); } finally { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, keep); } };
 
@@ -264,7 +265,8 @@ test('courses: each run climbs, lengths are even, and Today\'s course is the sam
   assert.equal(courseKey(1), 'slalom-c1lq');
   for (let n = 1; n <= 24; n++) {
     const want = [25, 27, 27, 29][Math.floor((n - 1) / 6)] + (n % 6 === 0 ? 3 : 0), t = total(ski(newCourse(n)));
-    assert.ok(Math.abs(t - want) < 2, `course ${n} lasts about ${want} s (${t})`);
+    // (within 3 s: the hill's own steeps and rollovers, REAL.pitch, put The Summit 2.6 s over)
+    assert.ok(Math.abs(t - want) < 3, `course ${n} lasts about ${want} s (${t})`);
     assert.equal(newCourse(n).gates.length, LENGTH[n]);
   }
   for (let d = 7; d <= 20; d++) {

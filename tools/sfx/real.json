@@ -1,0 +1,55 @@
+{
+ "note": "Slalom REAL sounds (2026-12-18): tools/sfx/real.py cuts these from Freesound previews (CC0 only) into assets/sounds/sfx/<name>.mp3 (mono, 96k).",
+ "sounds": {
+  "20108": {
+   "title": "air over mic.wav",
+   "author": "cognito perceptum",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/20108/",
+   "preview": "https://cdn.freesound.org/previews/20/20108_57789-hq.mp3",
+   "clips": [
+    "rush"
+   ]
+  },
+  "486215": {
+   "title": "R07-32-Crowd Egging On Team.wav",
+   "author": "craigsmith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/486215/",
+   "preview": "https://cdn.freesound.org/previews/486/486215_2524442-hq.mp3",
+   "clips": [
+    "crowd"
+   ]
+  },
+  "673973": {
+   "title": "cowbell.wav",
+   "author": "WillTaylor",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/673973/",
+   "preview": "https://cdn.freesound.org/previews/673/673973_5731056-hq.mp3",
+   "clips": [
+    "cowbell"
+   ]
+  },
+  "675102": {
+   "title": "S11-28 Outdoor crowd reactions; cheering; very happy.wav",
+   "author": "craigsmith",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/675102/",
+   "preview": "https://cdn.freesound.org/previews/675/675102_2524442-hq.mp3",
+   "clips": [
+    "cheer"
+   ]
+  },
+  "264499": {
+   "title": "Crowd Ooohs and Ahhhs in Excitement",
+   "author": "noah0189",
+   "license": "CC0 1.0",
+   "page": "https://freesound.org/s/264499/",
+   "preview": "https://cdn.freesound.org/previews/264/264499_3890365-hq.mp3",
+   "clips": [
+    "ohh"
+   ]
+  }
+ }
+}

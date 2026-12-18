@@ -14,7 +14,8 @@
 // with S.fall.how ('sit', 'side', 'tumble', 'face', 'spin', 'yard') and S.fall.hit on a fall.
 // Until those arrive, force comes from what the game knows today (the speed, a pole's squareness).
 import { sound } from '../core/sound.js';
-import { play, VARY } from '../core/sfx.js';
+import { play, VARY, loopAt } from '../core/sfx.js';
+import { REAL } from './slalomreal.js';
 import { under } from './slalomski.js';
 import { onSlush } from './slalomhill.js';
 
@@ -135,6 +136,7 @@ function fallSound(S, e, o) {
 // Called for each of the run's events (slalom.js tick). ctx: { side(x) -> -1|1 }
 export function actionSound(e, S, ctx) {
   const mode = VARY.mode, side = x => ctx.side(x);
+  crowdSound(e, S);
   if (mode === 'fixed') return fixed(e, S, ctx);
   const sp = fast(S.speed);
   if (e.gate) {
@@ -208,6 +210,8 @@ export function actionSound(e, S, ctx) {
     if (mode === 'shape') play('thwack', shaped(f, { pan }));
     else { play('skid', shaped(f, { pan })); if (mode === 'layers') play('poletick', shaped(f * 0.6, { pan, delay: 0.04 })); }
   }
+  // a sharp late turn that skids (REAL.skid): the skis scrape across, softer than a wobble
+  if (e.pivot && mode !== 'shape') play('skid', shaped(clamp(e.pivot * (0.4 + 0.6 * sp), 0, 1), { pan: side(S.x) * 0.3, gain: 0.55 }));
   if (e.skim && mode === 'layers') play('splash1', shaped(clamp(fast(e.speed), 0, 1) * 0.8, { pan: side(S.x) * 0.3 }));
   if (e.flow) sound.play('glow');
 }
@@ -256,4 +260,41 @@ export function sample(kind, f, o = {}) {
   }
   if (k === 'jump' || k === 'land') { if (k === 'land') ctx.air = S.air; }
   actionSound(e, S, ctx);
+}
+
+// ---------- the air and the people (REAL.rush, REAL.crowd) ----------
+// Every frame of a run (slalom.js tick). The wind past her ears rises with her speed, drops near
+// silent in the air off a jump and comes back on landing, and settles back the longer it holds
+// steady (as the surface loops do: EASE.settle). A race course's finish area: the crowd under
+// it all and cowbells shaken as the finish comes into view, fading out after the line.
+const air = { calm: 0, endAt: null };
+export const RUSH = { from: 28, full: 95, curve: 1.6, low: 900, high: 3400, settle: { after: 5, over: 12, low: 0.6 } };
+export function placeSound(S, dt) {
+  if (REAL.rush.on) {
+    const x = clamp(((S.speed || 0) - RUSH.from) / (RUSH.full - RUSH.from), 0, 1) ** RUSH.curve;
+    const up = S.air > 0, down = S.down > 0 || S.ended;
+    // (how long it has run steady: back to fresh off a jump, a fall or a slow stretch)
+    if (up || down || x < 0.15) air.calm = 0; else air.calm += dt;
+    const st = RUSH.settle, settle = 1 - (1 - st.low) * clamp((air.calm - st.after) / st.over, 0, 1);
+    const k = down ? 0 : x * settle * (up ? 0.08 : 1) * REAL.rush.gain * 2;
+    loopAt('rush', k, RUSH.low * Math.pow(RUSH.high / RUSH.low, x), up ? 0.12 : 0.3);
+  }
+  const C = REAL.crowd;
+  if (C.on && C.level > 0 && S.mode !== 'open' && S.finish != null) {
+    const d = S.finish - S.y;
+    if (S.ended) { if (air.endAt == null) air.endAt = S.time; } else air.endAt = null;
+    const after = air.endAt == null ? 1 : clamp(1 - (S.time - air.endAt) / 4, 0, 1);
+    const loud = C.level > 1 ? 1.5 : 1;
+    const bed = clamp(1 - (d - 12) / 110, 0, 1) ** 1.3 * after * loud;
+    const bells = clamp(1 - (d - 25) / 85, 0, 1) * after * loud;
+    if (bed > 0.001 || bells > 0.001) { loopAt('crowd', bed, 5000, 0.5); loopAt('cowbell', bells * 0.9, 4500, 0.5); }
+  }
+}
+// a cheer at the line, an "ohh" at a fall near the end (on a race course, when the crowd is there)
+export function crowdSound(e, S) {
+  const C = REAL.crowd;
+  if (!C.on || !(C.level > 0) || S.mode === 'open' || S.finish == null) return;
+  const loud = C.level > 1 ? 1.4 : 1;
+  if (e.finish) play('cheer', { gain: 0.8 * loud, lp: 5500 });
+  else if (e.fall && S.finish - S.y < 70) play('ohh', { gain: 0.8 * loud * clamp(1 - (S.finish - S.y - 20) / 50, 0.4, 1), lp: 4500 });
 }

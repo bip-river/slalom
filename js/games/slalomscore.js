@@ -3,6 +3,7 @@
 // reading saved stats. (Split from slalom.js, 2026-12-15.)
 import { say } from './slalomtidy.js';
 import { IMPACT, feelOfHit } from './slalomimpact.js';
+import { REAL, PITCH_SEEDS } from './slalomreal.js';
 import { fmtNum, clamp } from '../core/util.js';
 import { store, stats } from '../core/store.js';
 import {
@@ -131,7 +132,7 @@ export const openGoalMet = (S, id, level) => { const g = OPEN_GOALS.find(q => q.
 // up, so the times are ready before they're wanted. Asked for sooner, they're found at once, as
 // before; the answers are the same either way.)
 const pars = new Map();
-const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
+const parKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 const PIECE = 240;    // steps of the skier between pauses, worked between frames
 const freshOf = S => (S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course));
 function* parSteps(S) {
@@ -174,7 +175,7 @@ export function stillAim(S) {
 // The fastest line the game finds (for Diamond): the same skier, taking each gate at
 // its edge, the string pulled tight. Only a clean run counts; else the line's own time.
 const fasts = new Map();
-const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM]);
+const fastKey = S => S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + JSON.stringify([CTUNE[S.course] || 0, WALL, FLATS, SLUSH, POND, SETTER, TIGHT, STILLS, ICE, BANKS, LANDED, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid, PITCH_SEEDS[S.course] || 0]);
 function* fastSteps(S) {
   const key = fastKey(S);
   if (fasts.has(key)) return fasts.get(key);
@@ -618,7 +619,7 @@ export const paceMode = () => {
 // The gold pace as a ghost: the hint line's run, its clock stretched to the gold time.
 const paces = new Map();
 export function paceGhost(S, m = 3) {
-  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM]);
+  const key = S.mode + ':' + (S.mode === 'daily' ? S.day : S.course) + ':' + m + JSON.stringify([CTUNE[S.course] || 0, BANKS_MORE, BERM, ICY, SKIM, REAL.pitch, REAL.skid]);
   if (!paces.has(key)) {
     const T = S.mode === 'daily' ? newDaily(S.day) : newCourse(S.course), xs = [], ys = [];
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { if (i % 3 === 0) { xs.push(T.x); ys.push(T.y); } steer(T, follow(T)); step(T, 1 / 60); }

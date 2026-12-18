@@ -15,6 +15,7 @@
 //   shoulders, hips   her build, seen from above
 // Nothing here knows the rules.
 
+import { REAL } from './slalomreal.js';
 import * as P from './slalompaper.js';
 import { LIFE, stopAt } from './slalomlife.js';
 
@@ -114,7 +115,8 @@ function lifeStep(S, st, dt) {
     // (the skis carve up to about 300 across a second, TUNE.carve: past nearly all of it, with the
     // thumb still asking for much more, they let go and slide)
     const sat = Math.max(0, Math.min(1, (Math.abs(st.pf) - 262) / 30)), ask = typeof S.tx === 'number' ? Math.max(0, Math.min(1, (Math.abs(S.tx - S.x) - 9) / 10)) : 0;
-    const want = sat * ask * Math.min(1, (S.speed || 0) / 12);
+    // (and whenever the rules have her skidding a sharp late turn: REAL.skid)
+    const want = Math.max(sat * ask * Math.min(1, (S.speed || 0) / 12), REAL.skid.on ? Math.min(1, (S.pivot || 0) * 1.4) : 0);
     st.skid += (want - st.skid) * Math.min(1, dt / (want > st.skid ? 0.06 : 0.22));
     if (want > 0.05) st.skidSide = Math.sign(st.pf);
   } else st.skid = Math.max(0, st.skid - dt * 4);
@@ -122,6 +124,11 @@ function lifeStep(S, st, dt) {
   if (L.move.skate && S.skates && S.skates.length) {
     const k = S.skates[S.skates.length - 1];
     if (k.t !== (st.skate && st.skate.t) && S.time - k.t < 0.1) st.skate = { t: k.t, at: S.time, dir: k.dir };
+  }
+  // out of a race start (REAL.start): after the double-pole push, three skating steps
+  if (REAL.start.on && L.move.skate && S.started && S.mode !== 'open' && !down) {
+    const i = [0.95, 1.37, 1.79].findIndex(a => S.time >= a && S.time < a + 0.12);
+    if (i >= 0 && !(st.skate && st.skate.t === -1 - i)) st.skate = { t: -1 - i, at: S.time, dir: i % 2 ? 1 : -1 };
   }
   // up again after a fall: snow on her, by how hard she went down
   if (st.wasDown && !down && L.act.snowy) st.snow = { at: S.time, k: Math.max(0.35, Math.min(1, (st.fallV || 30) / 55)), seed: Math.floor(S.time * 7) };
