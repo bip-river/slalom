@@ -452,8 +452,11 @@ export const goalsMet = s => [!!(s.allGates || s.clean), !!(s.noFalls || s.clean
 export const before = r => (r >= RUNS.length ? 1 : r - 1);          // a side area opens once Blue is won
 const doneBy = (s, w) => (s.medal || 0) >= 1 || (w.won || 0) > 0;
 const wasOf = n => (courseKey(n) === 'slalom-c' + n ? {} : stats.get('slalom-c' + n));
+// A run open when a new season began stays open that season, where the season keeps runs open
+// (slalomseason.js, runs 'open': the list is in season:runs).
+const seasonKeeps = r => { const k = store.get('season:runs', []); return Array.isArray(k) && k.includes(r); };
 export function runOpen(r, get = n => stats.get(courseKey(n)), was = wasOf) {
-  if (r <= 0) return true;
+  if (r <= 0 || seasonKeeps(r)) return true;
   // a run opened under an earlier layout of the courses stays open
   const done = n => doneBy(get(n), was(n));
   return coursesOf(before(r)).every(done) || coursesOf(r).some(n => (get(n).played || 0) > 0 || (was(n).played || 0) > 0);

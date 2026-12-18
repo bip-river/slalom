@@ -20,7 +20,7 @@ import { meter, describe as frameWords } from './core/framemeter.js';
 import { lowered, SHARP } from './games/slalomsharp.js';
 import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
-export const VERSION = '0.28.0';
+export const VERSION = '0.29.0';
 
 const $ = id => document.getElementById(id);
 const play = $('play'), overlay = $('overlay');
@@ -565,6 +565,7 @@ function settings(page) {
     game: current ? current.def : null,
     version: VERSION, standalone,
     details, saveBackup, pickBackup,
+    season: () => { if (current && current.game.askSeason) current.game.askSeason(); },
   }, page);
 }
 
@@ -756,6 +757,11 @@ document.addEventListener('dblclick', e => e.preventDefault());
 haptics.start($('stage'));
 document.documentElement.classList.toggle('standalone', standalone);
 openGame(GAME);
+// A new season just began, or you went back to one (slalomseason.js): say so once, so the map isn't a surprise.
+try {
+  const note = sessionStorage.getItem('slalom:note');
+  if (note) { sessionStorage.removeItem('slalom:note'); toast(note); }
+} catch { /* no session storage: no note */ }
 
 // Music: what plays where. The game says (musicScene): its run's track, and how loud. A menu,
 // Settings, a guide, stats or a shelf over the run only turns that track down: the track never
