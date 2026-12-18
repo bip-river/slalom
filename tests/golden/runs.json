@@ -627,9 +627,9 @@
  "course 8 hint": {
   "layout": "d1abd3e7",
   "ended": true,
-  "frames": 1600,
-  "time": 26.667,
-  "total": 26.67,
+  "frames": 1558,
+  "time": 25.967,
+  "total": 25.97,
   "made": 20,
   "missed": 0,
   "falls": 0,
@@ -637,19 +637,19 @@
   "bonus": 0,
   "jumps": 0,
   "score": null,
-  "medal": 3,
+  "medal": 4,
   "events": {
    "finish": 1,
    "gate+last+made+streak": 20
   },
-  "path": "86cbb743"
+  "path": "e85f0172"
  },
  "course 8 human": {
   "layout": "d1abd3e7",
   "ended": true,
-  "frames": 1596,
-  "time": 26.6,
-  "total": 26.6,
+  "frames": 1549,
+  "time": 25.817,
+  "total": 25.82,
   "made": 20,
   "missed": 0,
   "falls": 0,
@@ -657,19 +657,19 @@
   "bonus": 0,
   "jumps": 0,
   "score": null,
-  "medal": 3,
+  "medal": 4,
   "events": {
    "finish": 1,
    "gate+last+made+streak": 20
   },
-  "path": "30bcf6d7"
+  "path": "c891a8b4"
  },
  "course 8 sloppy": {
   "layout": "d1abd3e7",
   "ended": true,
-  "frames": 1608,
-  "time": 26.8,
-  "total": 26.8,
+  "frames": 1571,
+  "time": 26.183,
+  "total": 26.18,
   "made": 20,
   "missed": 0,
   "falls": 0,
@@ -683,7 +683,7 @@
    "gate+last+made+streak": 20,
    "mode+pole+square": 4
   },
-  "path": "97fba6c9"
+  "path": "9a11a047"
  },
  "course 8 still": {
   "layout": "d1abd3e7",
@@ -994,9 +994,9 @@
  "course 12 hint": {
   "layout": "0711a261",
   "ended": true,
-  "frames": 1745,
-  "time": 29.083,
-  "total": 29.08,
+  "frames": 1730,
+  "time": 28.833,
+  "total": 28.83,
   "made": 26,
   "missed": 0,
   "falls": 0,
@@ -1009,14 +1009,14 @@
    "finish": 1,
    "gate+last+made+streak": 26
   },
-  "path": "74a5264d"
+  "path": "0758d725"
  },
  "course 12 human": {
   "layout": "0711a261",
   "ended": true,
-  "frames": 1741,
-  "time": 29.017,
-  "total": 29.02,
+  "frames": 1724,
+  "time": 28.733,
+  "total": 28.73,
   "made": 26,
   "missed": 0,
   "falls": 0,
@@ -1024,23 +1024,23 @@
   "bonus": 0,
   "jumps": 0,
   "score": null,
-  "medal": 3,
+  "medal": 4,
   "events": {
    "finish": 1,
    "gate+last+made+streak": 26
   },
-  "path": "161d4622"
+  "path": "c95d5919"
  },
  "course 12 sloppy": {
   "layout": "0711a261",
   "ended": true,
-  "frames": 1758,
-  "time": 29.3,
-  "total": 32.3,
+  "frames": 1748,
+  "time": 29.133,
+  "total": 32.13,
   "made": 25,
   "missed": 1,
   "falls": 0,
-  "touched": 6,
+  "touched": 5,
   "bonus": 0,
   "jumps": 0,
   "score": null,
@@ -1048,9 +1048,9 @@
   "events": {
    "finish": 1,
    "gate+last+made+streak": 26,
-   "mode+pole+square": 6
+   "mode+pole+square": 5
   },
-  "path": "a8a6fbf0"
+  "path": "f2d159d6"
  },
  "course 12 still": {
   "layout": "0711a261",
@@ -1396,7 +1396,7 @@
    "finish": 1,
    "flow": 6,
    "gate+last+made+streak": 24,
-   "wobble": 2
+   "mogul+vx+wobble": 2
   },
   "path": "b2a0302c"
  },
@@ -1418,7 +1418,7 @@
    "finish": 1,
    "flow": 6,
    "gate+last+made+streak": 24,
-   "wobble": 3
+   "mogul+vx+wobble": 3
   },
   "path": "5ff39a57"
  },
@@ -1442,8 +1442,8 @@
    "flow": 5,
    "gate+last+made+streak": 24,
    "mode+pole+square": 5,
-   "up": 1,
-   "wobble": 1
+   "mogul+vx+wobble": 1,
+   "up": 1
   },
   "path": "21f7de4d"
  },
@@ -1468,8 +1468,8 @@
    "gate+last+made+streak": 24,
    "hit+stumble+wobble": 1,
    "mode+pole+square": 5,
-   "up": 3,
-   "wobble": 3
+   "mogul+vx+wobble": 3,
+   "up": 3
   },
   "path": "c0fa1e9e"
  },
@@ -1598,8 +1598,8 @@
    "finish": 1,
    "gate+last+made+streak": 30,
    "hard+land+zone": 5,
-   "tick": 6,
-   "wobble": 1
+   "mogul+vx+wobble": 1,
+   "tick": 6
   },
   "path": "32c52704"
  },
@@ -1624,8 +1624,8 @@
    "finish": 1,
    "gate+last+made+streak": 30,
    "hard+land+zone": 5,
-   "tick": 6,
-   "wobble": 1
+   "mogul+vx+wobble": 1,
+   "tick": 6
   },
   "path": "478eb847"
  },
@@ -1680,9 +1680,9 @@
    "hard+land+zone": 5,
    "hit+stumble+wobble": 3,
    "mode+pole+square": 1,
+   "mogul+vx+wobble": 3,
    "tick": 3,
-   "up": 4,
-   "wobble": 3
+   "up": 4
   },
   "path": "60c1757d"
  },
@@ -2323,9 +2323,9 @@
    "hard+land+zone": 4,
    "hit+stumble+wobble": 9,
    "mode+pole+square": 4,
+   "mogul+vx+wobble": 1,
    "tick": 2,
-   "up": 85,
-   "wobble": 1
+   "up": 85
   },
   "path": "a3c75812"
  },
@@ -3178,9 +3178,9 @@
  "daily 20261216 hint": {
   "layout": "9f774ab2",
   "ended": true,
-  "frames": 1819,
-  "time": 30.317,
-  "total": 30.32,
+  "frames": 1786,
+  "time": 29.767,
+  "total": 29.77,
   "made": 23,
   "missed": 0,
   "falls": 0,
@@ -3188,19 +3188,19 @@
   "bonus": 0,
   "jumps": 0,
   "score": null,
-  "medal": 3,
+  "medal": 4,
   "events": {
    "finish": 1,
    "gate+last+made+streak": 23
   },
-  "path": "087dcc38"
+  "path": "a8698da2"
  },
  "daily 20261216 sloppy": {
   "layout": "9f774ab2",
   "ended": true,
-  "frames": 1828,
-  "time": 30.467,
-  "total": 30.47,
+  "frames": 1799,
+  "time": 29.983,
+  "total": 29.98,
   "made": 23,
   "missed": 0,
   "falls": 0,
@@ -3214,7 +3214,7 @@
    "gate+last+made+streak": 23,
    "mode+pole+square": 3
   },
-  "path": "f31e09c8"
+  "path": "fb3b4a09"
  },
  "daily 20261217 hint": {
   "layout": "d2a291ae",
@@ -3491,44 +3491,45 @@
    "bridge+narrow": 3,
    "crest+jump": 1,
    "elk+visit": 1,
-   "flow": 1,
+   "flow": 2,
    "gate+last+made+streak": 141,
    "hard+how+land+zone": 4,
    "hard+land+zone": 2,
    "jump": 5,
+   "mogul+vx+wobble": 1,
    "tick": 10,
-   "visit+x": 2,
-   "wobble": 1
+   "visit+x": 2
   },
-  "path": "181cf04b"
+  "path": "55efcc92"
  },
  "open 11 from 30 sloppy": {
   "layout": "4ccfbfcc",
   "ended": true,
-  "frames": 7176,
-  "time": 119.6,
+  "frames": 5132,
+  "time": 85.533,
   "total": null,
-  "made": 106,
+  "made": 77,
   "missed": 0,
   "falls": 3,
-  "touched": 24,
+  "touched": 23,
   "bonus": 0,
   "jumps": 0,
-  "score": 136,
+  "score": 107,
   "medal": null,
   "events": {
-   "creek+fall+hit": 3,
+   "bridge+narrow": 1,
    "elk+visit": 1,
-   "flow": 1,
-   "gate+last+made+streak": 106,
-   "hit+stumble+wobble": 2,
-   "mode+pole+square": 24,
+   "fall+hit": 3,
+   "flow": 2,
+   "gate+last+made+streak": 77,
+   "mode+pole+square": 23,
+   "mogul+vx+wobble": 1,
    "out": 1,
+   "tick": 1,
    "up": 2,
-   "visit+x": 1,
-   "wobble": 1
+   "visit+x": 1
   },
-  "path": "ca347665"
+  "path": "951cf3a4"
  },
  "open 11 from 30 still": {
   "layout": "4ccfbfcc",
@@ -3574,38 +3575,40 @@
    "hard+how+land+zone": 3,
    "hard+land+zone": 9,
    "jump": 5,
+   "skate": 2,
    "tick": 12,
    "visit+x": 1
   },
-  "path": "bde06554"
+  "path": "a58de239"
  },
  "open 11 from 90 sloppy": {
   "layout": "746eeaeb",
   "ended": true,
-  "frames": 6406,
-  "time": 106.767,
+  "frames": 6649,
+  "time": 110.817,
   "total": null,
-  "made": 100,
+  "made": 104,
   "missed": 2,
   "falls": 1,
-  "touched": 32,
+  "touched": 30,
   "bonus": 0,
-  "jumps": 1,
-  "score": 190,
+  "jumps": 2,
+  "score": 194,
   "medal": null,
   "events": {
    "bank+n": 1,
+   "cornice+jump": 1,
    "creek+fall+hit": 1,
    "crest+jump": 3,
-   "gate+last+made+streak": 102,
-   "hard+land+zone": 4,
+   "gate+last+made+streak": 106,
+   "hard+land+zone": 5,
    "jump": 1,
-   "mode+pole+square": 32,
+   "mode+pole+square": 30,
    "out": 1,
    "tick": 4,
    "up": 1
   },
-  "path": "7d9de145"
+  "path": "2ad932e5"
  },
  "open 11 from 90 still": {
   "layout": "746eeaeb",
@@ -3651,7 +3654,7 @@
    "tick": 5,
    "visit+x": 1
   },
-  "path": "96952900"
+  "path": "272351b0"
  },
  "open 4242 from 0 sloppy": {
   "layout": "15d66213",
@@ -3659,24 +3662,25 @@
   "frames": 9000,
   "time": 150,
   "total": null,
-  "made": 132,
-  "missed": 1,
-  "falls": 0,
-  "touched": 30,
+  "made": 130,
+  "missed": 0,
+  "falls": 1,
+  "touched": 29,
   "bonus": 0,
   "jumps": 0,
-  "score": 132,
+  "score": 130,
   "medal": null,
   "events": {
-   "bridge+narrow": 1,
    "crest+jump": 2,
-   "gate+last+made+streak": 133,
+   "fall+hit": 1,
+   "gate+last+made+streak": 130,
    "hard+land+zone": 2,
-   "mode+pole+square": 30,
+   "mode+pole+square": 29,
    "tick": 4,
+   "up": 1,
    "visit+x": 1
   },
-  "path": "25c78cc0"
+  "path": "f0c3762c"
  },
  "open 4242 from 0 still": {
   "layout": "15d66213",
@@ -3705,53 +3709,52 @@
   "frames": 9000,
   "time": 150,
   "total": null,
-  "made": 142,
+  "made": 143,
   "missed": 0,
   "falls": 0,
   "touched": 0,
   "bonus": 0,
   "jumps": 0,
-  "score": 172,
+  "score": 173,
   "medal": null,
   "events": {
    "bank+n": 2,
    "bridge+narrow": 2,
    "crest+jump": 1,
    "elk+visit": 1,
-   "gate+last+made+streak": 142,
+   "gate+last+made+streak": 143,
    "hard+land+zone": 1,
    "tick": 7
   },
-  "path": "80054611"
+  "path": "c4f03784"
  },
  "open 4242 from 30 sloppy": {
   "layout": "74953596",
   "ended": true,
-  "frames": 6678,
-  "time": 111.3,
+  "frames": 7140,
+  "time": 119,
   "total": null,
-  "made": 99,
+  "made": 106,
   "missed": 2,
   "falls": 1,
   "touched": 30,
   "bonus": 0,
   "jumps": 0,
-  "score": 129,
+  "score": 136,
   "medal": null,
   "events": {
-   "bank+n": 1,
+   "bank+n": 2,
    "creek+fall+hit": 1,
    "crest+jump": 1,
    "elk+visit": 1,
-   "gate+last+made+streak": 101,
+   "gate+last+made+streak": 108,
    "hard+land+zone": 1,
-   "hit+stumble+wobble": 1,
    "mode+pole+square": 30,
    "out": 1,
-   "tick": 4,
+   "tick": 5,
    "up": 1
   },
-  "path": "15a718d8"
+  "path": "cd624ca4"
  },
  "open 4242 from 30 still": {
   "layout": "74953596",
@@ -3802,37 +3805,37 @@
    "tick": 14,
    "visit+x": 2
   },
-  "path": "c9cd1760"
+  "path": "fd0f9b86"
  },
  "open 4242 from 90 sloppy": {
   "layout": "194493b6",
   "ended": true,
-  "frames": 4606,
-  "time": 76.767,
+  "frames": 6416,
+  "time": 106.933,
   "total": null,
-  "made": 75,
-  "missed": 1,
-  "falls": 2,
-  "touched": 20,
+  "made": 104,
+  "missed": 2,
+  "falls": 1,
+  "touched": 31,
   "bonus": 0,
   "jumps": 0,
-  "score": 165,
+  "score": 194,
   "medal": null,
   "events": {
    "bank+n": 4,
    "creek+fall+hit": 1,
-   "crest+jump": 5,
+   "crest+jump": 9,
    "elk+visit": 1,
-   "fall+hit": 1,
-   "gate+last+made+streak": 76,
-   "hard+land+zone": 5,
-   "mode+pole+square": 20,
+   "gate+last+made+streak": 106,
+   "hard+land+zone": 9,
+   "hit+stumble+wobble": 1,
+   "mode+pole+square": 31,
    "out": 1,
-   "tick": 6,
+   "tick": 10,
    "up": 1,
    "visit+x": 1
   },
-  "path": "8a7edb76"
+  "path": "6a083227"
  },
  "open 4242 from 90 still": {
   "layout": "194493b6",
@@ -3876,34 +3879,35 @@
    "bridge+narrow": 2,
    "crest+jump": 1,
    "gate+last+made+streak": 132,
+   "hard+land+zone": 1,
    "tick": 3
   },
-  "path": "21bdac6a"
+  "path": "5bb8bf72"
  },
  "open 90001 from 0 sloppy": {
   "layout": "e60dcd63",
-  "ended": true,
-  "frames": 8411,
-  "time": 140.183,
+  "ended": false,
+  "frames": 9000,
+  "time": 150,
   "total": null,
-  "made": 118,
-  "missed": 2,
+  "made": 129,
+  "missed": 1,
   "falls": 1,
   "touched": 25,
   "bonus": 0,
   "jumps": 0,
-  "score": 118,
+  "score": 129,
   "medal": null,
   "events": {
    "bank+n": 1,
    "creek+fall+hit": 1,
-   "gate+last+made+streak": 120,
+   "gate+last+made+streak": 130,
+   "hit+stumble+wobble": 1,
    "mode+pole+square": 25,
-   "out": 1,
    "up": 1,
    "visit": 1
   },
-  "path": "b48e6749"
+  "path": "f790be88"
  },
  "open 90001 from 0 still": {
   "layout": "e60dcd63",
@@ -3932,55 +3936,59 @@
   "frames": 9000,
   "time": 150,
   "total": null,
-  "made": 142,
+  "made": 143,
   "missed": 0,
   "falls": 1,
   "touched": 0,
   "bonus": 0,
   "jumps": 0,
-  "score": 172,
+  "score": 173,
   "medal": null,
   "events": {
    "animal+hit+react+where": 1,
    "bank+n": 10,
    "bear": 6,
-   "bridge+narrow": 4,
+   "bridge+narrow": 3,
    "crest+jump": 1,
    "den": 1,
    "fall+hit": 1,
-   "gate+last+made+streak": 142,
+   "gate+last+made+streak": 143,
    "hard+land+zone": 1,
-   "tick": 7,
+   "tick": 6,
+   "up": 1,
    "visit+x": 1
   },
-  "path": "d68f8da7"
+  "path": "2af665fa"
  },
  "open 90001 from 30 sloppy": {
   "layout": "983a73d9",
   "ended": true,
-  "frames": 6207,
-  "time": 103.45,
+  "frames": 6881,
+  "time": 114.683,
   "total": null,
-  "made": 93,
+  "made": 105,
   "missed": 1,
   "falls": 2,
-  "touched": 25,
+  "touched": 22,
   "bonus": 0,
   "jumps": 0,
-  "score": 123,
+  "score": 135,
   "medal": null,
   "events": {
-   "bank+n": 4,
-   "bridge+narrow": 1,
+   "bank+n": 9,
+   "bridge+narrow": 2,
    "creek+fall+hit": 2,
-   "gate+last+made+streak": 94,
-   "mode+pole+square": 25,
+   "crest+jump": 1,
+   "gate+last+made+streak": 106,
+   "hard+land+zone": 1,
+   "lip+wobble": 1,
+   "mode+pole+square": 22,
    "out": 1,
-   "tick": 2,
-   "up": 2,
+   "tick": 3,
+   "up": 1,
    "visit+x": 1
   },
-  "path": "7187a158"
+  "path": "280a8a81"
  },
  "open 90001 from 30 still": {
   "layout": "983a73d9",
@@ -4008,13 +4016,13 @@
   "frames": 9000,
   "time": 150,
   "total": null,
-  "made": 144,
+  "made": 145,
   "missed": 0,
   "falls": 1,
   "touched": 0,
   "bonus": 0.3,
   "jumps": 5,
-  "score": 234,
+  "score": 235,
   "medal": null,
   "events": {
    "animal+hit+react+where": 1,
@@ -4024,22 +4032,22 @@
    "crest+jump": 2,
    "den": 1,
    "fall+hit": 1,
-   "gate+last+made+streak": 144,
+   "gate+last+made+streak": 145,
    "grab+wobble": 1,
    "hard+how+land+zone": 1,
    "hard+land+zone": 6,
    "jump": 5,
-   "skate": 1,
+   "skate": 3,
    "tick": 6,
    "up": 1
   },
-  "path": "5a47d239"
+  "path": "20857fcf"
  },
  "open 90001 from 90 sloppy": {
   "layout": "ad037a74",
   "ended": true,
-  "frames": 1495,
-  "time": 24.917,
+  "frames": 1484,
+  "time": 24.733,
   "total": null,
   "made": 19,
   "missed": 2,
@@ -4053,12 +4061,11 @@
    "bank+n": 1,
    "creek+fall+hit": 1,
    "gate+last+made+streak": 21,
-   "hit+stumble+wobble": 2,
    "mode+pole+square": 6,
    "out": 1,
    "up": 1
   },
-  "path": "f98c878b"
+  "path": "21029f93"
  },
  "open 90001 from 90 still": {
   "layout": "ad037a74",

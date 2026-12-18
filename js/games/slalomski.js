@@ -284,7 +284,7 @@ function stepOn(S, dt) {
         S.speed *= 1 - MOGULS.wobble;
         S.stumble = { at: S.time, side: Math.sign(S.vx) || 1 };
         S.flow = 0;
-        ev.push({ wobble: true });
+        ev.push({ wobble: true, mogul: true, vx: S.vx });   // (vx: how straight down she was: MOGUL_HIT)
       }
     }
     let banked = 0;
@@ -693,6 +693,64 @@ export function humanRun(S0, y1) {
   return { thumb: aims.slice(0, n), n, sigma: 0 };
 }
 
+// Round deep snow (Jack, 2026-12-18, "Hint goes round, medals held"): the hint line cut straight
+// from gate to gate and clipped the edge of every deep patch on the way (2.0 s in deep snow on Powder
+// Bowl, 0.6 s on First Light), so copying it could never win "Stay out of deep snow", and it was
+// slower too. Now it bends round each patch between two gates, past its rim by `clear`, on the side
+// the straight line already leans to (or the other, if trees or rocks stand in the way: `room`). Medal times still come from the straight line (S.noDodge in
+// par()), so no medal moves. V1 = the straight line.
+export const DODGE = { on: true, clear: 2.5, room: 3 };
+export const DODGE_V1 = { on: false, clear: 2.5, room: 3 };
+export const setDodge = o => Object.assign(DODGE, o);
+// x along a list of points (in order down the hill) at y
+const wayOf = pts => y => { for (let i = 1; i < pts.length; i++) if (y <= pts[i].y) { const a = pts[i - 1], b = pts[i]; return a.x + (b.x - a.x) * (y - a.y) / ((b.y - a.y) || 1); } return pts[pts.length - 1].x; };
+// The way from prev to to, bent round any deep patch between them: a list of points from prev to to.
+function dodgeWay(S, prev, to) {
+  const key = S.next + ':' + prev.x.toFixed(2) + ':' + to.x.toFixed(2);
+  const memo = S.dodgeMemo || (S.dodgeMemo = {});
+  if (memo[key]) return memo[key];
+  const deep = (S.patches || []).filter(p => p.kind === 'deep' && p.y > prev.y + 2 && p.y < to.y - 2).sort((a, b) => a.y - b.y);
+  let pts = [{ x: prev.x, y: prev.y }, { x: to.x, y: to.y }];
+  for (const p of deep) {
+    const at = wayOf(pts);
+    const R = blobReach(p), big = { ...p, rx: p.rx + DODGE.clear, ry: p.ry + DODGE.clear };
+    const hits = way => { for (let y = p.y - R.y - DODGE.clear; y <= p.y + R.y + DODGE.clear; y += 0.5) if (blobAt(big, way(y), y).q <= 1) return true; return false; };
+    if (!hits(at)) continue;
+    // clear of trees and rocks too, where the bent way leaves the straight one
+    const obs = (S.obs || []).filter(o => o.y > prev.y && o.y < to.y);
+    const blocked = (way, y0, y1) => { for (let y = y0; y <= y1; y += 0.5) { const x = way(y); for (const o of obs) if (Math.abs(o.y - y) < o.r + DODGE.room && Math.hypot(o.x - x, o.y - y) < o.r + DODGE.room) return true; } return false; };
+    const lean = Math.sign(at(p.y) - p.x) || 1;
+    // the least swing out (in steps of half a unit) that keeps the bent way clear of the rim, on
+    // the side the line already leans to, else the other; with neither clear, it stays straight
+    let best = null;
+    for (const side of [lean, -lean]) {
+      for (let w = 0; w <= R.x + DODGE.clear + 12; w += 0.5) {
+        const cand = [...pts.filter(q => q.y < p.y), { x: clamp(p.x + side * w, EDGE, WIDE - EDGE), y: p.y }, ...pts.filter(q => q.y > p.y)];
+        const way = wayOf(cand), i = cand.findIndex(q => q.y === p.y);
+        if (hits(way)) continue;
+        if (!blocked(way, cand[i - 1].y, cand[i + 1].y)) { const swing = Math.abs(cand[i].x - at(p.y)); if (!best || swing < best.swing) best = { cand, swing }; }
+        break;
+      }
+    }
+    if (best) pts = best.cand;
+  }
+  // and last, ski it on a copy through that gate and the next: if the bent way brushes or misses
+  // anything, keep the straight one
+  if (pts.length > 2) {
+    const T = structuredClone(S), n0 = S.next, bad = X => X.missed * 3 + X.falls * 3 + (X.touched || 0) + (X.tally ? X.tally.stumble : 0);
+    const b0 = bad(T);
+    T.dodgeMemo[key] = pts;
+    let after = 0;
+    for (let i = 0; i < 60 * 12 && !T.ended && after < 30; i++) {
+      if (T.next > n0) T.noDodge = true;
+      if (T.next > n0 + 1) after++;
+      steer(T, follow(T)); step(T, 1 / 60);
+    }
+    if (bad(T) > b0) pts = [{ x: prev.x, y: prev.y }, { x: to.x, y: to.y }];
+  }
+  memo[key] = pts;
+  return pts;
+}
 export function follow(S) {
   const g = S.gates[S.next];
   if (!g) return S.x;
@@ -731,7 +789,11 @@ export function follow(S) {
   const zig = g.kind === 'closed' || p0.kind === 'closed';      // through a flush: look further ahead, the turns come quick
   const ahead = S.y + S.speed * (zig ? SETTER.look : sl ? SLUSH_AIM.look : icy ? ICE_AIM.look : 0.16);
   const u = clamp((ahead - prev.y) / (to.y - prev.y || 1), 0, 1);
-  let on = troughX(S, prev.x + (to.x - prev.x) * u, ahead);
+  let straight = prev.x + (to.x - prev.x) * u;
+  if (DODGE.on && !S.noDodge && !zig && !g.setup && !p0.setup && S.patches && S.patches.some(p => p.kind === 'deep')) {
+    straight = wayOf(dodgeWay(S, prev, to))(clamp(ahead, prev.y, to.y));
+  }
+  let on = troughX(S, straight, ahead);
   // a zone straight below its ramp: run straight at the ramp, and straight off it
   const rp = (S.ramps || []).find(r => r.zone && !r.used && r.y > S.y - 1 && r.y - S.y < JUMPS.runin + (r.tan ? 30 : 8));
   // (a turned ramp: along its own line, once through the gate above it, or nearly)

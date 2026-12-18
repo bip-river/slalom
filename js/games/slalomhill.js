@@ -1700,6 +1700,7 @@ export function newDaily(day) {
     S.day = day;
     if (k >= tries) return S;
     const T = structuredClone(S);
+    T.noDodge = true;   // (the same days as before DODGE)
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); }
     if (!T.falls && !T.missed && !T.touched) return S;   // no flag brushed either (2026-12-15)
   }

@@ -29,7 +29,7 @@ export function tally(S, ev, dt) {
   const ticks = [];
   for (const e of ev) {
     if (e.pole) { T.touch++; at('touch'); }
-    if (e.wobble) { T.wobble++; if (!e.grab) at('bump'); }
+    if (e.wobble) { T.wobble++; if (!e.grab) at('bump'); if (e.mogul && Math.abs(e.vx) < MOGUL_HIT.straight) { T.square = (T.square || 0) + 1; at('square'); } }
     if (e.grab) { T.grab = (T.grab || 0) + 1; at('grab'); }
     if (e.sink) { T.sink = (T.sink || 0) + 1; if (e.fall && e.fall.y0 != null) (T.sankIn || (T.sankIn = [])).push(e.fall.y0); }
     if (e.stumble) { T.stumble++; at('tree'); }
@@ -70,6 +70,16 @@ const zones = S => (S.ramps || []).filter(r => r.zone).length;
 const berms = S => (S.patches || []).filter(p => p.kind === 'berm').length;
 const forkGates = S => (S.gates || []).filter(g => g.alt).length;
 const passedBy = (S, y) => y < S.y;
+// Mogul Field (Jack, 2026-12-18, "Straight hits only, allow one"): "never hit a bump head on" was
+// mostly luck at a thumb's scale (a found clean line, followed with a very steady thumb, won 1 run
+// in 30). Now a hit counts only with the skis pointing nearly straight down the hill (sideways
+// speed under `straight`), as real mogul skiers turn in the troughs rather than point it, and
+// `allow` such hits are allowed. Measured: careful turners pass 56 of 60 runs, and the hint line
+// passes. V1 = every head-on hit counts and none is allowed.
+export const MOGUL_HIT = { straight: 10, allow: 1 };
+export const MOGUL_HIT_V1 = { straight: Infinity, allow: 0 };
+export const setMogulHit = o => Object.assign(MOGUL_HIT, o);
+const squareOf = T => (MOGUL_HIT.straight < Infinity ? T.square || 0 : T.wobble || 0);
 const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
 const spots = (T, k) => ((T.at && T.at[k]) || []).map(([x, y]) => ({ k, x, y }));
 // the don't-do sentences, each only when that part went wrong
@@ -100,7 +110,7 @@ export const CHALLENGES = {
   tight: NO_TOUCH,
   jump: { text: 'Land every jump without crashing down', ok: (S, T) => !T.hard && !S.falls, limits: { said: (S, T) => [T.hard ? `You came down hard ${times(T.hard, 'once', '# times')}.` : '', FELL(S)].filter(Boolean).join(' '), slips: (S, T) => spots(T, 'hard') } },
   dawn: { text: 'Stay out of deep snow (half a second at most)', ok: (S, T) => T.deep < 0.5, limits: { said: (S, T) => (T.deep >= 0.5 ? `You were in it ${T.deep.toFixed(1)} s.` : ''), slips: (S, T) => spots(T, 'deep') } },
-  field: { text: 'Never hit a bump head on', ok: (S, T) => !T.wobble, limits: { said: (S, T) => (T.wobble ? `You hit ${times(T.wobble, 'one', '#')} head on.` : ''), slips: (S, T) => spots(T, 'bump') } },
+  field: { get text() { return MOGUL_HIT.allow ? 'Hit no more than one bump head on' : 'Never hit a bump head on'; }, ok: (S, T) => squareOf(T) <= MOGUL_HIT.allow, limits: { said: (S, T) => (squareOf(T) > MOGUL_HIT.allow ? `You hit ${times(squareOf(T), 'one', '# bumps')} head on.` : ''), slips: (S, T) => (MOGUL_HIT.straight < Infinity ? spots(T, 'square').map(q => ({ ...q, k: 'bump' })) : spots(T, 'bump')) } },
   alley: NO_TOUCH,
   fork3: {
     text: 'Take every narrow way', ok: (S, T) => T.forks > 0 && T.narrow === T.forks,
@@ -248,6 +258,7 @@ function* parSteps(S) {
   const key = parKey(S);
   if (pars.has(key)) return pars.get(key);
   const T = freshOf(S);
+  T.noDodge = true;   // medal times stay on the straight line (DODGE: "medals held")
   for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, follow(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
   pars.set(key, total(T));
   return pars.get(key);
@@ -292,6 +303,7 @@ function* fastSteps(S) {
   for (const how of ['tight', ...STILLS]) {
     const T = freshOf(S);
     if (how === 'tight') T.tight = true; else T.stillHow = how;
+    T.noDodge = true;   // (Diamond held too: DODGE)
     for (let i = 0; i < 60 * 300 && !T.ended; i++) { steer(T, how === 'tight' ? follow(T) : stillAim(T)); step(T, 1 / 60); if (i % PIECE === PIECE - 1) yield; }
     if (T.ended && !T.missed && !T.falls) best = Math.min(best, total(T));
   }
