@@ -14,7 +14,8 @@ export const DECOR = {
   tracks: { label: 'Animal tracks', about: 'A hare’s bounds or a fox’s neat line crossing the slope.', w: 0.5 },
 };
 export const DECOR_KEYS = Object.keys(DECOR);
-const DENS = { few: [0.35, 0, 0], some: [0.75, 0.3, 0], lush: [0.95, 0.7, 0.35] };
+// (sparse: Jack, 2026-12-18, "there is too much little plant life on the hill": about a fifth of 'some')
+const DENS = { sparse: [0.22, 0, 0], few: [0.35, 0, 0], some: [0.75, 0.3, 0], lush: [0.95, 0.7, 0.35] };
 const ROW = 6;
 const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 

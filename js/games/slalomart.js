@@ -15,6 +15,7 @@ import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
 import * as RA from './slalomrealart.js';
 import { REAL, pitchAt, peopleAt, sunPhase, sunShadow, windOf } from './slalomreal.js';
+import { setBeastLook } from './slalombeast.js';
 import { job, need, pending, nearTo } from './slalomwork.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 import { WILD, FOG, wakeOf, crouchOf, leapOf, fogAt, auroraOf } from './slalomwild.js';
@@ -1282,6 +1283,8 @@ export function drawScene(g, view, S, o) {
   // the Open hill's visitors, on the snow: corduroy, a sluff, a powder stash, a hut's yard,
   // ptarmigan sitting tight (and a stash's tree line's shadows)
   const visits = (S.visits && S.visits.items) || [];
+  // the animals' shadows (their legs show in them) thrown the way the light throws them now
+  { const sh = shadowsAt(S, o, o.x, o.y + 20), d = Array.isArray(sh) ? sh.find(q => q.alpha > 0.05 && q.k < 3) || { a: 1.05, k: 2.1 } : sh; setBeastLook({ sun: d }); }
   for (const it of visits) {
     if (it.y1 != null && (it.y1 < top - 12 || it.y0 > bottom + 12)) continue;
     VA.drawGround(g, u, S, it, sx, sy, top, bottom, !!o.calm);
@@ -1517,7 +1520,7 @@ export function drawScene(g, view, S, o) {
   }
   // ptarmigan put up, in the air over everything
   for (const it of visits) if (it.kind === 'birds' && it.state === 'up') VA.drawFlying(g, u, S, it, sx, sy, !!o.calm);
-  // a Free ride's owl and ravens
+  // a Free ride's owl
   if (company) CO.drawAir(g, S, sx, sy, u, top, bottom);
   // a whiteout: the hill white ahead of you (the Open hill's cloud)
   if (S.fogs && S.fogs.length) {

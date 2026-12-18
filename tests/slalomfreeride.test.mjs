@@ -1,7 +1,8 @@
 // A Free ride with the Zen sketch's pieces in it (Jack, 2026-12-17): the day starts at the phone's
-// time, little things lie off her line, an arctic fox comes now and then, a hare, caribou, an owl
-// and ravens now and then, none of them ever over or under her; and the Open hill's northern
-// lights are rarer, of four kinds, and never all night.
+// time, little things lie off her line, an arctic fox comes now and then, a hare, caribou and an
+// owl now and then, none of them ever over or under her; and the Open hill's northern lights are
+// rarer, of four kinds, and never all night. (2026-12-18: no ravens, fewer little things, the fox
+// the rarest, every part of it clear of her: slalomwildlife.test.mjs has the rest.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
@@ -18,12 +19,12 @@ globalThis.Path2D = globalThis.Path2D || function () { return nothing(); };
 test('free ride: Jack\'s picks are the defaults', () => {
   const F = M.FREE_RIDE;
   assert.equal(F.on, true);
-  assert.equal(F.decor, 'some');
+  assert.equal(F.decor, 'sparse');   // (Jack, 2026-12-18: "too much little plant life")
   assert.deepEqual(F.kinds, ['berries', 'grass', 'frost', 'rosehips', 'ripples', 'tracks']);
   assert.equal(F.clear, 9);
   assert.equal(F.fox, 'visits');
   assert.equal(F.company, 'some');
-  assert.deepEqual(F.animals, ['hare', 'caribou', 'owl', 'raven']);
+  assert.deepEqual(F.animals, ['hare', 'caribou', 'owl']);   // (Jack, 2026-12-18: "get rid of the ravens")
   assert.ok(F.moon > 0 && F.clock);
   assert.deepEqual(F.ticks, ['animals', 'fox']);
   assert.equal(M.FREE_RIDE_V1.on, false);
@@ -56,10 +57,10 @@ test('free ride: a ride at noon starts in daylight, one at 11 pm in the dark; a 
   });
 });
 
-test('free ride: the company comes, the fox comes now and then, and none of them is ever over or under her', () => {
+test('free ride: the company comes, the fox comes (brought), and no part of any of them is ever over or under her', () => {
   const g = nothing();
-  let foxFrames = 0, near = Infinity;
-  const ticks = new Set(), kinds = new Set();
+  let chase = 0, near = Infinity;
+  const ticks = new Set(), kinds = new Set(), modes = new Set();
   for (const seed of [1, 2, 5]) {
     const S = M.newRun('open', 0, seed, { free: true, from: 40, now: at(12).getTime() });
     assert.ok(CO.companyOn(S));
@@ -69,22 +70,26 @@ test('free ride: the company comes, the fox comes now and then, and none of them
       M.step(S, 1 / 60);
       const u = 8, top = S.y - 25, bottom = S.y + 75, sx = x => x * u, sy = y => (y - top) * u;
       CO.drawGround(g, S, sx, sy, u, top, bottom, false);
+      // (brought now and then: the fox about once in half an hour by itself, the rest every ten minutes or so)
+      if (i % (60 * 25) === 60) CO.bring(S, 'fox');
+      if (i % (60 * 20) === 300) CO.bring(S, ['caribou', 'hare', 'owl'][(i / (60 * 20) | 0) % 3]);
       for (const e of CO.companyStep(S, 1 / 60)) { ticks.add(e.tick); if (e.kind) kinds.add(e.kind); }
       if (i % 30 === 0) { for (const t of CO.things(S, sx, sy, u, top, bottom)) t.visit.draw(g); CO.drawAir(g, S, sx, sy, u, top, bottom); CO.drawMoon(g, S, sx, sy, u, top, bottom); }
       const W = CO.companyOf(S);
       for (const a of [W.fox, ...W.list]) {
-        if (!a || a.bird || a.mode === 'away') continue;
-        for (const p of a.spine) near = Math.min(near, Math.hypot(p.x - S.x, p.y - S.y));
+        if (!a || a.bird || a.dive) continue;
+        near = Math.min(near, CO.bodyGap(a, S).gap);
       }
-      if (W.fox && W.fox.mode !== 'away') foxFrames++;
+      if (W.fox) { modes.add(W.fox.mode); if (W.fox.mode === 'chase') chase++; }
       // the game's own fox stays away while the company's runs with her
       assert.ok(!(S.visits?.items || []).some(v => v.kind === 'fox'), 'no game fox in a Free ride');
     }
   }
-  assert.ok(foxFrames > 60 * 30, 'the fox ran with her a while: ' + foxFrames);
+  assert.ok(chase > 60 * 10, 'the fox ran with her a while: ' + chase);
+  assert.ok(modes.has('spot') && modes.has('chase'), 'the fox about its business, then with her: ' + [...modes]);
   assert.ok(ticks.has('fox') && ticks.has('animals'), 'ticks: ' + [...ticks]);
   assert.ok(kinds.size >= 2, 'company: ' + [...kinds]);
-  assert.ok(near >= CO.COMPANY.clear - 1e-6, 'nearest any body came: ' + near.toFixed(2));
+  assert.ok(near >= CO.COMPANY.room - 1e-6, 'nearest any part of any body came to her skis: ' + near.toFixed(2));
 });
 
 test('free ride: no company in a Scored ride, or with the pieces off', () => {

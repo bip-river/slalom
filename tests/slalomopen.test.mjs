@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/games/slalom.js';
+import * as CO from '../js/games/slalomcompany.js';
 
 // set some dials for one test, then put them back as they were
 const keep = (o, f) => { const was = structuredClone(o); try { return f(); } finally { Object.assign(o, was); } };
@@ -308,8 +309,9 @@ test('open hill: the fox never touches or overlaps the skier, however she steers
       M.step(S, 1 / 60);
       for (const f of (S.visits?.items || []).filter(it => it.kind === 'fox')) {
         frames++;
-        const gap = M.foxGap(S, f);
-        assert.ok(gap >= M.FOX_ROOM.room - 1e-6, `${name} seed ${seed} at ${S.time.toFixed(2)}: gap ${gap.toFixed(2)}`);
+        // (life-like, its body nose to tail tip against her skis: slalomcompany.js)
+        const gap = f.body ? CO.bodyGap(f.body, S).gap : M.foxGap(S, f), room = f.body ? CO.COMPANY.room : M.FOX_ROOM.room;
+        assert.ok(gap >= room - 1e-6, `${name} seed ${seed} at ${S.time.toFixed(2)}: gap ${gap.toFixed(2)}`);
       }
     }
   }

@@ -722,8 +722,8 @@ export const setFreeClimb = o => Object.assign(FREE_CLIMB, o);
 // now and then (company: none, some, often; animals); after dark the animals keep a faint moonlit
 // look over the night's shade (moon); the day starts at the phone's time (clock); a light tick
 // when an animal comes or the fox comes back (ticks). on: false is Free ride as through 0.24.0.
-export const FREE_RIDE = { on: true, decor: 'some', kinds: ['berries', 'grass', 'frost', 'rosehips', 'ripples', 'tracks'], clear: 9,
-  fox: 'visits', company: 'some', animals: ['hare', 'caribou', 'owl', 'raven'], moon: 0.42, clock: true, ticks: ['animals', 'fox'] };
+export const FREE_RIDE = { on: true, decor: 'sparse', kinds: ['berries', 'grass', 'frost', 'rosehips', 'ripples', 'tracks'], clear: 9,
+  fox: 'visits', company: 'some', animals: ['hare', 'caribou', 'owl'], moon: 0.42, clock: true, ticks: ['animals', 'fox'] };
 export const FREE_RIDE_V1 = { ...FREE_RIDE, on: false };
 export const setFreeRide = o => Object.assign(FREE_RIDE, o);
 // The Open hill's day at the phone's clock (a Free ride starts at this point of the 250-gate day):
