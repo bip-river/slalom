@@ -46,6 +46,7 @@ import {
 import { HINT, line, skied, steer, step, total } from './slalomski.js';
 import { WILD, fogAt } from './slalomwild.js';
 import { afterFrame } from './slalomwork.js';
+import { sharpness, frame as sharpFrame, pause as sharpPause, settle as sharpSettle } from './slalomsharp.js';
 import { wildLoad, wildSound } from './slalomwildsound.js';
 import {
   CLEAN, GAPS, GHOST_STEP, GHOST_TAIL, HOME_TIP, MAP, MEDALS, PACE_MODES, QUICK, SPOT_THING, TRIES,
@@ -242,6 +243,7 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
+    sharpSettle();   // a run left part way still counts toward how sharply the next is drawn
     this.S = this.mode === 'course' ? newCourse(this.course) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
@@ -814,6 +816,9 @@ export default class Slalom {
     sound.progress(progress(S));
     // while the finish card is up: Retry's and Next's start pictures and Next's medal times,
     // worked out between frames so either opens at once (slalomwork.js)
+    // how sharply the next run is drawn, judged from this one's frames: fitted now, so the
+    // pictures below are painted at the sharpness they'll be drawn at
+    if (sharpSettle()) this.fit();
     if (S.mode === 'course' && !S.practice) {
       const view = { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, scr = this.h / this.unit;
       const plan = n => {
@@ -951,7 +956,7 @@ export default class Slalom {
   fit() {
     const W = this.stage.clientWidth, H = this.stage.clientHeight;
     if (!W || !H) return;
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = sharpness();   // the screen's own, or 2× on a phone whose runs came late (slalomsharp.js)
     this.w = Math.min(W, 540);
     this.h = H;
     this.unit = this.w / WIDE;
@@ -1028,7 +1033,7 @@ export default class Slalom {
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
-    if (!this.loop.held) afterFrame(performance.now() - t0);
+    if (!this.loop.held) { afterFrame(performance.now() - t0); sharpFrame(t0); } else sharpPause();
   }
 
   // ----- hint, menu, keys -----
