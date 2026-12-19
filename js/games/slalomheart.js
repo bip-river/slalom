@@ -60,7 +60,7 @@ export const HEART_V1 = {
 };
 // (Jack's picks, round 3, 2026-12-18: her arctic fox, its trust, its story, the season's last run)
 export const HEART_READ = (() => { const o = copy(HEART_V1); o.pal.on = true; o.finale.on = true; return o; })();
-export const HEART = copy(HEART_V1);
+export const HEART = copy(HEART_READ);   // (on from 0.37.0: Jack, 2026-12-18)
 export const setHeart = o => { for (const k of Object.keys(o || {})) if (HEART[k]) Object.assign(HEART[k], o[k]); return HEART; };
 export const resetHeart = (to = HEART_V1) => { for (const k of Object.keys(HEART)) HEART[k] = copy(to[k]); return HEART; };
 
