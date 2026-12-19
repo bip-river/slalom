@@ -2,6 +2,8 @@
 // Drawn from slalomart.js; each one only when its dial is on.
 import { layer, SNOW, LIFE, FLAG, BLOW } from './slalompaper.js';
 import * as K from './slalomkit.js';
+import { RACE } from './slalomflow.js';
+export { RACE };
 
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -116,7 +118,13 @@ export function drawStart(g, u, sx, sy, x, S, t, font, colors) {
   g.strokeStyle = 'rgba(255,250,240,.9)'; g.lineWidth = 0.25 * u;
   g.beginPath(); g.moveTo(L, bt + 0.2 * u); g.lineTo(R, bt + 0.2 * u); g.stroke();
   g.fillStyle = '#fbf6e8'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('START', X, (bt + bb) / 2 + 0.2 * u);
+  // (FLOW.look 'race': the course's own name on the banner, a size smaller at a time until it fits)
+  const word = RACE.start ? RACE.start.name.toUpperCase() : 'START';
+  if (RACE.start) { let px = 2.1 * u; g.font = font.replace(/[\d.]+px/, px + 'px'); while (g.measureText(word).width > R - L - 2 * u && px > 1.2 * u) { px -= 0.1 * u; g.font = font.replace(/[\d.]+px/, px + 'px'); } }
+  g.fillText(word, X, (bt + bb) / 2 + 0.2 * u);
+  g.font = font;
+  // the board by the start house: your goal here (and what kind of run it is)
+  if (RACE.start && RACE.start.lines.length) drawBoard(g, u, R + 19 * u, sy(-3), RACE.start.lines.map((t, i) => ({ text: t, size: i ? 1.9 : 2.4, color: i ? '#cfe0f2' : '#ffd54a' })), { w: 30, t });
   // the timing wand: a post on her left and a bar across at her shins, pushed open down the hill
   // as she goes out, swinging back shut behind her
   const y = S.started ? S.y : 0;
@@ -267,4 +275,49 @@ export function drawClouds(g, w, h, u, S, top, bottom, sx, sy, t, every, wx) {
       g.fillStyle = gr; g.fillRect(sx(lx) - r * u, sy(ly) - r * u, 2 * r * u, 2 * r * u);
     }
   }
+}
+
+// FLOW.look 'race' (slalomflow.js): a board on two posts, standing on the snow, dark with bright
+// words, like a race's timing board. x, y: screen point of its foot, centered; lines: [{ text,
+// size (in hill units), color }]; o: { w (hill units), medal (1-4 or 5 the fastest line), pop
+// (0 to 1: how far the medal has popped in) }.
+const MEDAL_FILL = { 1: ['#e7b48a', '#a8683a'], 2: ['#f3f5f7', '#9aa3ab'], 3: ['#ffe28a', '#c99a1e'], 4: ['#e9f6ff', '#7fb5d8'], 5: ['#ffb4a8', '#c8322a'] };
+export function drawBoard(g, u, x, y, lines, o = {}) {
+  const pad = 1.6 * u, gap = 0.7 * u;
+  const hs = lines.map(l => l.size * u);
+  const medal = o.medal ? 9 * u : 0;
+  const H = pad * 2 + hs.reduce((a, b) => a + b, 0) + gap * (lines.length - 1);
+  const W = (o.w || 34) * u, L = x - W / 2, T = y - 3.2 * u - Math.max(H, medal + 2 * pad);
+  const bh = Math.max(H, medal + 2 * pad);
+  // two legs, set in the snow
+  for (const px of [L + 3 * u, L + W - 3 * u]) {
+    g.save(); g.translate(px, y); g.scale(u, u); K.seat(g, 1, px, 1); K.post(g, 0, 0.2, -3.4, 0.7, [70, 96, 130], [22, 38, 58]); g.restore();
+  }
+  g.save(); g.shadowColor = 'rgba(20,40,70,.32)'; g.shadowOffsetX = 1.1 * u; g.shadowOffsetY = 1.8 * u; g.shadowBlur = 1.2 * u;
+  g.fillStyle = '#16263a'; if (g.roundRect) { g.beginPath(); g.roundRect(L, T, W, bh, 0.9 * u); g.fill(); } else g.fillRect(L, T, W, bh); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 0.25 * u; g.strokeRect(L + 0.5 * u, T + 0.5 * u, W - u, bh - u);
+  K.snowEdge(g, L, L + W, T, 0.5 * u, Math.round(x));
+  let cx = x;
+  if (medal) {
+    const p = o.pop == null ? 1 : o.pop, mx = L + pad + medal / 2, my = T + bh / 2;
+    const k = p < 1 ? 1 + 0.6 * Math.sin(Math.PI * p) * (1 - p) : 1, r = medal / 2 * Math.min(1, p * 1.6) * k;
+    if (r > 0.2) {
+      const [a, b] = MEDAL_FILL[o.medal] || MEDAL_FILL[1], gr = g.createRadialGradient(mx - r * 0.3, my - r * 0.35, r * 0.1, mx, my, r);
+      gr.addColorStop(0, a); gr.addColorStop(1, b);
+      g.fillStyle = gr; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.25 * u; g.stroke();
+    }
+    cx = x + (pad + medal) / 2;
+  }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  let ty = T + (bh - H) / 2 + pad;
+  const room = W - 2 * pad - (medal ? medal + pad : 0);
+  lines.forEach((l, i) => {
+    let px = hs[i];
+    g.font = `${l.weight || 700} ${px}px Jost, system-ui, sans-serif`;
+    while (g.measureText(l.text).width > room && px > 0.9 * u) { px -= 0.1 * u; g.font = `${l.weight || 700} ${px}px Jost, system-ui, sans-serif`; }
+    g.fillStyle = l.color || '#fff';
+    g.fillText(l.text, cx, ty + (hs[i] - px) / 2);
+    ty += hs[i] + gap;
+  });
 }

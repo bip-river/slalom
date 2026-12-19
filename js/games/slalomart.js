@@ -1290,6 +1290,11 @@ export function drawScene(g, view, S, o) {
     const y = sy(S.finish);
     if (REAL.crowd.on && S.mode !== 'open') RA.drawCrowd(g, u, sx, sy, S.finish, S, S.time || 0, REAL.crowd.level);
     K.drawFinish(g, u, sx, y, S.time, `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
+    // FLOW.look 'race': the finish scoreboard below the line, where she stops
+    if (RA.RACE.fin && S.mode !== 'open') {
+      const F = RA.RACE.fin, now = typeof performance !== 'undefined' ? performance.now() : 0;
+      RA.drawBoard(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
+    }
   }
 
   // cornices are ground: drawn under everything standing on the snow, so a skier flying

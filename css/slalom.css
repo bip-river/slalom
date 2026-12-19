@@ -316,3 +316,42 @@ button.sl-sp-part:active { background: #c8322a18; }
   .sl-sp-part small { color: #ff7a6e; }
   .sl-ldisc.m5 { background: linear-gradient(135deg, #2d5f86 38%, #f7f9fb 38% 50%, #ff7a6e 50% 62%, #2d5f86 62%); }
 }
+
+/* FLOW 'hud' (slalomflow.js): words over the slope in place of the start and finish cards. The
+   layer takes no touch (a touch on the snow starts or goes on), only its pills and the time do.
+   Above the iPhone vibration layer (.hx-drag, z 50), as every control over the slope must be. */
+.sl-hud { position: absolute; inset: 0; z-index: 61; pointer-events: none; display: flex; flex-direction: column; align-items: center; font-family: inherit; }
+.sl-hud-cue { margin-top: 10px; max-width: calc(100% - 96px); padding: 7px 14px; border-radius: 999px; background: #10263ae0; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; box-shadow: 0 3px 12px #0b1d3340; opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s; }
+.sl-hud-cue.on { opacity: 1; transform: none; }
+.sl-hud-mid { margin-top: 18%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 18px; text-align: center; color: #10263a; text-shadow: 0 0 10px #fff, 0 0 3px #fff, 0 0 18px #ffffffb0; opacity: 0; transition: opacity .3s; }
+.sl-hud.on .sl-hud-mid { opacity: 1; }
+html.sl-night .sl-hud-mid { color: #f4f7fb; text-shadow: 0 0 10px #0b1d33, 0 0 3px #0b1d33, 0 0 18px #0b1d33b0; }
+.sl-hud-name { font-size: 30px; font-weight: 700; letter-spacing: .01em; line-height: 1.1; }
+.sl-hud-goal { font-size: 18px; font-weight: 600; }
+.sl-hud-note { font-size: 16px; max-width: 300px; line-height: 1.3; }
+.sl-hud-how { margin-top: 10px; font-size: 15px; font-weight: 600; color: #c8322a; animation: sl-hud-breathe 2.4s ease-in-out infinite; }
+html.sl-night .sl-hud-how { color: #ff8a80; }
+@keyframes sl-hud-breathe { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .sl-hud-how { animation: none; } }
+.sl-hud-head { font-size: 22px; font-weight: 700; }
+.sl-hud-time { pointer-events: auto; font: inherit; font-size: 54px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.01em; color: inherit; background: none; border: 0; padding: 2px 6px; -webkit-tap-highlight-color: transparent; }
+button.sl-hud-time { cursor: pointer; text-decoration: underline dotted #10263a55; text-underline-offset: 8px; text-decoration-thickness: 2px; }
+.sl-hud-vs { font-size: 17px; font-weight: 600; }
+.sl-hud-vs.up { color: #1f7a45; }
+html.sl-night .sl-hud-vs.up { color: #7fe0a5; }
+.sl-hud-next { margin-top: 6px; font-size: 16px; max-width: 320px; line-height: 1.3; }
+.sl-hud-medal .sl-ldisc { display: block; width: 56px; height: 56px; animation: sl-hud-pop .6s cubic-bezier(.2, 1.6, .4, 1) both; box-shadow: 0 4px 14px #0b1d3340, inset 0 -3px 0 #0003; }
+@keyframes sl-hud-pop { from { transform: scale(.2); opacity: 0; } }
+.sl-hud-pills { margin-top: auto; margin-bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 12px; }
+.sl-hud-pill { pointer-events: auto; min-height: 46px; padding: 0 18px; border-radius: 999px; border: 0; font: inherit; font-size: 16px; font-weight: 700; background: #fff; color: #10263a; box-shadow: 0 3px 12px #0b1d3333, 0 0 0 1px #10263a22; -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: sl-hud-up .3s calc(var(--i, 0) * 60ms) both; }
+.sl-hud-pill.primary { background: #c8322a; color: #fff; box-shadow: 0 3px 12px #c8322a55; }
+.sl-hud-pill.quiet { background: #ffffffd8; font-weight: 600; }
+@keyframes sl-hud-up { from { transform: translateY(14px); opacity: 0; } }
+.sl-hud.race .sl-hud-mid { margin-top: auto; margin-bottom: 10px; }
+.sl-hud.race.start .sl-hud-mid { margin-bottom: 24px; }
+.sl-hud.race .sl-hud-how { margin-top: 0; }
+/* the cue as a trail sign: yellow plate, black words, a caution diamond */
+.sl-hud-cue { background: #f6c62e; color: #1b1b1b; box-shadow: 0 3px 12px #0b1d3340, inset 0 0 0 2px #1b1b1b; display: flex; align-items: center; gap: 8px; }
+.sl-hud-cue::before { content: ""; flex: none; width: 12px; height: 12px; background: #1b1b1b; transform: rotate(45deg); }
+.sl-hud-cue.slow { font-size: 17px; padding: 10px 16px; }
+.sl-hud.race .sl-hud-pills { margin-top: 0; }

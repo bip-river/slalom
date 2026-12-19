@@ -37,6 +37,7 @@ import { LIFE, breathHard, stopOf, stopAt, stopCard, setFalling } from './slalom
 export { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowKind, snowAmount, gustNow, snowCount, breathPuffs, FALLING, setFalling, stopOf, stopAt, stopCard } from './slalomlife.js';
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
+import { FLOW, RACE, cueOf, makeHud, readSecs } from './slalomflow.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
@@ -127,6 +128,10 @@ const TOOL_FACE = {
 };
 const PRAC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>';
 
+// FLOW.teach 'slow': the run slows to `to` of full speed, easing in over `in` s and out over `out` s
+const SLOW = { in: 0.3, out: 0.7, get to() { return FLOW.slowTo; } };
+// FLOW.look 'race': how far below the finish line the scoreboard stands, in hill units
+const RACE_DOWN = 72;
 // REMIX: the start picture gives up this much height to Course | Remix, so the card still fits
 const REMIX_ROOM = 46;
 
@@ -137,6 +142,44 @@ const OPEN_MODES = [
 ];
 // TIDY.open 'short' (Jack's 1a, 2026-12-18: the Open hill card was too busy): one short line a tile
 const OPEN_SHORT = { false: n => `${n === 3 ? 'Three' : n} misses or falls end it.`, true: () => 'No score, no end.' };
+
+// What's just ahead, in words: what the next gate asks of you (Hint's words; FLOW's cues too)
+export function aheadWords(S) {
+  const g = S.gates[S.next], after = S.gates[S.next + 1];
+  const between = o => o.y > S.y && g && o.y < g.y;
+  const patch = (S.patches || []).find(p => between(p) && p.kind !== 'berm');
+  let say;
+  if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
+  else if (g.kind === 'closed') say = `A sideways gate: its flags stand one above the other. Cross between them from ${g.in.x < g.x ? 'left to right' : 'right to left'}, then swing back for the next.`;
+  else if ((S.gusts || []).some(b => b.y1 > S.y && b.y0 < g.y)) { const b = S.gusts.find(q => q.y1 > S.y && q.y0 < g.y); say = `A squall: the blowing snow ahead is a gust that pushes you ${b.dir > 0 ? 'right' : 'left'}. Aim into the wind, a little ${b.dir > 0 ? 'left' : 'right'} of the gate, and keep steering until it passes.`; }
+  else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
+  else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = SKIM.grip < 1 ? 'A pond: on the water your skis keep going the way they were, so be on your line to the gate before you reach it. Come in slow and you sink.' : 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
+  else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
+  else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
+  else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
+  else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
+  else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
+  else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';
+  else if ((S.cornices || []).some(c => !c.used && between(c))) say = 'A cornice is coming. You fly wherever you cross it, so point at the next gate before the edge.';
+  else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.';
+  else if (g.alt2) say = 'A three-way fork. The narrow middle way is quickest; the wider ones are safer.';
+  else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
+  else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
+  else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
+  else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.';
+  else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
+  else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
+  else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
+  else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
+  else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
+  else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS_MORE.chop < 1 ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Cut inside it and you skid through chopped snow.' : BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
+  else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
+  else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its flag points to. Stay close to it.`;
+  else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
+  else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
+  else say = 'The next two gates line up. Go through the middle and keep your speed.';
+  return say;
+}
 
 export default class Slalom {
   constructor(ctx) {
@@ -178,10 +221,12 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); this.carded(false); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
+      onGo: () => { this.banner.hide(); if (this.hud) this.hud.clear(true); this.carded(false); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
     goButton(this.banner.node);
+    this.hud = makeHud(this.wrap);    // FLOW: words over the slope in place of the cards
+    this.finTap = null;              // FLOW.finish 'hud': what a touch on the snow does after the finish
     tidyClasses();
 
     // PAUSE: a button at the top right of the slope while you ski (it keeps its touches: the
@@ -303,6 +348,14 @@ export default class Slalom {
 
   build() {
     const S = this.S;
+    this.finTap = null; this.cued = new Set(); this.cueAt = -1; this.slowT = null;
+    if (this.hud) this.hud.clear();
+    RACE.start = FLOW.start === 'hud' && FLOW.look === 'race' && S.mode !== 'open' && !S.practice ? (({ goal, note }) => ({ name: nameOf(S.mode, S.course, S.remix), lines: [goal, note].filter(Boolean) }))(this.startWords(S)) : null;
+    // FLOW.look 'race': the finish scoreboard shows the course and your best until you cross
+    RACE.fin = FLOW.finish === 'hud' && FLOW.look === 'race' && timed(S) && !S.practice ? { down: RACE_DOWN, lines: [
+      { text: nameOf(S.mode, S.course, S.remix).toUpperCase(), size: 2.6, color: '#ffd54a' },
+      { text: statsOf(S.mode, S.course, S.remix).bestTime != null ? `BEST ${fmtRun(statsOf(S.mode, S.course, S.remix).bestTime)}` : 'NO TIME YET', size: 3.4, color: '#ffffff' },
+    ] } : null;
     this.trail = [];
     this.lineTo = 0;
     this.hintSay = null;
@@ -379,7 +432,10 @@ export default class Slalom {
 
   showBanner() {
     const S = this.S;
-    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); this.carded(false); this.hintState(); return; }
+    if (!S || S.ended || !this.loop.held || this.mapEl) { this.banner.hide(); if (!(S && S.ended) || this.mapEl) this.hud.clear(); this.carded(false); this.hintState(); return; }
+    // FLOW.start 'hud': no start card; the course's name, your goal and what to do sit over the slope
+    if (!S.started && !S.practice && FLOW.start === 'hud') { this.banner.hide(); this.carded(false); this.hudStart(S); this.hintState(); return; }
+    this.hud.clear();
     if (S.started && this.hintSay) this.banner.show('Hint', this.hintSay);
     else if (S.started) this.banner.show('Paused', tell('paused'));
     else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
@@ -388,6 +444,61 @@ export default class Slalom {
     this.banner.node.classList.toggle('sl-hintcard', !!(S.started && this.hintSay));
     this.carded(!S.started);
     this.hintState();
+  }
+  // FLOW.start 'hud': before a run, over the slope: the name, the one thing to aim for, a word on
+  // what kind of run it is when that isn't plain (Today's course, a remix, the Open hill), and how
+  // to start. Nothing to tap: a touch anywhere on the snow starts the run.
+  hudStart(S) {
+    const { goal, note, first } = this.startWords(S);
+    const how = first ? 'Touch the snow and slide your thumb to steer' : 'Touch the snow to ski';
+    // FLOW.look 'race': the name on the start banner, the goal on the board by the start house
+    if (FLOW.look === 'race' && S.mode !== 'open') {
+      RACE.start = { name: nameOf(S.mode, S.course, S.remix), lines: [goal, note].filter(Boolean) };
+      this.hud.start({ name: '', goal: '', note: '', how, race: true });
+      this.draw(0);
+      return;
+    }
+    this.hud.start({ name: nameOf(S.mode, S.course, S.remix), goal, note, how });
+  }
+  startWords(S) {
+    const s = statsOf(S.mode, S.course, S.remix);
+    let note = '';
+    if (S.mode === 'daily') note = this.intro(S).replace(/ Best [^.]*\.?$/, '');
+    else if (S.remix) note = remixWords(S.course);
+    else if (S.mode === 'open') note = S.free ? 'Free ride: no score, no end' : `Scored: ${OPEN_SHORT.false(CHANCES).toLowerCase().replace(/\.$/, '')}`;
+    const goal = S.mode === 'open' ? (s.bestScore ? `Your best: ${fmtNum(s.bestScore)} gates` : '') : this.goalLine(S, s);
+    return { goal, note, first: !(s.played > 0) };
+  }
+  // FLOW.teach 'slow': how fast the run goes while a first-time cue is read (1: full speed). It
+  // eases down to SLOW.to in SLOW.in s, holds while the words are read, then eases back.
+  slowNow() {
+    const w = this.slowT;
+    if (!w) return 1;
+    const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    if (t < w.until) return Math.max(SLOW.to, 1 - (1 - SLOW.to) * Math.min(1, (t - w.from) / SLOW.in));
+    const k = (t - w.until) / SLOW.out;
+    if (k >= 1) { this.slowT = null; return 1; }
+    return SLOW.to + (1 - SLOW.to) * k * k * (3 - 2 * k);
+  }
+  // FLOW.cue 'ahead': a short line under the top bar just before something that needs knowing,
+  // each kind once a run, on a course you haven't finished FLOW.cueRuns times yet
+  cueCheck(S) {
+    if (S.time - (this.cueAt ?? -1) < 0.25 && S.time >= (this.cueAt ?? -1)) return;
+    this.cueAt = S.time;
+    if (S.mode === 'course' && (statsOf(S.mode, S.course, S.remix).won || 0) >= FLOW.cueRuns) return;
+    let c = cueOf(aheadWords(S));
+    if (!c || this.cued.has(c.split(':')[0])) return;
+    if (S.mirror) c = c.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));
+    const kind = c.split(':')[0];
+    this.cued.add(kind);
+    // FLOW.teach 'slow': the first time ever you meet this kind of thing, the run slows to read it
+    const taught = store.get('flow:taught', []);
+    if (FLOW.teach === 'slow' && !taught.includes(kind)) {
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, secs = readSecs(c);
+      this.slowT = { from: now, until: now + secs };
+      store.set('flow:taught', [...taught, kind]);
+      this.hud.cue(c, secs + SLOW.out, true);
+    } else this.hud.cue(c);
   }
   // TIDY.bar / TIDY.tools: while a start card is up, the top bar's zeros and the bottom's Retry and
   // Hint (which do nothing there) step back (css/theme.css html.sl-carded)
@@ -662,6 +773,7 @@ export default class Slalom {
   down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const S = this.S;
+    if (S && S.ended && this.finTap && !this.dead) { this.finTap(); return; }   // FLOW.finish 'hud'
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
     this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0, c0: S.carry || 0 };
@@ -686,11 +798,13 @@ export default class Slalom {
   tick(dt) {
     const S = this.S;
     dt *= S.assist || 1;           // ASSIST: a slower game, on its own clock
+    if (this.slowT) dt *= this.slowNow();   // FLOW.teach: slowed while a first cue is read
     if (this.keys && !(S.air > 0)) steer(S, S.tx + (S.mirror ? -1 : 1) * this.keys * 95 * dt);
     else if (this.drag && STEER.mode === 'hold' && !S.hold) steer(S, S.x + this.drag.off * STEER.gain);
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0, aloft = S.air > 0;
     const events = step(S, dt);
+    if (FLOW.cue === 'ahead' && !S.ended) this.cueCheck(S);
     const flying = S.air > 0;
     // How fast, four times a second: the music follows the speed (and a run counts as playing).
     if (!(S.time - this.flowAt < 0.25 && S.time >= this.flowAt)) { this.flowAt = S.time; sound.flow(flowOf(S.speed)); music.speed(S.down > 0 ? 0 : S.speed); }
@@ -1032,7 +1146,7 @@ export default class Slalom {
         if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
         if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
         const node = el('div', { class: 'sl-finish' }, ...bits);
-        this.shell.dialog({
+        const card = {
           title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
@@ -1051,7 +1165,49 @@ export default class Slalom {
             ...(gap != null ? [{ label: courseName(gap), primary: true, onTap: () => this.setRun('course', gap) }] : []),
             ...(toOpen ? [{ label: 'Open hill', primary: true, onTap: () => this.setRun('open') }] : []),
           ],
-        });
+        };
+        // FLOW.finish 'hud': no card. Over the slope: one line of news, the time, how it stands to
+        // your best, what's next, and pills; a touch on the snow does what FLOW.after says
+        if (FLOW.finish === 'hud') {
+          const d = before == null ? null : Math.round((tNow - before) * 100) / 100;
+          const won = rec.medal > 0 ? (MEDALS[have] === 'Diamond' ? 'Diamond' : MEDALS[have].toLowerCase()) : '';
+          const head = beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : won ? `You won ${won}!` : opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : remixNew ? 'Its remix is open!' : rec.challenge ? 'Challenge done!' : rec.best && before != null ? 'New best!' : before == null ? 'First run done!' : clean ? 'Every gate, no falls!' : '';
+          const news = opened && !/open!$/.test(head) ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '';
+          const again = { label: '↺ Again', onTap: () => this.newRun() };
+          const fwd = more ? { label: `Next: ${courseName(after)} ›`, onTap: () => this.setRun('course', after) } : gap != null ? { label: `${courseName(gap)} ›`, onTap: () => this.setRun('course', gap) } : toOpen ? { label: 'Open hill ›', onTap: () => this.setRun('open') } : null;
+          const wonNew = rec.medal > 0 || beatNow || before == null || !!opened;
+          const ahead = fwd && (FLOW.after === 'next' || (FLOW.after === 'smart' && (wonNew || gap != null || toOpen)));
+          const main = ahead ? fwd : again;
+          main.primary = true;
+          const list = [again, ...(fwd ? [fwd] : []), ...(remixNew ? [{ label: 'Remix', quiet: true, onTap: () => this.setRun('course', S.course, true) }] : []),
+            ...((S.missed || S.falls) && S.mode === 'course' ? [{ label: 'Practice', quiet: true, onTap: () => { const b = this.practiceLine(S, this.falls); if (b && b.click) b.click(); } }] : [])];
+          this.finTap = () => { this.finTap = null; main.onTap(); };
+          const vsText = d == null ? tell('firstHere') : d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best';
+          const showCard = () => { this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
+          if (FLOW.look === 'race' && RACE.fin) {
+            RACE.fin = { down: RACE_DOWN, medal: rec.medal > 0 ? have : beatNow ? 5 : 0, at: rec.medal > 0 || beatNow ? performance.now() : 0, lines: [
+              { text: (head || nameOf(S.mode, S.course, S.remix)).toUpperCase(), size: 3.2, color: '#ffd54a' },
+              { text: fmtRun(tNow), size: 8.4, color: '#ffffff' },
+              { text: vsText, size: 2.9, color: d != null && d < 0 ? '#7fe0a5' : '#cfe0f2', weight: 600 },
+              ...((news || stillShut || nextLine) ? [{ text: news || stillShut || nextLine, size: 2.6, color: '#cfe0f2', weight: 500 }] : []),
+            ] };
+            this.medalPop();
+            this.hud.finish({ race: true, how: main === again ? 'Touch the snow to go again' : `Touch the snow for ${main === fwd && more ? courseName(after) : fwd.label.replace(/ ›$/, '')}`,
+              list: [...list, ...(FLOW.details === 'tap' ? [{ label: 'Details', quiet: true, onTap: showCard }] : [])] });
+            return;
+          }
+          this.hud.finish({
+            time: fmtRun(tNow), medal: rec.medal > 0 ? have : 0, head,
+            vs: vsText,
+            vsCls: d == null ? '' : d < 0 ? 'up' : d > 0 ? 'down' : '',
+            next: news || stillShut || nextLine,
+            how: main === again ? 'Touch the snow to go again' : `Touch the snow for ${main === fwd && more ? courseName(after) : fwd.label.replace(/ ›$/, '')}`,
+            list,
+            onTime: FLOW.details === 'tap' ? showCard : null,
+          });
+          return;
+        }
+        this.shell.dialog(card);
         if (TIDY.fin === 'short') fitTitle(node);
         return;
       } else {
@@ -1062,6 +1218,17 @@ export default class Slalom {
           el('div', { class: 'sl-vs' + (rec.best ? ' up' : ''), text: was == null ? tell('openFirst') : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates` }));
         const bits = [big];
         if (rec.goals && rec.goals.length) { const c = CARD.chips(rec.goals.map(g => ({ text: g.text, done: g.done }))); c.classList.add('sl-marks'); bits.push(c); }
+        if (FLOW.finish === 'hud') {
+          const again = { label: '↺ Again', primary: true, onTap: () => this.newRun() };
+          this.finTap = () => { this.finTap = null; this.newRun(); };
+          this.hud.finish({
+            time: `${fmtNum(score)} gates`, head: rec.best && was != null ? 'New best!' : '',
+            vs: was == null ? tell('openFirst') : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates`, vsCls: rec.best ? 'up' : '',
+            next: rec.level ? 'All three goals done! New goals are set.' : `Most in a row: ${fmtNum(S.bestStreak)}`,
+            how: 'Touch the snow to go again', list: [again],
+          });
+          return;
+        }
         this.shell.dialog({
           title: rec.best ? 'New best!' : tell('runOver'),
           node: el('div', { class: 'sl-finish' }, ...bits), nodeFirst: true,
@@ -1073,6 +1240,13 @@ export default class Slalom {
         });
       }
     }, Math.max(900, stopCard(stop) * 1000));
+  }
+  // FLOW.look 'race': the scoreboard's medal pops in, drawn frame by frame for a moment
+  medalPop() {
+    if (typeof requestAnimationFrame !== 'function' || !RACE.fin || !RACE.fin.at) return;
+    const S = this.S, end = RACE.fin.at + 900;
+    const frame = () => { if (this.dead || this.S !== S) return; this.draw(0); if (performance.now() < end) requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
   }
   // Draws the hockey stop as it happens, then a moment of her standing, breathing hard.
   stopLoop(stop) {
@@ -1240,39 +1414,7 @@ export default class Slalom {
     if (quiet) { if (this.loop.held) this.draw(0); return; }   // the line only (a start, a slip, always on)
     if (S.started) S.helped = true;    // (HINTS.diamond: asked for help on this run)
     sound.play('select');
-    const g = S.gates[S.next], after = S.gates[S.next + 1];
-    const between = o => o.y > S.y && g && o.y < g.y;
-    const patch = (S.patches || []).find(p => between(p) && p.kind !== 'berm');
-    let say;
-    if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
-    else if (g.kind === 'closed') say = `A sideways gate: its flags stand one above the other. Cross between them from ${g.in.x < g.x ? 'left to right' : 'right to left'}, then swing back for the next.`;
-    else if ((S.gusts || []).some(b => b.y1 > S.y && b.y0 < g.y)) { const b = S.gusts.find(q => q.y1 > S.y && q.y0 < g.y); say = `A squall: the blowing snow ahead is a gust that pushes you ${b.dir > 0 ? 'right' : 'left'}. Aim into the wind, a little ${b.dir > 0 ? 'left' : 'right'} of the gate, and keep steering until it passes.`; }
-    else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
-    else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = SKIM.grip < 1 ? 'A pond: on the water your skis keep going the way they were, so be on your line to the gate before you reach it. Come in slow and you sink.' : 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
-    else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
-    else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
-    else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
-    else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
-    else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
-    else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';
-    else if ((S.cornices || []).some(c => !c.used && between(c))) say = 'A cornice is coming. You fly wherever you cross it, so point at the next gate before the edge.';
-    else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.';
-    else if (g.alt2) say = 'A three-way fork. The narrow middle way is quickest; the wider ones are safer.';
-    else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
-    else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
-    else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
-    else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.';
-    else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
-    else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
-    else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
-    else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
-    else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
-    else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS_MORE.chop < 1 ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Cut inside it and you skid through chopped snow.' : BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
-    else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
-    else if (g.kind === 'single') say = `Pass the next flag on its ${g.pass < 0 ? 'left' : 'right'}, the side its flag points to. Stay close to it.`;
-    else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
-    else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
-    else say = 'The next two gates line up. Go through the middle and keep your speed.';
+    let say = aheadWords(S);
     if (S.mirror) say = say.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));   // the hill as you see it
     // HINTS.button 'hold': the run holds, and the words sit on the card until you tap the snow
     if (hold && S.started) {

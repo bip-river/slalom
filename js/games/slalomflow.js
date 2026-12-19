@@ -1,0 +1,141 @@
+// FLOW (Jack, 2026-12-19): "I want to really strip down these screens or even eliminate them",
+// start screens too: "I want the player to be able to just play right upon opening the app and
+// for play to be fairly intuitive and where it isn't, it just tells you right on screen what to do
+// and what's coming up." Thread "Let Slalom players play right away".
+//
+// Heads-up: no start card and no finish card. Words sit over the slope and never take a touch:
+//   start   'card' | 'hud'    before a run: the start card, or the course's name, your goal and
+//                             "Touch the snow to ski" over the slope (a touch anywhere starts it)
+//   finish  'card' | 'hud'    after a run: the finish card, or the time, one line of news, what's
+//                             next, and a row of pills (Again, Next...) over the slope
+//   after   'same' | 'next' | 'smart'   what a touch on the snow does after the finish: the same
+//                             course again, the next course, or the next once you've won something
+//                             new there (a medal, a first finish, the fastest line), else again
+//   cue     'off' | 'ahead'   while you ski: a short line under the top bar just before something
+//                             that needs knowing (ice, a pond, a sideways gate...), once a run
+//   cueRuns  n                cues show on a course until you've finished it this many times
+//   details 'tap' | 'cut'     the finish card's details (medal ladder, each part, best possible):
+//                             a tap on the time (or Details) opens them, or not at all
+//   look    'hud' | 'race'    hud: the words float over the slope; race (Jack's 1, 2026-12-19: "race
+//                             day ... but heads up for certain things, like teaching"): they're on
+//                             the hill: the course's name on the start banner, your goal on a board
+//                             by the start house, a scoreboard at the finish (RACE). Only teaching
+//                             and the pills float.
+//   teach   'off' | 'slow'    the first time you meet each kind of thing, the run slows while its
+//                             cue is up, for as long as it takes to read (Jack's 3b)
+//   slowTo  0.3               how fast the run goes then (a share of full speed)
+// FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
+import { el } from '../core/util.js';
+
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3 };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'smart', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.3 };
+// RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
+//   start { name, lines }  the start banner's words and the board by the start house
+//   fin   { lines, medal, at, before }  the finish scoreboard: before the finish, the course and your
+//         best; after, your time, how it stands, the medal (popping in from `at`, ms)
+export const RACE = { start: null, fin: null };
+// how long a cue takes to read, in seconds (FLOW.teach)
+export const readSecs = text => 1.4 + 0.3 * String(text).split(/\s+/).length;
+export const FLOW = { ...FLOW_V1 };
+export function setFlow(o = {}) { for (const k of Object.keys(o)) if (k in FLOW_V1) FLOW[k] = o[k]; }
+
+// Hint's words for what's ahead (aheadWords in slalom.js) cut to a cue a skier can read at speed.
+// Plain gates (two in line, close together, which flag to pass near) get none: that's skiing.
+const CUES = [
+  [/^A sideways gate/, () => 'Sideways gate: cross between the flags'],
+  [/^A squall/, s => `Gust ahead: aim ${/pushes you right/.test(s) ? 'left' : 'right'} into it`],
+  [/far across the hill/, () => 'Far gate: start turning early'],
+  [/^A pond/, s => (/be on your line/.test(s) ? 'Pond: be on your line before the water' : 'Pond: finish turning before the water')],
+  [/^Slush/, () => 'Slush: steer smooth and round'],
+  [/^A flat/, () => 'Flat: flick left, right, left to skate'],
+  [/^The wall/, () => 'Steep wall: turn early'],
+  [/off-camber/, () => 'Sidehill: come in high, turn early'],
+  [/^A creek/, () => 'Creek: cross on the narrow bridge'],
+  [/^Line up with the ramp/, () => 'Ramp: line up before it'],
+  [/^A cornice/, () => 'Cornice: point at the next gate'],
+  [/^A ridge/, () => 'Ridge: stay in the middle'],
+  [/three-way fork/, () => 'Fork: the middle way is quickest'],
+  [/lift tower/, () => 'Lift tower: swing wide'],
+  [/^On the ice/, () => 'Ice: start each turn early'],
+  [/deep snow/, () => 'Deep snow: go around it'],
+  [/ramp is angled/, () => 'Angled ramp: come in the way it points'],
+  [/straight at the ramp/, () => 'Ramp: go straight at it'],
+  [/crest/, s => `Crest: drift ${/on the left/.test(s) ? 'left' : 'right'} before the top`],
+  [/narrow lane/, () => 'Narrow lane: steer gently'],
+  [/^Moguls/, () => 'Moguls: turn in the dips'],
+  [/split by trees/, () => 'Split gate: the narrow side is quicker'],
+  [/bank/, () => 'Bank: swing wide and ride it'],
+  [/^Pass the next flag on its/, s => `One flag: pass on its ${/on its left/.test(s) ? 'left' : 'right'}`],
+];
+export function cueOf(words) {
+  if (!words) return null;
+  for (const [re, f] of CUES) if (re.test(words)) return f(words);
+  return null;
+}
+
+// The heads-up layer over the slope. It never takes a touch, except its pills.
+export function makeHud(parent) {
+  const root = el('div', { class: 'sl-hud', 'aria-live': 'polite' });
+  const cue = el('div', { class: 'sl-hud-cue' });
+  const mid = el('div', { class: 'sl-hud-mid' });
+  const pills = el('div', { class: 'sl-hud-pills' });
+  root.append(cue, mid, pills);
+  parent.append(root);
+  let cueT = 0;
+  const pill = (p, i) => {
+    const b = el('button', { type: 'button', class: 'sl-hud-pill' + (p.primary ? ' primary' : '') + (p.quiet ? ' quiet' : '') }, p.label);
+    // (the pill keeps its touch: the snow around it does what `after` says)
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) b.addEventListener(t, e => e.stopPropagation(), { passive: true });
+    b.addEventListener('click', () => p.onTap());
+    b.style.setProperty('--i', i);
+    return b;
+  };
+  return {
+    root,
+    // before a run: name big, your goal, what to do
+    start({ name, goal, note, how, race }) {
+      root.className = 'sl-hud on start' + (race ? ' race' : '');
+      const bits = name ? [el('div', { class: 'sl-hud-name', text: name })] : [];
+      if (goal) bits.push(el('div', { class: 'sl-hud-goal', text: goal }));
+      if (note) bits.push(el('div', { class: 'sl-hud-note', text: note }));
+      bits.push(el('div', { class: 'sl-hud-how', text: how || 'Touch the snow to ski' }));
+      mid.replaceChildren(...bits);
+      pills.replaceChildren();
+    },
+    // after a run: the time, how it stands, the news, what's next, the pills
+    finish({ time, vs, vsCls, medal, head, next, how, list, onTime, race }) {
+      root.className = 'sl-hud on finish' + (race ? ' race' : '');
+      if (race) { mid.replaceChildren(el('div', { class: 'sl-hud-how', text: how })); pills.replaceChildren(...list.map(pill)); return; }
+      const t = el(onTime ? 'button' : 'div', { class: 'sl-hud-time', text: time });
+      if (onTime) {
+        t.type = 'button';
+        t.setAttribute('aria-label', `${time}. Details`);
+        for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) t.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+        t.addEventListener('click', onTime);
+      }
+      const bits = [];
+      if (medal) bits.push(el('div', { class: 'sl-hud-medal' }, el('span', { class: 'sl-ldisc m' + medal })));
+      if (head) bits.push(el('div', { class: 'sl-hud-head', text: head }));
+      bits.push(t);
+      if (vs) bits.push(el('div', { class: 'sl-hud-vs ' + (vsCls || ''), text: vs }));
+      if (next) bits.push(el('div', { class: 'sl-hud-next', text: next }));
+      if (how) bits.push(el('div', { class: 'sl-hud-how', text: how }));
+      mid.replaceChildren(...bits);
+      pills.replaceChildren(...list.map(pill));
+    },
+    cue(text, secs = 2.8, slow = false) {
+      clearTimeout(cueT);
+      cue.textContent = text;
+      cue.classList.toggle('slow', slow);
+      cue.classList.remove('on'); void cue.offsetWidth; cue.classList.add('on');
+      cueT = setTimeout(() => cue.classList.remove('on'), secs * 1000);
+    },
+    clear(keepCue = false) {
+      root.className = 'sl-hud';
+      mid.replaceChildren();
+      pills.replaceChildren();
+      if (!keepCue) { clearTimeout(cueT); cue.classList.remove('on'); }
+    },
+    get up() { return root.classList.contains('on'); },
+  };
+}
