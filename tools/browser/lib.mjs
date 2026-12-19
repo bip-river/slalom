@@ -40,6 +40,8 @@ async function cover(page) {
 export async function phone(browser, extra = {}) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], ...extra });
   // HAPTICS=switch runs a check the way an iPhone does, with the game area inside the tick label (js/core/haptics.js).
+  // the start and finish cards (FLOW_V1) unless FLOW=race: most checks were written for them; slalom-flow.mjs checks race day
+  if (process.env.FLOW !== 'race') await ctx.addInitScript(() => localStorage.setItem('slalom:dev:flow', JSON.stringify('cards')));
   if (process.env.HAPTICS) await ctx.addInitScript(m => localStorage.setItem('slalom:dev:haptics', JSON.stringify(m)), process.env.HAPTICS);
   const page = await ctx.newPage();
   await cover(page);
@@ -50,6 +52,7 @@ export async function phone(browser, extra = {}) {
 }
 export async function desktop(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  if (process.env.FLOW !== 'race') await ctx.addInitScript(() => localStorage.setItem('slalom:dev:flow', JSON.stringify('cards')));
   const page = await ctx.newPage();
   await cover(page);
   const errors = [];

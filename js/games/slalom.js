@@ -37,7 +37,7 @@ import { LIFE, breathHard, stopOf, stopAt, stopCard, setFalling } from './slalom
 export { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, setLife, lifeOn, WEATHERS, WEATHER_OF, weatherOf, snowKind, snowAmount, gustNow, snowCount, breathPuffs, FALLING, setFalling, stopOf, stopAt, stopCard } from './slalomlife.js';
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
-import { FLOW, RACE, cueOf, makeHud, readSecs } from './slalomflow.js';
+import { FLOW, FLOW_V1, RACE, cueOf, makeHud, readSecs, setFlow } from './slalomflow.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
@@ -226,6 +226,8 @@ export default class Slalom {
     this.banner = tapToGo(this.wrap, () => this.go());
     goButton(this.banner.node);
     this.hud = makeHud(this.wrap);    // FLOW: words over the slope in place of the cards
+    // (the browser checks of the start and finish cards ask for them: store 'dev:flow' = 'cards')
+    if (store.get('dev:flow') === 'cards') setFlow(FLOW_V1);
     this.finTap = null;              // FLOW.finish 'hud': what a touch on the snow does after the finish
     tidyClasses();
 

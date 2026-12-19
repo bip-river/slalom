@@ -1,7 +1,7 @@
 // Every browser check, one after another, with the app served on port 8080 (npm run serve).
 // Prints one line per check and exits 1 if any failed.
 import { spawnSync } from 'node:child_process';
-const CHECKS = ['app', 'frames', 'realtime', 'slalom', 'slalom-more', 'slalom-runs', 'slalom-mapopen', 'slalom-ideas', 'longslide', 'music'];
+const CHECKS = ['app', 'frames', 'realtime', 'slalom', 'slalom-more', 'slalom-runs', 'slalom-mapopen', 'slalom-flow', 'slalom-ideas', 'longslide', 'music'];
 let bad = 0;
 for (const c of CHECKS) {
   const t0 = Date.now();
