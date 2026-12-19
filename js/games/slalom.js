@@ -1424,7 +1424,8 @@ export default class Slalom {
               sub: head ? head.replace(/!$/, '') : '',
               rows: R ? R.rows : [],
               totals: [
-                { label: 'Time', sub: tSub, text: fmtRun(tNow), medal: rec.medal > 0 ? have : beatNow ? 5 : 0 },
+                // (the medal this run's time earns, new or not: Jack, 2026-12-19, "I'm not seeing a medal")
+                { label: 'Time', sub: tSub, text: fmtRun(tNow), medal: beatNow ? 5 : medal(S, tNow) },
                 ...(ptsOn ? [{ label: 'Points', cls: 'pts', sub: ptsKept.best && ptsKept.was != null ? 'new best' : ptsKept.was == null ? '' : `your best ${fmtNum(pBest)}`, text: fmtNum(R ? R.total : PT.final) }] : []),
                 // (FLOW.season: the season's total, and what this run added to it)
                 ...(ptsOn && FLOW.season !== 'off' && S.mode !== 'daily' ? [{ label: 'Season', cls: 'sea', sub: ptsKept.best ? `+${fmtNum(PT.final - (ptsKept.was || 0))} this run` : '', text: fmtNum(this.seasonSum()) }] : []),
