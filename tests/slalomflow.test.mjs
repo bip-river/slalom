@@ -7,7 +7,7 @@ import { FLOW, FLOW_V1, FLOW_HUD, cueOf, readSecs } from '../js/games/slalomflow
 test('flow: Jack\'s picks are the default', () => {
   assert.deepEqual({ ...FLOW }, { ...FLOW_HUD });
   assert.equal(FLOW.start, 'hud'); assert.equal(FLOW.finish, 'hud');
-  assert.equal(FLOW.look, 'race'); assert.equal(FLOW.after, 'none'); assert.equal(FLOW.coach, true);
+  assert.equal(FLOW.look, 'race'); assert.equal(FLOW.after, 'none'); assert.equal(FLOW.coach, true); assert.equal(FLOW.chrome, 'full'); assert.equal(FLOW_V1.chrome, 'bars');
   assert.equal(FLOW.teach, 'slow'); assert.equal(FLOW.slowTo, 0.15);
   assert.equal(FLOW.details, 'tap');
   assert.equal(FLOW_V1.start, 'card');   // the game as it was stays one switch away

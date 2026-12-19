@@ -41,6 +41,35 @@ const cue = await G(() => ({ text: document.querySelector('.sl-hud-cue.on')?.tex
 ok(/^Ice: /.test(cue.text) && cue.slow, 'a trail sign before the ice, the run slowed: ' + JSON.stringify(cue));
 await page.screenshot({ path: `${SHOTS}/flow-cue.png` });
 
+// 3b. full screen (Jack, 2026-12-19): no bars, a see-through pause button, a clock while you ski,
+// small notes under it; pause opens the menu in tiers (no How to play or Strategy); Resume leaves
+// the thumb on the slope, and a touch goes on
+await page.waitForTimeout(400);
+// (a note waits while a sign is up, then shows under the clock)
+await G(() => window.slalom.game.say('Bonus gate!'));
+await page.waitForFunction(() => document.querySelector('.sl-ping'), null, { timeout: 8000 }).catch(() => {});
+const full = await G(() => {
+  const vis = s => { const n = document.querySelector(s); return !!n && !n.hidden && getComputedStyle(n).display !== 'none'; };
+  return { bar: vis('.bar'), status: vis('.status'), tools: vis('.tools'), pause: vis('.sl-pause'), clock: vis('.sl-clock') ? document.querySelector('.sl-clock').textContent : null, note: document.querySelector('.sl-ping')?.textContent };
+});
+ok(!full.bar && !full.status && !full.tools && full.pause && /^\d+:\d\d\.\d$/.test(full.clock) && full.note === 'Bonus gate!', 'the whole screen is the slope: a pause button, a clock, a note (after the sign): ' + JSON.stringify(full));
+await page.screenshot({ path: `${SHOTS}/flow-full.png` });
+await page.click('.sl-pause');
+await page.waitForTimeout(400);
+const menu = await G(() => ({
+  top: [...document.querySelectorAll('.menu-hand .menu-act > span')].map(n => n.textContent),
+  rows: [...document.querySelectorAll('.menu-wides .menu-name')].map(n => n.textContent),
+  more: !!document.querySelector('.menu-more-head'), held: window.slalom.game.loop.held,
+}));
+ok(menu.held && menu.top[0] === 'Resume' && menu.top.includes('Courses') && menu.more && !menu.rows.concat(menu.top).some(t => /How to play|Strategy/.test(t)) && menu.rows.includes('Settings'), 'pause opens the menu in tiers: ' + JSON.stringify(menu));
+await page.screenshot({ path: `${SHOTS}/flow-menu.png` });
+await page.click('.menu-act.primary');
+await page.waitForTimeout(400);
+const res = await G(() => ({ held: window.slalom.game.loop.held, thumb: !!document.querySelector('.sl-hud.on .sl-coach'), banner: !!document.querySelector('.rt-banner:not([hidden])') }));
+ok(res.held && res.thumb && !res.banner, 'Resume: no card, the thumb on the slope: ' + JSON.stringify(res));
+await page.mouse.move(195, 520); await page.mouse.down(); await page.mouse.move(200, 520); await page.mouse.up();
+ok(await G(() => !window.slalom.game.loop.held), 'a touch goes on');
+
 // 4. the finish: no card, the scoreboard, pills
 await page.waitForFunction(() => document.querySelector('.sl-hud.on.finish .sl-hud-pill'), null, { timeout: 60000 });
 await page.waitForTimeout(800);

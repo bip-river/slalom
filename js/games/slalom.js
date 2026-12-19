@@ -233,10 +233,19 @@ export default class Slalom {
 
     // PAUSE: a button at the top right of the slope while you ski (it keeps its touches: the
     // slope steers from any other)
-    const b = el('button', { class: 'sl-pause', type: 'button', 'aria-label': 'Pause', html: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg>' });
+    // FLOW.chrome 'full' (Jack, 2026-12-19): the only button on screen, always there, see-through:
+    // two bars while you ski, three lines otherwise; either way it opens the menu
+    const b = el('button', { class: 'sl-pause', type: 'button', 'aria-label': 'Pause', html: '<svg class="sl-pause-bars" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg><svg class="sl-pause-lines" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' });
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) b.addEventListener(t, e => e.stopPropagation(), { passive: true });
-    b.addEventListener('click', () => { if (!this.loop.held) this.loop.hold(); });
+    b.addEventListener('click', () => {
+      if (FLOW.chrome === 'full') { if (this.shell.menu && !this.mapEl) this.shell.menu(); return; }
+      if (!this.loop.held) this.loop.hold();
+    });
     this.wrap.append(b);
+    // and the clock, top left, while you ski (the Open hill: gates and chances)
+    this.clock = el('div', { class: 'sl-clock', 'aria-hidden': 'true' });
+    this.wrap.append(this.clock);
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-full', FLOW.chrome === 'full');
     this.wrap.addEventListener('pointerdown', e => this.down(e));
     this.wrap.addEventListener('pointermove', e => this.move(e));
     const up = e => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
@@ -298,6 +307,7 @@ export default class Slalom {
     this.ro.disconnect();
     window.removeEventListener('keyup', this.keyUp);
     if (this.mapKey) window.removeEventListener('keydown', this.mapKey);
+    if (typeof document !== 'undefined') document.documentElement.classList.remove('sl-full');
     this.wrap.remove();
   }
 
@@ -350,7 +360,7 @@ export default class Slalom {
 
   build() {
     const S = this.S;
-    this.finTap = null; this.cued = new Set(); this.cueAt = -1; this.slowT = null;
+    this.finTap = null; this.cued = new Set(); this.cueAt = -1; this.slowT = null; this.reach = null;
     if (this.hud) this.hud.clear();
     const race = FLOW.start === 'hud' && FLOW.look === 'race' && !S.practice;
     RACE.start = race && S.mode !== 'open' ? (({ goal, note }) => ({ name: nameOf(S.mode, S.course, S.remix), lines: [goal, note].filter(Boolean) }))(this.startWords(S)) : null;
@@ -442,6 +452,8 @@ export default class Slalom {
     if (!S.started && !S.practice && FLOW.start === 'hud') { this.banner.hide(); this.carded(false); this.hudStart(S); this.hintState(); return; }
     this.hud.clear();
     if (S.started && this.hintSay) this.banner.show('Hint', this.hintSay);
+    // FLOW.chrome 'full': paused, no card: the thumb sliding over the slope; a touch goes on, and steers
+    else if (S.started && FLOW.chrome === 'full') { this.banner.hide(); this.carded(false); this.hud.start({ race: true, coach: true }); this.clockShow(S); this.hintState(); return; }
     else if (S.started) this.banner.show('Paused', tell('paused'));
     else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
     else this.banner.show(nameOf(S.mode, S.course, S.remix), this.intro(), this.introMore());
@@ -882,14 +894,15 @@ export default class Slalom {
       if (e.quick) {
         const T = S.ticks || (S.ticks = []);
         T.push({ x: S.x, y: S.y, side: 0, at: S.time });
-        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.shell.toast('You found a quick line!');
+        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.say('You found a quick line!');
       }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
-        this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
+        if (FLOW.chrome === 'full') this.say(tell('sank'), 'lost');
+        else this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
       // the Open hill's wild things (slalomwildsound.js)
@@ -901,8 +914,8 @@ export default class Slalom {
       }
       if (e.visit) {
         wildSound(e.visit === 'moose' && e.elk ? 'elk' : e.visit);
-        if (e.visit === 'warm') this.shell.toast('A warm-up at the hut: one chance back!');
-        if (e.visit === 'bonus') this.shell.toast('Bonus gate!');
+        if (e.visit === 'warm') this.say('A warm-up at the hut: one chance back!');
+        if (e.visit === 'bonus') this.say('Bonus gate!');
       }
       if (e.finish || e.out) this.end();
     }
@@ -936,7 +949,7 @@ export default class Slalom {
     for (const g of this.goalsLeft.slice()) {
       if (!openGoalMet(S, g.id, L)) continue;
       this.goalsLeft = this.goalsLeft.filter(q => q !== g);
-      this.shell.toast(`Goal done: ${g.text.replace(/^./, c => c.toLowerCase())}!`);
+      this.say(`Goal done: ${g.text.replace(/^./, c => c.toLowerCase())}!`);
     }
   }
 
@@ -951,7 +964,46 @@ export default class Slalom {
     if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-night', darkOf(S));
     this.shownTenth = Math.round(S.time * 10);
     this.shell.status(this.status());
+    this.clockShow(S);
     this.hintState();
+  }
+
+  // FLOW.chrome 'full': the see-through clock at the top left, only while a run is under way.
+  // Courses: the time (a miss flashes +3 s in red). The Open hill: gates, and chances as dots.
+  clockShow(S = this.S) {
+    const c = this.clock;
+    if (!c) return;
+    const on = FLOW.chrome === 'full' && !!S && S.started && !S.ended && !this.mapEl;
+    c.hidden = !on;
+    if (!on) return;
+    const items = this.status();
+    const pick = timed(S) ? [items[1]] : S.free ? [items[1]] : [items[0], items[1]];
+    const txt = pick.map(i => i[1]).join('  ');
+    if (c.textContent !== txt) c.textContent = txt;
+    c.classList.toggle('sl-miss', pick.some(i => i[2] === 'sl-miss'));
+    this.reachCheck(S);
+  }
+  // Small see-through notes while you ski (Jack, 2026-12-19: "small and subtle out of the way
+  // on-screen see-through messages for certain actions/accomplishments during play"): under the
+  // clock, a couple of seconds each. Off the slope, or with the bars, the old toast.
+  say(text, tone = 'good') {
+    const S = this.S;
+    if (FLOW.chrome === 'full' && S && S.started && !S.ended) this.hud.note(text, tone);
+    else this.shell.toast(text);
+  }
+  // The medal you're racing for slipping away: a note once it's out of reach (too slow now, or a
+  // missed gate when it needs every gate, or a fall when it needs no falls), and what's still on.
+  reachCheck(S) {
+    if (FLOW.chrome !== 'full' || !timed(S) || S.practice || !S.started || S.ended) return;
+    const have = statsOf(S.mode, S.course, S.remix).medal || 0, top = Math.min(topMedal(), 4);
+    const ok = m => total(S) <= medalTime(S, m) && (m < CLEAN.gates || !S.missed) && (m < 4 || !S.falls);
+    if (this.reach == null) this.reach = have < top ? have + 1 : 0;
+    if (!this.reach || ok(this.reach)) return;
+    const lost = this.reach;
+    let alt = lost - 1;
+    while (alt > have && !ok(alt)) alt--;
+    this.reach = alt > have ? alt : 0;
+    this.hud.note(`${MEDALS[lost]} is out of reach` + (this.reach ? `. ${MEDALS[this.reach]} is still on.` : ''), 'lost');
   }
 
   // Hint points at the next gates, so it's off whenever a card or the map covers the slope
@@ -1621,6 +1673,7 @@ export default class Slalom {
 
   menu() {
     this.loop.hold();
+    if (FLOW.chrome === 'full') return this.tiers();
     return [
       { label: 'Courses', hint: nameOf(this.mode, this.course, this.S && this.S.remix), onTap: () => this.pickRun() },
       ...(this.mode === 'course' && nextCourse(this.course) != null ? [{ label: 'Next course', hint: courseName(nextCourse(this.course)), onTap: () => this.setRun('course', nextCourse(this.course)) }] : []),
@@ -1629,8 +1682,27 @@ export default class Slalom {
       ...(this.mode === 'open' ? [{ label: 'Open hill', seg: [[false, 'Scored'], [true, 'Free ride']].map(([free, name]) => ({ label: name, checked: () => freeOn() === free, onTap: () => this.setFree(free) })) }] : []),
       { label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) },
       { label: 'Statistics', onTap: () => this.showStats() },
-      { label: 'How to play', onTap: () => this.shell.howto('slalom', 'Slalom', this.rules, { penalty: PENALTY, chances: CHANCES }) },
-      { label: 'Strategy', hint: 'Guide', onTap: () => this.shell.guide('slalom') },
+    ];
+  }
+  // FLOW.chrome 'full': the menu in tiers (Jack, 2026-12-19, and "let's get rid of How to play and
+  // Strategy entirely"). First, big: Resume (mid-run), Start over / Again, Hint, Courses, Next course.
+  // Under More: the rest. Last: Settings.
+  tiers() {
+    const S = this.S, live = !!S && S.started && !S.ended, nx = this.mode === 'course' ? nextCourse(this.course) : null;
+    const again = () => (timed(S) ? this.newRun() : this.askNew());
+    const canHint = !!S && !S.ended && !this.mapEl && (live || !S.started);
+    return [
+      ...(live ? [{ top: true, pic: 'play', primary: true, label: 'Resume', onTap: () => this.showBanner() }] : []),
+      ...(S && (S.started || S.ended) ? [{ top: true, pic: 'restart', label: S.ended ? 'Again' : 'Start over', onTap: again }] : []),
+      ...(canHint ? [{ top: true, pic: 'hint', label: 'Hint', onTap: () => this.showHint() }] : []),
+      { top: true, pic: 'courses', label: 'Courses', hint: nameOf(this.mode, this.course, S && S.remix), onTap: () => this.pickRun() },
+      ...(nx != null ? [{ top: true, pic: 'next', label: 'Next course', hint: courseName(nx), onTap: () => this.setRun('course', nx) }] : []),
+      ...(REMIX.on && this.mode === 'course' && remixOpen(this.course) ? [{ more: true, label: courseName(this.course), seg: [[false, 'Course'], [true, 'Remix']].map(([rx, name]) => ({ label: name, checked: () => !!(this.S && this.S.remix) === rx, onTap: () => this.setRemix(rx) })) }] : []),
+      ...(this.mode === 'open' ? [{ more: true, label: 'Open hill', seg: [[false, 'Scored'], [true, 'Free ride']].map(([free, name]) => ({ label: name, checked: () => freeOn() === free, onTap: () => this.setFree(free) })) }] : []),
+      ...(S && S.mode === 'course' && S.ended && (S.missed || S.falls) ? [{ more: true, label: 'Practice a part', onTap: () => { const b = this.practiceLine(S, this.falls); if (b && b.click) b.click(); } }] : []),
+      { more: true, label: 'Pace ghost', seg: PACE_MODES.map(([k, name]) => ({ label: name, checked: () => this.ghostMode === k, onTap: () => this.setPace(k) })) },
+      { more: true, label: 'Statistics', onTap: () => this.showStats() },
+      { end: true, label: 'Settings', onTap: () => this.shell.settings() },
     ];
   }
 

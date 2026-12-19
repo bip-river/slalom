@@ -27,11 +27,15 @@
 //   slowTo  0.3               how fast the run goes then (a share of full speed)
 //   coach   true | false      the very first course, never skied: a thumb sliding side to side over
 //                             the slope until the run starts (in place of any words)
+//   chrome  'bars' | 'full'   bars: the top bar, the line of numbers under it and the bottom
+//                             toolbar; full (Jack, 2026-12-19): the whole screen is the slope, with
+//                             a see-through pause button at the top right (the menu, in tiers) and a
+//                             small see-through clock at the top left while you ski
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15, coach: true };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)
@@ -86,9 +90,11 @@ export function makeHud(parent) {
   const cue = el('div', { class: 'sl-hud-cue' });
   const mid = el('div', { class: 'sl-hud-mid' });
   const pills = el('div', { class: 'sl-hud-pills' });
-  root.append(cue, mid, pills);
+  // notes: small see-through lines under the clock while you ski (FLOW.chrome 'full'), two at most
+  const notes = el('div', { class: 'sl-hud-notes' });
+  root.append(cue, mid, pills, notes);
   parent.append(root);
-  let cueT = 0;
+  let cueT = 0, cueUntil = 0;
   const pill = (p, i) => {
     const b = el('button', { type: 'button', class: 'sl-hud-pill' + (p.primary ? ' primary' : '') + (p.quiet ? ' quiet' : '') }, p.label);
     // (the pill keeps its touch: the snow around it does what `after` says)
@@ -133,6 +139,9 @@ export function makeHud(parent) {
     },
     cue(text, secs = 2.8, slow = false) {
       clearTimeout(cueT);
+      // (a sign and a note share the top of the screen: the sign comes first, notes step aside)
+      for (const n of notes.children) n.classList.add('out');
+      cueUntil = Date.now() + secs * 1000;
       cue.textContent = text;
       cue.classList.toggle('slow', slow);
       cue.classList.remove('on'); void cue.offsetWidth; cue.classList.add('on');
@@ -142,7 +151,15 @@ export function makeHud(parent) {
       root.className = 'sl-hud';
       mid.replaceChildren();
       pills.replaceChildren();
-      if (!keepCue) { clearTimeout(cueT); cue.classList.remove('on'); }
+      if (!keepCue) { clearTimeout(cueT); cue.classList.remove('on'); cueUntil = 0; }
+    },
+    note(text, tone = 'good', secs = 2.6) {
+      const wait = cueUntil - Date.now();
+      if (wait > 0) { setTimeout(() => this.note(text, tone, secs), wait + 150); return; }
+      const n = el('div', { class: 'sl-ping ' + tone, text });
+      notes.append(n);
+      while (notes.children.length > 2) notes.firstElementChild.remove();
+      setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, secs * 1000);
     },
     get up() { return root.classList.contains('on'); },
   };

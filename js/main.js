@@ -168,6 +168,11 @@ const MENU_ART = {
   guide: '<path d="M12 6.5C10 5 7.5 4.6 4.5 5v13c3-.4 5.5 0 7.5 1.5 2-1.5 4.5-1.9 7.5-1.5V5c-3-.4-5.5 0-7.5 1.5zM12 6.5v13"/>',
   music: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="16.8" cy="15.5" r="2.3"/>',
   sound: '<path d="M4 10v4h3l4 3.5v-11L7 10zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/>',
+  // (the pause menu's first tier: Jack, 2026-12-19)
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  hint: '<path d="M4 18.5c3-1 4-4 7-6s6-2 9-6"/><circle cx="5.5" cy="17.6" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="7.2" r="1" fill="currentColor"/>',
+  courses: '<path d="M3.5 19.5l6-12 3.5 6 2-3 5.5 9z"/><path d="M9.5 7.5l1.6-3"/>',
+  next: '<path d="M5.5 12h12M13 7l5 5-5 5"/>',
 };
 const art = name => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MENU_ART[name]}</svg>`;
 const isNew = it => /^New\b/.test(it.label);
@@ -207,17 +212,32 @@ function menuSheet(title, items) {
   const used = new Set();
   const take = test => { const it = items.find(i => !used.has(i) && !i.seg && i.checked == null && test(i)); if (it) used.add(it); return it; };
 
-  const fresh = take(isNew), again = take(isRestart);
-  const how = take(i => i.label === 'How to play'), guide = take(i => i.label === 'Strategy'), stats = take(i => i.label === 'Statistics');
-  const music = { label: 'Music', hint: playingName, onTap: () => musicShelf() };
-  const hand = [
-    fresh && card(fresh, 'again'),
-    again && card(again, 'restart', 'Restart'),
-    how && card(how, 'how'),
-    guide && card({ ...guide, hint: '' }, 'guide'),
-    stats && card(stats, 'stats'),
-    !sound.toy && card(music, 'music'),
-  ].filter(Boolean);
+  // TIERS (Jack, 2026-12-19: the whole screen is the slope, one pause button, "the most common
+  // options would show when player presses pause and the lesser common would be tiered down from
+  // there"): items marked `top` are the big cards, in their order, each with its own `pic`;
+  // items marked `more` fold away under More; items marked `end` sit last (Settings).
+  const tiered = items.some(i => i.top);
+  let hand;
+  if (tiered) {
+    hand = items.filter(i => i.top).map(it => {
+      used.add(it);
+      const b = card(it, it.pic);
+      if (it.primary) b.classList.add('primary');
+      return b;
+    });
+  } else {
+    const fresh = take(isNew), again = take(isRestart);
+    const how = take(i => i.label === 'How to play'), guide = take(i => i.label === 'Strategy'), stats = take(i => i.label === 'Statistics');
+    const music = { label: 'Music', hint: playingName, onTap: () => musicShelf() };
+    hand = [
+      fresh && card(fresh, 'again'),
+      again && card(again, 'restart', 'Restart'),
+      how && card(how, 'how'),
+      guide && card({ ...guide, hint: '' }, 'guide'),
+      stats && card(stats, 'stats'),
+      !sound.toy && card(music, 'music'),
+    ].filter(Boolean);
+  }
   box.append(el('div', { class: 'menu-hand n' + hand.length }, hand));
 
   // side-by-side buttons under a heading, with a line below
@@ -244,12 +264,14 @@ function menuSheet(title, items) {
     b.addEventListener('click', tap(it));
     return b;
   };
-  const wide = [];
+  let wide = [];
   const playing = take(i => i.label === 'Playing');
   if (playing) wide.push(rowCard(playing));
-  const left = items.filter(it => !used.has(it));
+  const left = items.filter(it => !used.has(it) && !it.end);
+  const shown = wide, more = [];
   for (let i = 0; i < left.length; i++) {
     const it = left[i];
+    wide = it.more ? more : shown;
     if (it.seg) { wide.push(segCard(it.label, it.seg, it.note)); continue; }
     const ticked = x => x && !x.seg && x.checked != null && x.hint !== 'On' && x.hint !== 'Off';
     if (ticked(it)) {
@@ -279,10 +301,26 @@ function menuSheet(title, items) {
     b.addEventListener('click', () => { flip(); sound.unlock(); redraw(); });
     return b;
   };
-  wide.push(el('div', { class: 'menu-wide menu-sws' },
+  const sws = el('div', { class: 'menu-wide menu-sws' },
     sw('Music', 'music', () => switches.music, () => { switches.setMusic(!switches.music); if (switches.music) sound.play('deal'); }),
-    sw('Sounds', 'sound', () => switches.sounds, () => { switches.setSounds(!switches.sounds); if (switches.sounds) sound.play('tap'); })));
-  box.append(el('div', { class: 'menu-wides' }, wide));
+    sw('Sounds', 'sound', () => switches.sounds, () => { switches.setSounds(!switches.sounds); if (switches.sounds) sound.play('tap'); }));
+  if (!tiered) { shown.push(sws); box.append(el('div', { class: 'menu-wides' }, shown)); }
+  else {
+    // the second tier: one row, More, that opens in place (and stays open next time)
+    if (!sound.toy) more.push(rowCard({ label: 'Music', hint: playingName, more: true, onTap: () => musicShelf() }));
+    more.push(sws);
+    const open = () => { try { return localStorage.getItem('slalom:menu:more') === '1'; } catch { return false; } };
+    const fold = el('div', { class: 'menu-more' }, more);
+    const head = el('button', { class: 'menu-wide menu-more-head', type: 'button', 'aria-expanded': String(open()) }, el('span', { class: 'menu-name', text: 'More' }), el('span', { class: 'hint chev' }));
+    fold.hidden = !open();
+    head.addEventListener('click', () => {
+      fold.hidden = !fold.hidden; head.setAttribute('aria-expanded', String(!fold.hidden));
+      try { localStorage.setItem('slalom:menu:more', fold.hidden ? '0' : '1'); } catch { /* a nicety */ }
+    });
+    // the third: Settings, last
+    const end = items.filter(i => i.end).map(rowCard);
+    box.append(el('div', { class: 'menu-wides' }, shown, head, fold, end));
+  }
   redraw();
   s.append(box);
   swipeToClose(box, close);
@@ -551,6 +589,8 @@ const shell = {
   howto: openHowto,
   home: () => closeOverlays(),     // one game: there is no game list to go back to
   title: setTitle,                 // the top bar's name: (text, mark svg)
+  menu: openMenu,                  // the game's menu, from its own pause button (FLOW.chrome 'full')
+  settings: page => settings(page),
   back: takeBack,                  // for a page the game opens itself (the trail map): back to the menu, or null
 };
 

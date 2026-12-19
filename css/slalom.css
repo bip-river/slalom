@@ -367,3 +367,37 @@ html.sl-night .sl-hud-vs.up { color: #7fe0a5; }
 .sl-coach .slc-thumb { animation: sl-coach-slide 2.2s ease-in-out infinite; transform-origin: 100px 118px; }
 @keyframes sl-coach-slide { 0%, 100% { transform: translateX(-58px) rotate(-8deg); } 50% { transform: translateX(58px) rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) { .sl-coach .slc-thumb { animation-duration: 4s; } }
+
+/* FLOW.chrome 'full' (Jack, 2026-12-19): the whole screen is the slope. The top bar, the numbers
+   under it and the bottom toolbar go; a see-through pause button stays at the top right, always
+   (two bars while you ski, three lines otherwise: the menu), and a small see-through clock sits at
+   the top left while you ski. Under the iPhone's own status bar, a dark band keeps its clock readable. */
+html.sl-full .play > .bar, html.sl-full .play > .status, html.sl-full .play > .tools { display: none !important; }
+html.sl-full .play { padding-top: var(--sat); background: #16263a; }
+html.sl-full .sl-pause { display: grid; z-index: 62; top: 12px; right: calc(var(--sar) + 10px); background: #ffffff38; color: #16263a; box-shadow: 0 0 0 1px #16263a2e; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+html.sl-full.sl-night .sl-pause { background: #16263a4d; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff2e; }
+.sl-pause .sl-pause-lines { display: none; }
+html.sl-full .sl-wrap:not(.sl-going) .sl-pause-bars { display: none; }
+html.sl-full .sl-wrap:not(.sl-going) .sl-pause-lines { display: block; }
+.sl-clock { position: absolute; top: 14px; left: calc(var(--sal) + 10px); z-index: 62; padding: 5px 10px; border-radius: 999px; background: #ffffff38; color: #16263a; box-shadow: 0 0 0 1px #16263a2e; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); font-size: 16px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; white-space: pre; pointer-events: none; }
+html:not(.sl-full) .sl-clock { display: none; }
+.sl-clock.sl-miss { color: #c8322a; }
+html.sl-night .sl-clock { background: #16263a4d; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff2e; }
+html.sl-night .sl-clock.sl-miss { color: #ff8a80; }
+html.sl-full .sl-hud-cue { margin-top: 62px; }   /* (a note under the clock waits while a sign is up: slalomflow.js) */
+/* the menu's tiers: Resume in racing red; More opens in place */
+.menu-act.primary { background: var(--race, #c8322a); color: #fff; }
+.menu-act.primary svg { color: #fff; }
+.menu-act.primary small { color: #ffffffcc; }
+.menu-act.primary:active { background: #a92820; }
+.menu-more { display: grid; gap: 8px; }
+.menu-more-head[aria-expanded="true"] .hint.chev::after { content: "⌄"; }
+/* notes while you ski: small, see-through, under the clock, out of the way of the line */
+.sl-hud-notes { position: absolute; top: 52px; left: calc(var(--sal) + 10px); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: 58%; pointer-events: none; }
+.sl-ping { padding: 4px 10px; border-radius: 12px; background: #ffffff38; color: #16263a; box-shadow: 0 0 0 1px #16263a24; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); font-size: 13.5px; font-weight: 600; line-height: 1.25; animation: sl-ping-in .25s ease-out; transition: opacity .4s; }
+.sl-ping.lost { color: #8c241d; }
+.sl-ping.out { opacity: 0; }
+html.sl-night .sl-ping { background: #16263a4d; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff24; }
+html.sl-night .sl-ping.lost { color: #ffb0a8; }
+@keyframes sl-ping-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sl-ping { animation: none; } }
