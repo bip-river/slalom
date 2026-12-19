@@ -157,7 +157,7 @@ export function pointsRows(S) {
   if (!P) return null;
   const rows = [{ id: 'gates', label: 'Gates', value: P.gates, count: S.made, sub: P.tight ? `${fmtNum(P.tight)} tight` : '' }];
   for (const [k, label] of Object.entries(STYLE_ROWS)) if (P.things[k]) rows.push({ id: k, label, value: P.things[k] * STYLE_PTS, count: P.things[k], each: STYLE_PTS });
-  if (P.chains) rows.push({ id: 'chains', label: 'Chains', value: P.chains, sub: P.longest ? `longest ${P.longest} in a row` : '' });
+  if (P.chains) rows.push({ id: 'chains', label: 'Chains', value: P.chains, sub: P.longest ? `longest ${P.longest}` : '' });
   if (P.speed) rows.push({ id: 'speed', label: 'Speed', value: P.speed });
   return { rows, total: P.final != null ? P.final : P.total };
 }
