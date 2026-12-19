@@ -420,3 +420,49 @@ html.sl-full.sl-night .menu-sw { background: #16263a80; color: #e9eef2; box-shad
 }
 /* Courses covers the slope: the finish buttons and notes wait under it. */
 body.sl-mapped .sl-hud { display: none; }
+
+/* Pins (FLOW.pin 'snow', Jack 2026-12-19: words about one thing on the course "should appear near
+   that thing and kinda stay there"): each sits on the snow beside its thing (a missed gate, the
+   ice a sign is about) and rides up the screen with it, then fades. Clear glass like the notes. */
+.sl-hud-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sl-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: opacity .4s; will-change: transform; }
+.sl-pin > span { position: absolute; left: 40px; top: 0; transform: translateY(-50%); width: max-content; max-width: 210px; padding: 4px 10px; border-radius: 12px; background: #ffffff1a; color: #16263a; box-shadow: 0 0 0 1px #16263a33; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; font-size: 13.5px; font-weight: 600; line-height: 1.25; animation: sl-ping-in .25s ease-out; }
+.sl-pin.left > span { left: auto; right: 40px; }
+.sl-pin.lost > span { color: #a3261e; }
+.sl-pin.sign > span { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: #ffffff26; box-shadow: 0 0 0 1px #16263a38; font-size: 14.5px; }
+.sl-pin.sign > span::before { content: ""; flex: none; width: 9px; height: 9px; background: currentColor; transform: rotate(45deg); }
+.sl-pin.sign.slow > span { font-size: 16px; padding: 8px 14px; }
+.sl-pin.out { opacity: 0; }
+html.sl-night .sl-pin > span { background: #0b15241f; color: #f1f5f8; box-shadow: 0 0 0 1px #ffffff59; text-shadow: 0 0 3px #0b1524, 0 0 8px #0b1524b3; }
+html.sl-night .sl-pin.lost > span { color: #ffb0a8; }
+@media (prefers-reduced-motion: reduce) { .sl-pin > span { animation: none; } }
+.sl-pin.under > span { left: 0; top: 38px; transform: translateX(-50%); }
+
+/* FLOW.ui 'bare' (Jack, 2026-12-19, showing Alto's Adventure: "how clean and seamless I want the
+   UI to look"): on the slope, type and nothing else. No pills, washes or outlines: the clock, the
+   notes, the pins, the signs and the finish buttons are words set on the snow, with only a soft
+   halo of the snow's own colour so they read over a flag or a tree. The pause button is its bars. */
+html.sl-bare .sl-pause, html.sl-bare .sl-clock, html.sl-bare .sl-ping, html.sl-bare .sl-hud-cue, html.sl-bare .sl-hud-pill, html.sl-bare .sl-pin > span {
+  background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+  text-shadow: 0 0 2px #fff, 0 0 6px #fff, 0 0 12px #ffffffb3;
+}
+html.sl-bare .sl-pause svg { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #ffffffb3); }
+html.sl-bare .sl-clock { padding: 4px 2px; font-size: 19px; font-weight: 500; letter-spacing: .01em; color: #16263ae6; }
+html.sl-bare .sl-ping { padding: 1px 2px; font-size: 14px; font-weight: 500; color: #16263ad9; }
+html.sl-bare .sl-ping.lost, html.sl-bare .sl-pin.lost > span { color: #a3261e; }
+html.sl-bare .sl-pin > span { padding: 2px 0; font-size: 14.5px; font-weight: 500; color: #16263ae6; }
+html.sl-bare .sl-pin.sign > span { padding: 2px 0; font-size: 15.5px; font-weight: 600; }
+html.sl-bare .sl-pin.sign.slow > span { font-size: 17px; padding: 2px 0; }
+html.sl-bare .sl-pin.sign > span::before { width: 7px; height: 7px; }
+html.sl-bare .sl-hud-cue { color: #16263a; }
+html.sl-bare .sl-hud-cue::before { background: currentColor; width: 8px; height: 8px; }
+html.sl-bare .sl-hud-pill { padding: 0 14px; font-size: 17px; font-weight: 500; color: #16263a; }
+html.sl-bare .sl-hud-pill.quiet { color: #16263ab3; }
+html.sl-bare .sl-hud-pill.primary { color: #b3271f; font-weight: 600; }
+html.sl-bare .sl-hud-pill:active { opacity: .55; }
+html.sl-bare.sl-night .sl-pause, html.sl-bare.sl-night .sl-clock, html.sl-bare.sl-night .sl-ping, html.sl-bare.sl-night .sl-hud-cue, html.sl-bare.sl-night .sl-hud-pill, html.sl-bare.sl-night .sl-pin > span {
+  color: #f1f5f8; text-shadow: 0 0 2px #0b1524, 0 0 6px #0b1524, 0 0 12px #0b1524b3;
+}
+html.sl-bare.sl-night .sl-pause svg { filter: drop-shadow(0 0 2px #0b1524) drop-shadow(0 0 6px #0b1524b3); }
+html.sl-bare.sl-night .sl-hud-pill.primary { color: #ff9a90; }
+html.sl-bare.sl-night .sl-ping.lost, html.sl-bare.sl-night .sl-pin.lost > span { color: #ffb0a8; }

@@ -29,6 +29,17 @@
 //   slowTo  0.3               how fast the run goes then (a share of full speed)
 //   coach   true | false      the very first course, never skied: a thumb sliding side to side over
 //                             the slope until the run starts (in place of any words)
+//   lead    s                 how far ahead a cue looks, in seconds of skiing past the next gate's
+//                             own look (0: only to the next gate, as through round 3; Jack,
+//                             2026-12-19: "the slow motion teaching moments often start a little
+//                             too late")
+//   point   'none' | 'ring' | 'spot'   how a cue shows the thing it's about: a ring round it on the
+//                             snow, or the ring with the rest of the slope dimmed while it's read
+//   pin     'clock' | 'snow'  where words about one thing on the course go: under the clock, or on
+//                             the snow beside that thing, riding up with it (a missed gate's +3 s)
+//   ui      'glass' | 'bare'  how the words and buttons on the slope look: clear glass (a faint wash
+//                             and a thin outline), or bare (Jack, 2026-12-19, showing Alto's
+//                             Adventure: "how clean and seamless"): type on the snow, no boxes
 //   chrome  'bars' | 'full'   bars: the top bar, the line of numbers under it and the bottom
 //                             toolbar; full (Jack, 2026-12-19): the whole screen is the slope, with
 //                             a see-through pause button at the top right (the menu, in tiers) and a
@@ -36,8 +47,8 @@
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'lean', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full' };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'lean', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)
@@ -94,7 +105,11 @@ export function makeHud(parent) {
   const pills = el('div', { class: 'sl-hud-pills' });
   // notes: small see-through lines under the clock while you ski (FLOW.chrome 'full'), two at most
   const notes = el('div', { class: 'sl-hud-notes' });
-  root.append(cue, mid, pills, notes);
+  // pins (FLOW.pin 'snow'): words about one thing on the course, on the snow beside it, riding up
+  // the screen with it until they fade (place() moves them each frame)
+  const pinLayer = el('div', { class: 'sl-hud-pins' });
+  root.append(cue, mid, pills, notes, pinLayer);
+  let pinned = [];
   parent.append(root);
   let cueT = 0, cueUntil = 0;
   const pill = (p, i) => {
@@ -121,6 +136,9 @@ export function makeHud(parent) {
     // after a run: the time, how it stands, the news, what's next, the pills
     finish({ time, vs, vsCls, medal, head, next, how, list, onTime, race }) {
       root.className = 'sl-hud on finish' + (race ? ' race' : '');
+      // (the finish is the board and its buttons: what was said on the way down goes)
+      for (const n of notes.children) n.classList.add('out');
+      for (const p of pinned) p.until = 0;
       if (race) { mid.replaceChildren(...(how ? [el('div', { class: 'sl-hud-how', text: how })] : [])); pills.replaceChildren(...list.map(pill)); return; }
       const t = el(onTime ? 'button' : 'div', { class: 'sl-hud-time', text: time });
       if (onTime) {
@@ -163,6 +181,31 @@ export function makeHud(parent) {
       while (notes.children.length > 2) notes.firstElementChild.remove();
       setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, secs * 1000);
     },
+    // at: { x, y } on the hill; kind 'sign' is a cue's trail sign, else a note's tone
+    pin(text, kind, at, secs = 2.4) {
+      const n = el('div', { class: 'sl-pin ' + kind }, el('span', { text }));
+      pinLayer.append(n);
+      const p = { n, at, until: Date.now() + secs * 1000 };
+      pinned.push(p);
+      if (kind === 'sign') for (const q of pinned) if (q !== p && q.n.classList.contains('sign')) q.until = 0;
+      return p;
+    },
+    // project(x, y): where a point on the hill is on the screen, in px from the hud's top left
+    place(project) {
+      const now = Date.now();
+      pinned = pinned.filter(p => {
+        const q = project(p.at.x, p.at.y);
+        const gone = now > p.until || !q || q.y < -40;
+        if (gone) { if (!p.out) { p.out = true; p.n.classList.add('out'); setTimeout(() => p.n.remove(), 400); } return false; }
+        p.n.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px)`;
+        // beside it on the right; where that runs off the screen, on its left; else just under it
+        if (p.sw == null) p.sw = p.n.firstChild.offsetWidth || 160;
+        const side = q.x + 40 + p.sw <= q.w - 8 ? '' : q.x - 40 - p.sw >= 8 ? 'left' : 'under';
+        if (p.side !== side) { p.n.classList.remove('left', 'under'); if (side) p.n.classList.add(side); p.side = side; }
+        return true;
+      });
+    },
+    unpin() { for (const p of pinned) p.n.remove(); pinned = []; },
     get up() { return root.classList.contains('on'); },
   };
 }
