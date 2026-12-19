@@ -13,6 +13,7 @@ import * as LF from './slalomlift.js';
 import * as BR from './slalomwildart.js';
 import * as VA from './slalomvisitart.js';
 import * as CO from './slalomcompany.js';
+import * as TL from './slalomtitle.js';
 import * as RA from './slalomrealart.js';
 import { drawQuick } from './slalomquickart.js';
 import { REAL, pitchAt, peopleAt, sunPhase, sunShadow, windOf } from './slalomreal.js';
@@ -1120,36 +1121,19 @@ export function flipWords(g) {
   g.flipWords = f;
   return f;
 }
-// The name on the snow (FLOW.title). t: { word, x, y (hill units: its middle), alpha, font
-// 'serif'|'sans', look 'carved'|'ink', night }. Its size is set by the screen's width: about two
-// thirds of it. Carved: a shade on the uphill side of each stroke, a lit lip downhill, and the
-// snow inside a touch greyer, as letters pressed in with a boot heel would be.
-export function drawTitle(g, u, t, sx, sy, w) {
-  const X = sx(t.x), Y = sy(t.y), want = Math.min(w * 0.66, 420);
-  const face = t.font === 'sans' ? '500 {px}px Jost, "Avenir Next", system-ui, sans-serif' : '700 {px}px "Libre Caslon Text", Georgia, serif';
-  let px = 64;
+// The name on the snow (FLOW.title). t: { word, x, y (hill units: its middle), alpha, font (a
+// TITLE_FONTS key), look 'carved'|'ink', night, sh (the sun's shadow, from shadowsAt) }. About two
+// thirds of the screen wide. Drawn once into its own canvas (slalomtitle.js) and laid on the snow.
+export function drawTitle(g, u, t, sx, sy, w, dpr) {
+  const want = Math.min(w * 0.7, 460), px = Math.max(28, want / (t.word.length * 0.56));
+  const P = TL.pressed(t.word, t.font, px, dpr || 1, t.sh, t.night, t.look);
+  // (fit to the width wanted, whatever the font's own widths)
+  const k = Math.min(1.25, want / Math.max(1, P.w - px * 0.7));
+  const W = P.w * k, H = P.h * k, X = sx(t.x), Y = sy(t.y);
   g.save();
-  g.font = face.replace('{px}', px);
-  const m = g.measureText(t.word).width || 1;
-  px = Math.max(24, px * want / m);
-  g.font = face.replace('{px}', px.toFixed(1));
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (t.font !== 'sans' && 'letterSpacing' in g) g.letterSpacing = (px * 0.02).toFixed(1) + 'px';
-  else if ('letterSpacing' in g) g.letterSpacing = (px * 0.06).toFixed(1) + 'px';
-  const a = t.alpha, d = Math.max(1, px * 0.028);
-  if (t.look === 'ink') {
-    g.fillStyle = t.night ? `rgba(233,238,242,${(0.78 * a).toFixed(3)})` : `rgba(22,38,58,${(0.82 * a).toFixed(3)})`;
-    g.shadowColor = t.night ? 'rgba(11,21,36,.6)' : 'rgba(255,255,255,.9)'; g.shadowBlur = px * 0.12;
-    g.fillText(t.word, X, Y);
-  } else {
-    // the shade where the snow drops away (uphill edge), then the lit lip, then the floor
-    g.fillStyle = t.night ? `rgba(4,10,22,${(0.55 * a).toFixed(3)})` : `rgba(70,98,135,${(0.42 * a).toFixed(3)})`;
-    g.fillText(t.word, X - d * 0.5, Y - d);
-    g.fillStyle = t.night ? `rgba(170,190,220,${(0.30 * a).toFixed(3)})` : `rgba(255,255,255,${(0.95 * a).toFixed(3)})`;
-    g.fillText(t.word, X + d * 0.4, Y + d * 0.8);
-    g.fillStyle = t.night ? `rgba(40,58,86,${(0.55 * a).toFixed(3)})` : `rgba(196,212,230,${(0.85 * a).toFixed(3)})`;
-    g.fillText(t.word, X, Y);
-  }
+  g.globalAlpha *= t.alpha * (t.night && t.look !== 'ink' ? 0.6 : 1);
+  if (flipWords(g).on) { g.translate(X, Y); g.scale(-1, 1); g.drawImage(P.canvas, -W / 2, -H / 2, W, H); }
+  else g.drawImage(P.canvas, X - W / 2, Y - H / 2, W, H);
   g.restore();
 }
 export function drawScene(g, view, S, o) {
@@ -1259,7 +1243,10 @@ export function drawScene(g, view, S, o) {
 
   // FLOW.title 'snow': the app's name pressed into the snow below the start house; the tracks
   // and the gates go over it, and she skis across it
-  if (o.title && o.title.alpha > 0.01) drawTitle(g, u, o.title, sx, sy, w);
+  if (o.title && o.title.alpha > 0.01) {
+    const sh = shadowsAt(S, o, o.title.x, o.title.y), one = Array.isArray(sh) ? sh[0] : sh;
+    drawTitle(g, u, { ...o.title, sh: one }, sx, sy, w, dpr);
+  }
 
   // the tracks of the skis
   const surfAt = (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
@@ -1322,7 +1309,7 @@ export function drawScene(g, view, S, o) {
   // FLOW.look 'race': the Open hill's trailhead sign, beside where she waits
   if (RA.RACE.open && S.mode === 'open' && top < 30) RA.drawBoard(g, u, sx(WIDE_ / 2 + 26), sy(-2), RA.RACE.open.lines, { w: 44, wood: true });
   // a race course's start house (REAL.start)
-  if (REAL.start.on && S.mode !== 'open' && top < 26) RA.drawStart(g, u, sx, sy, WIDE_ / 2, S, S.time || 0, `700 ${2.1 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
+  if (REAL.start.on && o.house !== false && S.mode !== 'open' && top < 26) RA.drawStart(g, u, sx, sy, WIDE_ / 2, S, S.time || 0, `700 ${2.1 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
   // the finish
   if (S.finish != null && S.finish < bottom + (REAL.crowd.on ? 40 : 10)) {
     const y = sy(S.finish);

@@ -22,10 +22,8 @@ await page.waitForFunction(() => window.slalom.game.S.ended, null, { timeout: 90
 await page.waitForFunction(() => document.querySelector('.sl-hud.on.finish .sl-hud-pill'), null, { timeout: 30000 });
 const seen = await page.evaluate(() => window.__seen);
 ok(seen.some(t => /Bank/.test(t)) && seen.some(t => /×/.test(t)), 'banks chained with a multiplier: ' + JSON.stringify(seen.slice(0, 3)));
-const fin = await page.evaluate(async () => (await import('./js/games/slalomflow.js')).RACE.fin.lines.map(l => l.text));
-ok(fin.some(t => /^[\d,]+ POINTS/.test(t)), 'the finish board shows the points under the time: ' + JSON.stringify(fin));
-await page.evaluate(() => window.slalom.game.finDetails && window.slalom.game.finDetails());
-await page.waitForTimeout(500);
+// (no finish board now, Jack 2026-12-19: the score screen shows on its own as the run ends)
+await page.waitForFunction(() => document.querySelector('.sl-score.on'), null, { timeout: 10000 });
 const rows = await page.evaluate(() => [...document.querySelectorAll('.sl-score .sl-sc-row, .sl-score .sl-sc-tot')].map(r => r.innerText.replace(/\s+/g, ' ')));
 ok(rows.some(r => /^Gates/.test(r)) && rows.some(r => /^Points/.test(r)), 'the score screen: the points row by row: ' + JSON.stringify(rows));
 await page.evaluate(() => window.slalom.game.closeScore());

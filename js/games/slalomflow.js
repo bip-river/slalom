@@ -43,11 +43,20 @@
 //   title   'none' | 'snow'   the app's name, pressed into the snow below the start house as the
 //                             app opens (Jack, 2026-12-19, 1a: "if we were to have a start screen"):
 //                             no button, your first swipe skis you over it; only the first run
-//   titleFont 'serif' | 'sans' Libre Caslon (the start banner's) or Jost
-//   titleLook 'carved' | 'ink' pressed into the snow (a shade and a lit edge), or plain ink
+//   titleFont a TITLE_FONTS key (slalomtitle.js): 'playfair' (Playfair Display italic, my read: Jack, 2026-12-19, "a more
+//                             beautiful (but still legible) font"; it leans like a turn), 'fraunces', 'gloock',
+//                             'youngserif', 'caslon' (round 5's), 'jost'
+//   titleLook 'carved' | 'ink' pressed into the snow, lit by the game's sun (walls, lip, crumbs,
+//                             frost), or plain ink
+//   house   'on' | 'off'      the start house over the ramp, its banner with the course's name and
+//                             the board beside it with the next medal's time (off: Jack, 2026-12-19,
+//                             "get rid of the start house and the sign about time for next medal")
+//   board   'on' | 'off'      the timing board below the finish line (off: Jack, 2026-12-19, "get
+//                             rid of the scoreboard and just show the score screen after finish")
 //   details 'score' (Jack, 2026-12-19, 2b 3c: "instead of stats... just a simple score screen"):
-//                             a tap on the scoreboard opens plain rows, what earned points, then
-//                             the time and the points; the slope's pills stay on top of it
+//                             plain rows, what earned points, then the time and the points; the
+//                             slope's pills stay on top of it. On a tap of the board, or with
+//                             board 'off' on its own as the run ends (and it stays)
 //   chrome  'bars' | 'full'   bars: the top bar, the line of numbers under it and the bottom
 //                             toolbar; full (Jack, 2026-12-19): the whole screen is the slope, with
 //                             a see-through pause button at the top right (the menu, in tiers) and a
@@ -55,8 +64,8 @@
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'serif', titleLook: 'carved' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'serif', titleLook: 'carved' };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'playfair', titleLook: 'carved', house: 'on', board: 'on' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'playfair', titleLook: 'carved', house: 'off', board: 'off' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)

@@ -38,6 +38,7 @@ export { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, setLife, lifeOn, WEATHERS, WEATHER
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { FLOW, FLOW_V1, RACE, cueOf, makeHud, readSecs, setFlow } from './slalomflow.js';
+import { loadFont } from './slalomtitle.js';
 import { POINTS, pointsRows, stackOf, bestPoints, pointsOn, pointsStep, pointsEnd, keepPoints, seasonPoints, ptsText } from './slalompoints.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
@@ -351,7 +352,7 @@ export default class Slalom {
     this.titled = true;
     // (the run waits held, drawing nothing new, so the name's fade in draws itself)
     if (this.title && typeof requestAnimationFrame !== 'undefined') {
-      const fade = () => { if (!this.title || this.dead) return; if (this.loop.held) this.draw(0); if (this.title && this.title.at != null && performance.now() / 1000 - this.title.at > 1.2) return; requestAnimationFrame(fade); };
+      const fade = () => { if (!this.title || this.dead) return; if (this.loop.held) this.draw(0); if (this.title && this.title.at != null && performance.now() / 1000 - this.title.at > 1.6) return; requestAnimationFrame(fade); };
       requestAnimationFrame(fade);
     }
     this.closeScore();
@@ -383,7 +384,7 @@ export default class Slalom {
     RACE.open = race && S.mode === 'open' ? (({ goal, note }) => this.trailhead(S, goal, note))(this.startWords(S)) : null;
     this.finDetails = null;
     // FLOW.look 'race': the finish scoreboard shows the course and your best until you cross
-    RACE.fin = FLOW.finish === 'hud' && FLOW.look === 'race' && timed(S) && !S.practice ? FLOW.chrome === 'full' ? { down: RACE_DOWN, timer: true, lines: [
+    RACE.fin = FLOW.finish === 'hud' && FLOW.look === 'race' && FLOW.board !== 'off' && timed(S) && !S.practice ? FLOW.chrome === 'full' ? { down: RACE_DOWN, timer: true, lines: [
       { kind: 'label', text: nameOf(S.mode, S.course, S.remix).toUpperCase() + (statsOf(S.mode, S.course, S.remix).bestTime != null ? ' · BEST' : '') },
       { kind: 'time', text: statsOf(S.mode, S.course, S.remix).bestTime != null ? fmtRun(statsOf(S.mode, S.course, S.remix).bestTime) : '–:––.––', color: statsOf(S.mode, S.course, S.remix).bestTime != null ? '#ffffff' : '#5d7493' },
     ] } : { down: RACE_DOWN, lines: [
@@ -1392,6 +1393,14 @@ export default class Slalom {
           const showCard = () => {
             if (FLOW.details === 'score') { this.openScore(scoreOf()); return; }
             if (FLOW.details === 'lean' || FLOW.details === 'ladder') { this.shell.dialog(leanCard()); return; } this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
+          // FLOW.board 'off' (Jack, 2026-12-19: "get rid of the scoreboard and just show the score
+          // screen after finish"): the pills, and the score screen on its own, staying up
+          if (FLOW.look === 'race' && FLOW.board === 'off' && FLOW.details === 'score' && !S.practice) {
+            this.finDetails = null;
+            this.hud.finish({ race: true, how: '', list });
+            this.openScore({ ...scoreOf(), stay: true });
+            return;
+          }
           if (FLOW.look === 'race' && RACE.fin) {
             // (two lines at most: the news, or how it stands to your best, over the time. Jack, 2026-12-19:
             // "too much crap on the scoreboard". The rest is a tap on the board away.)
@@ -1631,6 +1640,7 @@ export default class Slalom {
       glass: FLOW.chrome === 'full', bare: FLOW.chrome === 'full' && FLOW.ui === 'bare', night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night'),
       pins: FLOW.pin === 'snow' && FLOW.chrome === 'full',
       title: this.titleOf(S),
+      house: FLOW.house !== 'off',
       strip: FLOW.chrome === 'full' ? null : stripOf(   // (no strip with the whole screen the slope: Jack, 2026-12-19)
         S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
@@ -1657,9 +1667,12 @@ export default class Slalom {
     const T = this.title;
     if (!T || !S) return null;
     const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+    // (its font loads first: the fade starts once it can be drawn, or after a second regardless)
+    if (T.font !== FLOW.titleFont) { T.font = FLOW.titleFont; T.ready = false; T.asked = now; loadFont(FLOW.titleFont).then(() => { T.ready = true; }); }
+    if (!T.ready && now - T.asked < 1) return null;
     if (T.at == null) T.at = now;
     const g0 = S.gates && S.gates[0] ? S.gates[0].y : 70, y = Math.max(18, g0 * 0.46);
-    const k = Math.min(1, (now - T.at) / 1.1), gone = S.y > y + 60;
+    const k = Math.min(1, (now - T.at) / 1.4), gone = S.y > y + 60;
     if (gone || S.ended) { this.title = null; return null; }
     return { word: 'Slalom', x: 50, y, alpha: k * k * (3 - 2 * k), font: FLOW.titleFont, look: FLOW.titleLook,
       night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night') };
@@ -1823,7 +1836,9 @@ export default class Slalom {
         ...(rows.length ? [el('div', { class: 'sl-sc-rows' }, ...rows)] : []),
         el('div', { class: 'sl-sc-tots' }, ...tots),
         ...(o.next ? [el('p', { class: 'sl-sc-next', style: `--i:${n0 + tots.length}`, text: o.next })] : [])));
-    box.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); this.closeScore(); });
+    // (o.stay: shown on its own as the run ends, with no board to bring it back, so a touch leaves it)
+    box.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (!o.stay) this.closeScore(); });
+    if (o.stay) box.classList.add('stay');
     this.wrap.append(box);
     this.scoreEl = box;
     // (the board itself steps away under it: a dark shape through the blur only muddies the rows)

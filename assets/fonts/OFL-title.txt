@@ -1,0 +1,8 @@
+Fonts for the name on the snow (js/games/slalomtitle.js), latin subsets as served by Google Fonts:
+fraunces-latin-600-normal.woff2: Fraunces, Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+playfair-display-latin-700-italic.woff2: Playfair Display, Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display)
+gloock-latin-400-normal.woff2: Gloock, Copyright 2022 The Gloock Project Authors (https://github.com/duartp/gloock)
+young-serif-latin-400-normal.woff2: Young Serif, Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)
+
+Each is licensed under the SIL Open Font License, Version 1.1 (the full text is in OFL.txt, beside this file):
+https://openfontlicense.org
