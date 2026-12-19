@@ -36,8 +36,9 @@ await page.mouse.up();
 ok(!sw.held && sw.drag, 'one swipe starts the run and steers: ' + JSON.stringify(sw));
 
 // 3. the ice's sign, and the run slowed the first time
-await page.waitForFunction(() => document.querySelector('.sl-hud-cue.on'), null, { timeout: 30000 }).catch(() => {});
-const cue = await G(() => ({ text: document.querySelector('.sl-hud-cue.on')?.textContent || '', slow: !!window.slalom.game.slowT, taught: localStorage.getItem('slalom:flow:taught') }));
+// (the sign sits on the snow by the thing it's about, or under the clock on the old look)
+await page.waitForFunction(() => document.querySelector('.sl-hud-cue.on, .sl-pin.sign'), null, { timeout: 30000 }).catch(() => {});
+const cue = await G(() => ({ text: document.querySelector('.sl-pin.sign, .sl-hud-cue.on')?.textContent || '', slow: !!window.slalom.game.slowT, taught: localStorage.getItem('slalom:flow:taught') }));
 ok(/^Ice: /.test(cue.text) && cue.slow, 'a trail sign before the ice, the run slowed: ' + JSON.stringify(cue));
 await page.screenshot({ path: `${SHOTS}/flow-cue.png` });
 

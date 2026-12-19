@@ -1648,7 +1648,8 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
   // a gate missed: a red "Missed +3 s" pill pops up just above the skier (behind them, clear of what comes next) and rises away
-  for (const q of S.gates) {
+  // (o.pins: the game pins its own quiet "Missed +3 s" beside the gate instead, FLOW.pin 'snow')
+  for (const q of o.pins ? [] : S.gates) {
     if (q.state !== 2 || q.at == null) continue;
     const a = S.time - q.at;
     if (a < 0 || a > MISS_FOR) continue;
@@ -1677,10 +1678,14 @@ export function drawScene(g, view, S, o) {
     g.font = o.glass ? `600 ${Math.max(13, 3.2 * u)}px Jost, system-ui, sans-serif` : `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const tw = g.measureText(text).width, ph = Math.max(o.glass ? 26 : 22, 6 * u), y = o.glass ? 14 + 15 : sh + (st && st.pace != null ? 6 : 0) + Math.max(14, 4 * u) + ph / 2;
-    g.fillStyle = o.glass ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.9)';
-    g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
-    if (o.glass) { g.strokeStyle = 'rgba(22,38,58,.25)'; g.lineWidth = 1.25; g.stroke(); g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 4; }
-    g.fillStyle = even ? INK : v < 0 ? GO : RED;
+    // (o.bare: no chip at all, the words alone with a soft halo, like the clock beside them)
+    if (o.bare) { g.font = `500 ${Math.max(14, 3.4 * u)}px Jost, system-ui, sans-serif`; g.shadowColor = o.night ? 'rgba(11,21,36,.9)' : 'rgba(255,255,255,.95)'; g.shadowBlur = 6; }
+    else {
+      g.fillStyle = o.glass ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.9)';
+      g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
+      if (o.glass) { g.strokeStyle = 'rgba(22,38,58,.25)'; g.lineWidth = 1.25; g.stroke(); g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 4; }
+    }
+    g.fillStyle = even ? (o.bare && o.night ? '#f1f5f8' : INK) : v < 0 ? GO : RED;
     g.fillText(text, w / 2, y + 0.5);
     g.restore();
   }

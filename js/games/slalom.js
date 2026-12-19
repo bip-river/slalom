@@ -28,7 +28,7 @@ import { trackFor } from './slalommusic.js';
 import { haptics } from '../core/haptics.js';
 import { feelOf } from '../core/feel.js';
 import { realtime, tapToGo } from '../core/realtime.js';
-import { drawScene, warmCourse } from './slalomart.js';
+import { drawScene, warmCourse, SKIER_AT } from './slalomart.js';
 import { companyOn, companyStep } from './slalomcompany.js';
 export { NIGHT_SEE, NIGHT_SEE_V1, setNightSee, GUST_LOOK, GUST_LOOK_V1, setGustLook, BANK_LOOK, setBankLook } from './slalomart.js';
 export { VARIETY, setVariety } from './slalomtrees.js';
@@ -147,33 +147,34 @@ const OPEN_MODES = [
 const OPEN_SHORT = { false: n => `${n === 3 ? 'Three' : n} misses or falls end it.`, true: () => 'No score, no end.' };
 
 // What's just ahead, in words: what the next gate asks of you (Hint's words; FLOW's cues too)
-export function aheadWords(S) {
+export function aheadWords(S, out = null) {
   const g = S.gates[S.next], after = S.gates[S.next + 1];
   const between = o => o.y > S.y && g && o.y < g.y;
   const patch = (S.patches || []).find(p => between(p) && p.kind !== 'berm');
-  let say;
+  let say, at = g ? { x: g.x, y: g.y } : null;
+  const band = o => { const y = Math.max(S.y, o.y0), p = S.gates[S.next - 1] || { x: S.x, y: S.y }, k = g && g.y > p.y ? clamp((y - p.y) / (g.y - p.y), 0, 1) : 1; return { x: g ? p.x + (g.x - p.x) * k : S.x, y }; }, pt = o => ({ x: o.x != null ? o.x : o.x0 != null ? (o.x0 + o.x1) / 2 : g.x, y: o.y != null ? o.y : o.y0 != null ? (o.y0 + o.y1) / 2 : g.y });
   if (!g) say = 'Straight to the finish. Don’t turn and you won’t lose speed.';
   else if (g.kind === 'closed') say = `A sideways gate: its flags stand one above the other. Cross between them from ${g.in.x < g.x ? 'left to right' : 'right to left'}, then swing back for the next.`;
-  else if ((S.gusts || []).some(b => b.y1 > S.y && b.y0 < g.y)) { const b = S.gusts.find(q => q.y1 > S.y && q.y0 < g.y); say = `A squall: the blowing snow ahead is a gust that pushes you ${b.dir > 0 ? 'right' : 'left'}. Aim into the wind, a little ${b.dir > 0 ? 'left' : 'right'} of the gate, and keep steering until it passes.`; }
+  else if ((S.gusts || []).some(b => b.y1 > S.y && b.y0 < g.y)) { const b = S.gusts.find(q => q.y1 > S.y && q.y0 < g.y); at = band(b); say = `A squall: the blowing snow ahead is a gust that pushes you ${b.dir > 0 ? 'right' : 'left'}. Aim into the wind, a little ${b.dir > 0 ? 'left' : 'right'} of the gate, and keep steering until it passes.`; }
   else if (g.delay) say = 'The next gate is far across the hill. Start your turn early and make one big round arc.';
-  else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) say = SKIM.grip < 1 ? 'A pond: on the water your skis keep going the way they were, so be on your line to the gate before you reach it. Come in slow and you sink.' : 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.';
+  else if ((S.ponds || []).some(w => w.y0 > S.y - 2 && w.y0 < g.y)) { at = band(S.ponds.find(w => w.y0 > S.y - 2 && w.y0 < g.y)); say = SKIM.grip < 1 ? 'A pond: on the water your skis keep going the way they were, so be on your line to the gate before you reach it. Come in slow and you sink.' : 'A pond: finish your turn before the water, then hold your thumb still until you’re across. Turning on the water slows you, and too slow, you sink.'; }
   else if (onSlush(S, g.y - 1)) say = 'Slush: heavy wet snow. Steer smoothly: a sudden yank of your thumb makes it grab your skis. Start the turn early and keep it round.';
   else if (onFlat(S, g.y - 1)) say = 'A flat: it stops you. Skate: flick your thumb a little one way, then the other, about three times a second.';
   else if (onWall(S, g.y - 1)) say = 'The wall: a steep drop. You speed up fast and the gates sit far across, so start each turn early and make it round.';
   else if ((S.patches || []).some(p => p.kind === 'camber' && Math.abs(p.y - g.y) < 14)) say = 'An off-camber turn: the slope tilts away and your skis slide out. Come in high and turn early.';
-  else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.';
-  else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.';
-  else if ((S.cornices || []).some(c => !c.used && between(c))) say = 'A cornice is coming. You fly wherever you cross it, so point at the next gate before the edge.';
-  else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.';
+  else if ((S.creeks || []).some(c => !c.used && c.y > S.y && c.y < g.y)) { at = { x: g.x, y: S.creeks.find(c => !c.used && c.y > S.y && c.y < g.y).y }; say = 'A creek: cross on a snow bridge. The narrow one is on the line; the wide one is safer but longer. Ski straight across it.'; }
+  else if ((S.ramps || []).some(r => !r.used && !r.zone && between(r))) { at = pt(S.ramps.find(r => !r.used && !r.zone && between(r))); say = 'Line up with the ramp before you reach it. It carries you over the log, and you can’t steer in the air.'; }
+  else if ((S.cornices || []).some(c => !c.used && between(c))) { at = pt(S.cornices.find(c => !c.used && between(c))); say = 'A cornice is coming. You fly wherever you cross it, so point at the next gate before the edge.'; }
+  else if ((S.ridges || []).some(r => r.y1 > S.y && r.y0 < g.y)) { const r = S.ridges.find(q => q.y1 > S.y && q.y0 < g.y); at = { x: r.y0 > S.y ? r.x0 : (r.x0 + r.x1) / 2, y: Math.max(S.y + 4, r.y0) }; say = 'A ridge: keep to the middle of the raised lane, and steer gently. Off the edge is a fall.'; }
   else if (g.alt2) say = 'A three-way fork. The narrow middle way is quickest; the wider ones are safer.';
-  else if (S.obs.some(o => o.kind === 'tower' && between(o))) say = 'Swing wide round the lift tower, then cut back for the gate.';
-  else if (patch && patch.kind === 'ice') say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.';
-  else if (patch && patch.kind === 'deep') say = 'The straight way clips deep snow. Going around it is longer but quicker.';
-  else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.';
-  else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.';
-  else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`;
+  else if (S.obs.some(o => o.kind === 'tower' && between(o))) { at = pt(S.obs.find(o => o.kind === 'tower' && between(o))); say = 'Swing wide round the lift tower, then cut back for the gate.'; }
+  else if (patch && patch.kind === 'ice') { at = pt(patch); say = 'On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.'; }
+  else if (patch && patch.kind === 'deep') { at = pt(patch); say = 'The straight way clips deep snow. Going around it is longer but quicker.'; }
+  else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) { at = pt(S.ramps.find(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)); say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.'; }
+  else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) { at = pt(S.ramps.find(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)); say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.'; }
+  else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) { at = pt(S.crests.find(c => c.y > S.y && c.y < g.y)); say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`; }
   else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
-  else if (patch && patch.kind === 'moguls') say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.';
+  else if (patch && patch.kind === 'moguls') { at = pt(patch); say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.'; }
   else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
   else if ((S.patches || []).some(p => p.kind === 'berm' && Math.abs(p.y - g.y) < 8)) say = BANKS_MORE.chop < 1 ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Cut inside it and you skid through chopped snow.' : BANKS.band ? 'Swing wide onto the smooth band of the bank round the next gate. It turns you and speeds you out. Too low does nothing, and over the top slows you.' : 'Swing a little wide onto the banked snow round the next gate. The higher you ride it, the faster you come out.';
   else if (after && after.y - g.y < 22) say = 'Gates stacked straight down. Keep your turns small and quick, close to the middle.';
@@ -181,6 +182,7 @@ export function aheadWords(S) {
   else if (after && after.y - g.y < 40) say = 'Two gates close together. Go through the first already heading for the second.';
   else if (after && Math.abs(after.x - g.x) > 6) say = `Pass the next gate near its ${after.x < g.x ? 'left' : 'right'} flag. The gate after it is on that side, so your turn starts sooner.`;
   else say = 'The next two gates line up. Go through the middle and keep your speed.';
+  if (out) out.at = at;
   return say;
 }
 
@@ -252,6 +254,7 @@ export default class Slalom {
     this.combo = el('div', { class: 'sl-combo', 'aria-hidden': 'true' });
     this.wrap.append(this.combo);
     if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-full', FLOW.chrome === 'full');
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-bare', FLOW.chrome === 'full' && FLOW.ui === 'bare');
     // (one music only, Snow Pop: Jack, 2026-12-19, "there will only be one type of music")
     if (typeof document !== 'undefined' && FLOW.chrome === 'full' && music.set !== 'snowpop' && music.setSet) music.setSet('snowpop');
     this.wrap.addEventListener('pointerdown', e => this.down(e));
@@ -298,7 +301,7 @@ export default class Slalom {
     this.ro.disconnect();
     window.removeEventListener('keyup', this.keyUp);
     if (this.mapKey) window.removeEventListener('keydown', this.mapKey);
-    if (typeof document !== 'undefined') document.documentElement.classList.remove('sl-full');
+    if (typeof document !== 'undefined') document.documentElement.classList.remove('sl-full', 'sl-bare');
     this.wrap.remove();
   }
 
@@ -351,7 +354,7 @@ export default class Slalom {
 
   build() {
     const S = this.S;
-    this.finTap = null; this.cued = new Set(); this.cueAt = -1; this.slowT = null; this.reach = null;
+    this.finTap = null; this.cued = new Set(); this.cueAt = -1; this.slowT = null; this.reach = null; this.mark = null; if (this.hud) this.hud.unpin();
     if (this.hud) this.hud.clear();
     const race = FLOW.start === 'hud' && FLOW.look === 'race' && !S.practice;
     RACE.start = race && S.mode !== 'open' ? (({ goal, note }) => ({ name: nameOf(S.mode, S.course, S.remix), lines: [goal, note].filter(Boolean) }))(this.startWords(S)) : null;
@@ -511,7 +514,17 @@ export default class Slalom {
     if (S.time - (this.cueAt ?? -1) < 0.25 && S.time >= (this.cueAt ?? -1)) return;
     this.cueAt = S.time;
     if (S.mode === 'course' && (statsOf(S.mode, S.course, S.remix).won || 0) >= FLOW.cueRuns) return;
-    let c = cueOf(aheadWords(S));
+    // (FLOW.lead: also what's coming FLOW.lead s of skiing further on, so the sign, and the slow
+    // motion the first time, start while there's time to read and act; Jack, 2026-12-19)
+    const out = {};
+    let c = cueOf(aheadWords(S, out));
+    if ((!c || this.cued.has(c.split(':')[0])) && FLOW.lead > 0 && S.speed > 1) {
+      const y = S.y + S.speed * FLOW.lead;
+      let n = S.next;
+      while (n < S.gates.length && (S.gates[n].kind === 'closed' ? S.gates[n].y + S.gates[n].h / 2 : S.gates[n].y) <= y) n++;
+      const far = n > S.next ? cueOf(aheadWords({ ...S, y, next: n }, out)) : null;
+      c = far && !this.cued.has(far.split(':')[0]) ? far : null;
+    }
     if (!c || this.cued.has(c.split(':')[0])) return;
     if (S.mirror) c = c.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));
     const kind = c.split(':')[0];
@@ -522,8 +535,17 @@ export default class Slalom {
       const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, secs = readSecs(c);
       this.slowT = { from: now, until: now + secs };
       store.set('flow:taught', [...taught, kind]);
-      this.hud.cue(c, secs + SLOW.out, true);
-    } else this.hud.cue(c);
+      this.showCue(c, out.at, secs + SLOW.out, true);
+    } else this.showCue(c, out.at, readSecs(c), false);
+  }
+  // A cue: on its trail sign under the clock, or (FLOW.pin 'snow') on the snow by the thing it's
+  // about; and (FLOW.point) a ring round that thing, the rest of the slope dimmed while the run
+  // goes slow
+  showCue(c, at, secs, slow) {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    if (at && FLOW.point !== 'none') this.mark = { x: at.x, y: at.y, from: now, until: now + secs, spot: FLOW.point === 'spot' && slow };
+    if (at && FLOW.pin === 'snow' && FLOW.chrome === 'full') this.hud.pin(c, 'sign' + (slow ? ' slow' : ''), at, secs);
+    else this.hud.cue(c, slow ? secs : 2.8, slow);
   }
   // TIDY.bar / TIDY.tools: while a start card is up, the top bar's zeros and the bottom's Retry and
   // Hint (which do nothing there) step back (css/theme.css html.sl-carded)
@@ -871,7 +893,11 @@ export default class Slalom {
       if (e.gate) {
         // In a Score: a gate made is a sound of the run on its side (Slalom is not a conductor
         // game), and a course's last gate is a landmark. A miss is its own soft sound.
-        if (!e.made) this.missAt = S.time;
+        if (!e.made) {
+          this.missAt = S.time;
+          // (FLOW.pin 'snow': the +3 s sits by the gate you missed, and rides up the screen with it)
+          if (timed(S) && FLOW.pin === 'snow' && FLOW.chrome === 'full') this.hud.pin(`Missed +${PENALTY} s`, 'lost', { x: e.gate.x, y: e.gate.y }, 2.4);
+        }
         sound.progress(progress(S));
         // (a miss shows its own red chip, not a green "ahead" against the ghost)
         if (this.ghostMode !== 'off' && this.ghost && e.made) {
@@ -894,14 +920,14 @@ export default class Slalom {
       if (e.quick) {
         const T = S.ticks || (S.ticks = []);
         T.push({ x: S.x, y: S.y, side: 0, at: S.time });
-        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.say('You found a quick line!');
+        if (QLINE.found && !S.practice && markFound(S.course, e.quick.i)) this.say('You found a quick line!', 'good', S);
       }
       if (e.fall) { breathHard(S, 1); this.trail.push({ gap: true, x: S.x, y: S.y }); this.falls.push({ x: Math.round(S.x * 10) / 10, y: Math.round(S.y * 10) / 10, at: S.time, f: S.fall ? { ...S.fall } : null }); }
       // what it sounds like: by how fast, how hard and what was hit (slalomsfx.js)
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
-        if (FLOW.chrome === 'full') this.say(tell('sank'), 'lost');
+        if (FLOW.chrome === 'full') this.say(tell('sank'), 'lost', S);
         else this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
@@ -914,8 +940,8 @@ export default class Slalom {
       }
       if (e.visit) {
         wildSound(e.visit === 'moose' && e.elk ? 'elk' : e.visit);
-        if (e.visit === 'warm') this.say('A warm-up at the hut: one chance back!');
-        if (e.visit === 'bonus') this.say('Bonus gate!');
+        if (e.visit === 'warm') this.say('A warm-up at the hut: one chance back!', 'good', S);
+        if (e.visit === 'bonus') this.say('Bonus gate!', 'good', S);
       }
       if (e.finish || e.out) this.end();
     }
@@ -1016,9 +1042,11 @@ export default class Slalom {
   // Small see-through notes while you ski (Jack, 2026-12-19: "small and subtle out of the way
   // on-screen see-through messages for certain actions/accomplishments during play"): under the
   // clock, a couple of seconds each. Off the slope, or with the bars, the old toast.
-  say(text, tone = 'good') {
+  // at: where on the hill it happened (FLOW.pin 'snow': the words sit there, not under the clock)
+  say(text, tone = 'good', at = null) {
     const S = this.S;
-    if (FLOW.chrome === 'full' && S && S.started && !S.ended) this.hud.note(text, tone);
+    if (at && FLOW.pin === 'snow' && FLOW.chrome === 'full' && S && S.started && !S.ended) this.hud.pin(text, tone, { x: at.x, y: at.y }, 2.6);
+    else if (FLOW.chrome === 'full' && S && S.started && !S.ended) this.hud.note(text, tone);
     else this.shell.toast(text);
   }
   // The medal you're racing for slipping away: a note once it's out of reach (too slow now, or a
@@ -1542,9 +1570,10 @@ export default class Slalom {
     const B = S.bear, chased = !!B && ['wake', 'run', 'gather', 'lunge', 'miss'].includes(B.phase) && S.y - B.y < 90;
     this.back = (this.back || 0) + ((chased ? 1 : 0) - (this.back || 0)) * Math.min(1, dtv / 0.6);
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    const lift = (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0);
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail, stop,
-      at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
+      at: lift,
       calm: this.calm,
       idle: this.counting && this.countAt != null && typeof performance !== 'undefined' ? performance.now() / 1000 - this.countAt : null,
       rush: VIEW.streaks && !this.calm && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
@@ -1552,13 +1581,51 @@ export default class Slalom {
       triesAlpha: TRIES.alpha,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
-      glass: FLOW.chrome === 'full',
+      glass: FLOW.chrome === 'full', bare: FLOW.chrome === 'full' && FLOW.ui === 'bare', night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night'),
+      pins: FLOW.pin === 'snow' && FLOW.chrome === 'full',
       strip: FLOW.chrome === 'full' ? null : stripOf(   // (no strip with the whole screen the slope: Jack, 2026-12-19)
         S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
+    // where a point on the hill is now (as drawScene puts it): the cue's ring, and the pins
+    const top = y - (this.h * (SKIER_AT - lift)) / this.unit;
+    this.drawMark(S, top);
+    if (this.hud) {
+      const cr = this.canvas.getBoundingClientRect(), hr = this.hud.root.getBoundingClientRect(), mir = !!S.mirror, u = this.unit, w = this.w, h = this.h;
+      this.hud.place((px, py) => {
+        const sy = (py - top) * u;
+        if (sy > h + 40) return null;
+        return { x: cr.left - hr.left + (mir ? w - px * u : px * u), y: cr.top - hr.top + sy, w: hr.width };
+      });
+    }
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
     if (!this.loop.held) { const dt = performance.now() - t0; afterFrame(dt); sharpFrame(t0, dt); } else sharpPause();
+  }
+
+  // FLOW.point: a ring round the thing a cue is about, breathing, and (spot, while the run goes
+  // slow the first time) the rest of the slope dimmed, so the eye goes there
+  drawMark(S, top) {
+    const m = this.mark;
+    if (!m || S.ended) return;
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    if (now > m.until + 0.4) { this.mark = null; return; }
+    const k = Math.min(1, (now - m.from) / 0.25) * Math.min(1, (m.until + 0.4 - now) / 0.4);
+    const g = this.g, u = this.unit, cx = S.mirror ? this.w - m.x * u : m.x * u, cy = (m.y - top) * u;
+    const r = Math.max(30, 7.5 * u) * (1 + 0.06 * Math.sin((now - m.from) * 5));
+    g.save();
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (m.spot) {
+      const sh = g.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 2.4);
+      sh.addColorStop(0, 'rgba(11,21,36,0)');
+      sh.addColorStop(1, `rgba(11,21,36,${(0.42 * k).toFixed(3)})`);
+      g.fillStyle = sh;
+      g.fillRect(0, 0, this.w, this.h);
+    }
+    g.lineWidth = 2.5;
+    g.strokeStyle = `rgba(255,255,255,${(0.95 * k).toFixed(3)})`;
+    g.shadowColor = 'rgba(11,21,36,.45)'; g.shadowBlur = 6;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    g.restore();
   }
 
   // ----- hint, menu, keys -----
