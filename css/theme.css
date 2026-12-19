@@ -43,7 +43,6 @@ body { background: var(--snow); color: var(--ink); }
 .dialog h2 { font-size: 22px; line-height: 1.15; }
 .set-title { font-size: 18px; }
 .dialog h3 { font-style: normal; font-weight: 600; }
-.dialog .tip-note, .deck-kind { font-style: normal; }
 
 /* Bars: snow, with a hairline toward the slope; the gate and time strip carries one red rule. */
 .bar, .standalone .bar, .standalone .rail { background: var(--snow); color: var(--ink); border-bottom: 1px solid var(--line); }
@@ -122,10 +121,6 @@ body { background: var(--snow); color: var(--ink); }
 .menu-tick { border-top-color: var(--line); }
 .shelf-note { color: #dfe7eecc; }
 
-/* Guides: level tabs on pale snow, the chosen one in navy with red dots. */
-.dialog .levels { background: var(--snow-lo); box-shadow: 0 6px 8px -6px #16263a40; }
-.level-tab[aria-selected="true"] { background: var(--ink); color: var(--snow); }
-.level-tab[aria-selected="true"] .level-dots { color: var(--race-hi); }
 
 /* Dusk and night courses: the frame goes dark so the lamp stays the brightest thing. */
 html.sl-night body { background: var(--night); }
@@ -157,9 +152,6 @@ html.sl-night .rt-banner:not(.sl-mapstart) i:not(.sl-go) { color: var(--race-hi)
   .btn { border-color: #e9eef255; }
   .btn.primary { background: #e9eef2; border-color: #e9eef2; color: #141c26; }
   .dialog input { background: #0e141c; color: #e9eef2; }
-  .dialog .levels { background: #1a2430; box-shadow: 0 6px 8px -6px #000a; }
-  .level-tab[aria-selected="true"] { background: #e9eef2; color: #141c26; }
-  .level-tab[aria-selected="true"] .level-dots { color: var(--race); }
   .set-back, .set-art, .menu-act svg { color: var(--race-hi); }
 }
 
@@ -383,10 +375,7 @@ html.sl-night .rt-banner:not(.sl-mapstart) .sl-modes button[aria-checked="true"]
    scroll, the level tabs pinned just under it; a long title is set smaller and tighter, and the
    tabs' names a little smaller, each given room. */
 .dialog.page .page-nav { z-index: 402; }
-.dialog.page .page-nav ~ .levels, .dialog.page .levels { top: 33px; }
 .page-title { font-size: 15px !important; letter-spacing: .1em; padding: 0 4px; }
-.level-tab { padding: 5px 3px; }
-.level-tab .level-name { font-size: 13px; letter-spacing: 0; }
 /* (Jack, 2026-12-15 8:44 PM MT, on a narrower phone: still cramped.) The page bar's three parts
    each keep their own room: the title takes what's left between ‹ Menu and ✕, centred, and goes on
    two lines before it ever runs under them. The level tabs and a start card's buttons size to their
@@ -394,14 +383,9 @@ html.sl-night .rt-banner:not(.sl-mapstart) .sl-modes button[aria-checked="true"]
 .page-nav { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 2px; }
 .page-title { white-space: normal !important; text-align: center; font-size: clamp(13px, 3.9vw, 15px) !important; letter-spacing: .08em; line-height: 1.15; overflow: visible; text-overflow: clip; }
 .page-back { padding: 0 6px; font-size: 15px; }
-.level-tab { flex: 1 1 auto; padding: 5px 4px; }
-.level-tab .level-name { font-size: clamp(11.5px, 3.4vw, 13px); }
-.dialog .levels { gap: 2px; }
 .rt-banner .sl-free.sl-from { gap: 2px; }
 .rt-banner .sl-free.sl-from button { flex: 1 1 auto; padding: 2px 3px; font-size: clamp(11px, 3.6vw, 14px); }
 /* Tips scrolling under the tabs no longer peek out at their sides and corners. */
-.dialog.page .levels::before { content: ''; position: absolute; inset: -6px -40px -6px; z-index: -1; background: var(--snow, #f7f9fb); pointer-events: none; }
-@media (prefers-color-scheme: dark) { .dialog.page .levels::before { background: #141c26; } }
 
 /* ---------- TIDY (Jack, 2026-12-17): less on the start and finish cards, and things you can tap
    look tappable. Each dial is a class on <html>: td-<dial>-<value> (js/games/slalomtidy.js). ---------- */

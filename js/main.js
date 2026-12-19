@@ -14,11 +14,10 @@ import { sound } from './core/sound.js';
 import { music } from './core/music.js';
 import './core/sfx.js';
 import { SETS } from './core/musicsets.js';
-import { openSettings, SET_ART } from './core/settings.js';
+import { openSettings } from './core/settings.js';
 import { switches } from './core/switches.js';
 import { meter, describe as frameWords } from './core/framemeter.js';
 import { lowered, SHARP } from './games/slalomsharp.js';
-import { loadGuide, loadHowto, isLocked } from './guides/index.js';
 
 export const VERSION = '0.36.0';
 
@@ -46,8 +45,7 @@ function scrim(center, dismissable = true) {
 }
 
 // ---------- one stack of pages (Jack, 2026-12-14: "better navigation in menus, including a back button") ----------
-// The ••• menu is the top of a short stack. What it opens (How to play, Strategy, Statistics,
-// Music, Courses) is a page with ‹ Menu at its top left, back to the menu, and ✕ at its top
+// The ••• menu is the top of a short stack. What it opens (Statistics, Courses, Settings) is a page with ‹ Menu at its top left, back to the menu, and ✕ at its top
 // right, back to the run. A swipe in from the left edge goes back one step, as on iPhone.
 let fromMenu = false;      // true while a menu item's tap runs: the page it opens gets ‹ Menu
 function openMenu() { if (current && current.game.menu) menuSheet(titleText(), current.game.menu()); }
@@ -154,7 +152,7 @@ function sheet({ title, items }) {
 // A game's menu: a hand of cards (Jack's picks, 2026-12-10: the cards look, icon with its
 // word, fits one screen). The game lists its items as for sheet(); here they are sorted by
 // what they are, so the same kind of thing sits in the same place in every game:
-//   cards  New, Restart, How to play, Strategy, Statistics, Music: a picture and a word each
+//   cards  New, Restart, Statistics: a picture and a word each
 //   then   who you play ("Playing"), the game's own choices, the rest, each a wide card
 //   last   volume
 // A set of ticked choices becomes side-by-side buttons when its words are short, under the
@@ -164,8 +162,6 @@ const MENU_ART = {
   again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.4h-3.4"/>',
   restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.4h3.4"/>',
   stats: '<path d="M6 19v-6M12 19V5M18 19v-9"/>',
-  how: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 16.6v.2"/>',
-  guide: '<path d="M12 6.5C10 5 7.5 4.6 4.5 5v13c3-.4 5.5 0 7.5 1.5 2-1.5 4.5-1.9 7.5-1.5V5c-3-.4-5.5 0-7.5 1.5zM12 6.5v13"/>',
   music: '<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="16.8" cy="15.5" r="2.3"/>',
   sound: '<path d="M4 10v4h3l4 3.5v-11L7 10zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/>',
   // (the pause menu's first tier: Jack, 2026-12-19)
@@ -227,15 +223,11 @@ function menuSheet(title, items) {
     });
   } else {
     const fresh = take(isNew), again = take(isRestart);
-    const how = take(i => i.label === 'How to play'), guide = take(i => i.label === 'Strategy'), stats = take(i => i.label === 'Statistics');
-    const music = { label: 'Music', hint: playingName, onTap: () => musicShelf() };
+    const stats = take(i => i.label === 'Statistics');
     hand = [
       fresh && card(fresh, 'again'),
       again && card(again, 'restart', 'Restart'),
-      how && card(how, 'how'),
-      guide && card({ ...guide, hint: '' }, 'guide'),
       stats && card(stats, 'stats'),
-      !sound.toy && card(music, 'music'),
     ].filter(Boolean);
   }
   box.append(el('div', { class: 'menu-hand n' + hand.length }, hand));
@@ -307,7 +299,6 @@ function menuSheet(title, items) {
   if (!tiered) { shown.push(sws); box.append(el('div', { class: 'menu-wides' }, shown)); }
   else {
     // the second tier: one row, More, that opens in place (and stays open next time)
-    // (one music only: no Music shelf here, just the switch. Jack, 2026-12-19)
     const open = () => { try { return localStorage.getItem('slalom:menu:more') === '1'; } catch { return false; } };
     const fold = el('div', { class: 'menu-more' }, more);
     const head = el('button', { class: 'menu-wide menu-more-head', type: 'button', 'aria-expanded': String(open()) }, el('span', { class: 'menu-name', text: 'More' }), el('span', { class: 'hint chev' }));
@@ -325,37 +316,6 @@ function menuSheet(title, items) {
   s.append(box);
   swipeToClose(box, close);
   return close;
-}
-
-// Music inside a run: the music sets as a short shelf of pictures (Jack, 2026-12-15, "7a").
-// Tapping one plays it at once, and turns Music on.
-function musicShelf(changed) {
-  const back = takeBack();
-  const s = scrim(false);
-  s.classList.add('felt');
-  const box = el('div', { class: 'sheet menu shelf', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Music' });
-  const close = () => { stop(); closeNode(s); };
-  s._back = back ? () => { close(); back(); } : close;
-  const marks = [];
-  const cards = Object.keys(SETS).map(id => {
-    const small = el('small');
-    const pic = `<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_ART[id]}</svg>`;
-    const b = el('button', { class: 'menu-act own-sound', type: 'button', role: 'radio', html: pic });
-    b.append(el('span', { text: SETS[id].name }), small);
-    marks.push(() => {
-      b.setAttribute('aria-checked', String(music.set === id && switches.music));
-      small.textContent = SETS[id].hint;
-    });
-    b.addEventListener('click', () => { music.setSet(id); if (!switches.music) switches.setMusic(true); sound.unlock(); redraw(); });
-    return b;
-  });
-  const redraw = () => { for (const m of marks) m(); if (changed) changed(); };
-  const stop = music.watch(() => { if (!box.isConnected) { stop(); return; } redraw(); });
-  box.append(el('div', { class: 'grab', 'aria-hidden': 'true' }), navBar('Music', { back: back && s._back, close }),
-    el('div', { class: 'menu-hand n' + cards.length, role: 'radiogroup', 'aria-label': 'Music' }, cards));
-  redraw();
-  s.append(box);
-  swipeToClose(box, close);
 }
 
 // Pull a sheet down from its top to close it, as on iPhone. Only while it is scrolled to
@@ -380,11 +340,6 @@ function swipeToClose(box, close) {
     else box.style.transform = '';
     if (dy > 6) { const stop = e => { e.stopPropagation(); e.preventDefault(); }; box.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => box.removeEventListener('click', stop, true), 400); }
   });
-}
-
-// Numbered advice: a bold lead-in, its picture if it has one, then the rest of the sentence.
-function tipList(tips) {
-  return el('ol', { class: 'tips' }, tips.map(t => el('li', {}, el('b', { text: t.head }), t.node ? t.node() : null, t.text ? el('span', { class: 'tip-text', text: ' ' + t.text }) : null, t.note ? el('span', { class: 'tip-note', text: ' ' + t.note }) : null)));
 }
 
 function dialog(opts) {
@@ -426,38 +381,6 @@ function dialog(opts) {
     for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: String(v) }));
     box.append(dl);
   };
-  // Pictures, each under a short heading: How to play, a rule at a time.
-  if (opts.panels) box.append(el('div', { class: 'howto' }, opts.panels.flatMap(p => [el('h3', { text: p.head }), p.node()])));
-  if (opts.tips) box.append(tipList(opts.tips));
-  // A guide in levels: a tab for each (dots and a name), and under it that level's tips.
-  // Beginner opens first.
-  if (opts.levels) {
-    const tabs = el('div', { class: 'levels', role: 'tablist', 'aria-label': 'Levels' });
-    const pane = el('div', { class: 'level-pane', role: 'tabpanel' });
-    const show = i => {
-      [...tabs.children].forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); b.tabIndex = k === i ? 0 : -1; });
-      const L = opts.levels[i];
-      const parts = [];
-      if (L.locked) parts.push(el('p', { class: 'level-locked', text: 'This level isn’t open yet.' }));
-      else parts.push(tipList(L.tips));
-      pane.replaceChildren(...parts);
-      if (box.scrollTop > tabs.offsetTop) box.scrollTop = tabs.offsetTop;
-    };
-    opts.levels.forEach((L, i) => {
-      const b = el('button', { class: 'level-tab' + (L.locked ? ' locked' : ''), type: 'button', role: 'tab' },
-        el('span', { class: 'level-dots', 'aria-hidden': 'true', text: L.mark || '●'.repeat(i + 1) + '○'.repeat(Math.max(0, (opts.marked || opts.levels.length) - i - 1)) }),
-        el('span', { class: 'level-name', text: L.name }));
-      b.addEventListener('click', () => show(i));
-      tabs.append(b);
-    });
-    tabs.addEventListener('keydown', e => {
-      const k = [...tabs.children].findIndex(b => b.getAttribute('aria-selected') === 'true');
-      const to = e.key === 'ArrowRight' ? k + 1 : e.key === 'ArrowLeft' ? k - 1 : -1;
-      if (to >= 0 && to < tabs.children.length) { e.preventDefault(); show(to); tabs.children[to].focus(); }
-    });
-    box.append(tabs, pane);
-    show(opts.levelAt || 0);
-  }
   if (opts.rows && opts.rows.length) addRows(opts.rows);
   for (const g of opts.groups || []) { box.append(el('h3', { text: g.name })); addRows(g.rows); }
   if (opts.fine) box.append(el('p', { class: 'fine', text: opts.fine }));
@@ -554,39 +477,11 @@ const iosTab = (() => {
   return ios && !standalone;
 })();
 
-// ---------- the strategy guide and How to play ----------
-
-// The game's guide: its tips in levels (Beginner, Intermediate, Advanced, Field guide).
-async function openGuide(id) {
-  const back = takeBack();
-  let guide = null;
-  try { guide = await loadGuide(id); } catch (err) { console.error(err); }
-  if (!guide) { toast('Couldn’t load this guide. Check your connection and try again.'); return; }
-  dialog({
-    title: guide.title,
-    marked: guide.levels.filter(L => !L.mark).length,
-    levels: guide.levels.map((L, i) => ({ name: L.name, mark: L.mark, tips: L.tips, locked: isLocked(id, i) })),
-    fine: guide.fine,
-    back,
-  });
-}
-
-// How to play: in pictures where the game has them, otherwise the game's own words.
-async function openHowto(id, title, text, opts) {
-  const back = takeBack();
-  let h = null;
-  try { h = await loadHowto(id, opts); } catch (err) { console.error(err); }
-  if (!h) { dialog({ title, text, back }); return; }
-  dialog({ title: h.title || title, panels: h.panels, fine: h.fine, back });
-}
-
 const shell = {
   status: setStatus,
   tools: setTools,
   tool: patchTool,
   sheet, dialog, toast, iosTab,
-  guide: openGuide,
-  howto: openHowto,
   home: () => closeOverlays(),     // one game: there is no game list to go back to
   title: setTitle,                 // the top bar's name: (text, mark svg)
   menu: openMenu,                  // the game's menu, from its own pause button (FLOW.chrome 'full')

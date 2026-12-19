@@ -1,8 +1,8 @@
 // Settings: one page for everything that is not a game (it began as the arcade's
 // js/core/settings.js at 0.61.0).
-// Sound (music and sounds), play, saves, and help, as grouped rows in the iPhone manner; Music
+// Sound (music and sounds), play, saves, and help, as grouped rows in the iPhone manner; Backup
 // and About are pages of their own, reached by a row and left by the link at the top.
-// Music is the choice of music set (core/music.js: Snow Pop, Alpine Jet Set), Jack, 2026-12-15.
+// One music, Snow Pop (Jack, 2026-12-19: no picker).
 
 import { say } from '../games/slalomtidy.js';
 import { el } from './util.js';
@@ -32,9 +32,7 @@ const ART = {
   flake: '<path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8"/><path d="M10 5.5 12 7.3l2-1.8M10 18.5l2-1.8 2 1.8"/>',
   gauge: '<path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l4-5"/>',
   snowpop: '<path d="M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5M9.6 5 12 7.4 14.4 5M9.6 19 12 16.6 14.4 19M4.9 11.1l3.3.9-.9 3.3M19.1 12.9l-3.3-.9.9-3.3"/>',
-  jetset: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 5.8a6.2 6.2 0 0 1 6.2 6.2M12 18.2A6.2 6.2 0 0 1 5.8 12"/>',
 };
-export const SET_ART = ART;
 const pic = name => { const i = el('i', { class: 'set-art' }); i.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[name]}</svg>`; return i; };
 
 export function soundSummary() {
@@ -144,8 +142,6 @@ export function openSettings(ctx, page = 'home') {
           // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
           toggle('Music', 'Plays all the time', () => switches.music, () => { switches.setMusic(!switches.music); sound.unlock(); redraw(); }, 'music'),
           toggle('Sounds', 'Skis, gates, falls and taps', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
-          // (ctx.oneMusic: one music only, no picker. Jack, 2026-12-19)
-          ctx.oneMusic ? null : row('Music', () => SETS[music.set].name, () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),
@@ -192,26 +188,6 @@ export function openSettings(ctx, page = 'home') {
       ]];
     },
 
-    music() {
-      // The music sets (Jack's pick 7a, 2026-12-15): each a whole set of tracks for every place
-      // in the game. Tapping one switches at once, so you hear it where you are.
-      const choice = id => {
-        const X = SETS[id], small = el('small');
-        const b = el('button', { class: 'set-row set-score own-sound', type: 'button', role: 'radio' });
-        b.append(pic(id), el('span', { class: 'set-name' }, el('em', { text: X.name }), small), el('span', { class: 'set-check', 'aria-hidden': 'true' }));
-        marks.push(() => {
-          b.setAttribute('aria-checked', String(music.set === id));
-          small.textContent = X.hint + (X.draft ? ' · first takes, new ones coming' : '');
-        });
-        b.addEventListener('click', () => { music.setSet(id); if (!switches.music) switches.setMusic(true); sound.unlock(); redraw(); });
-        return b;
-      };
-      return ['Music', [
-        note('A track for every run, the Open hill’s day and the menus. Tap one to hear it.'),
-        ...group('', ...Object.keys(SETS).map(choice)),
-      ]];
-    },
-
     backup() {
       return ['Backup', [
         note('Your best times, medals, ghosts and settings are saved only in this copy of the app. A backup keeps them safe, or moves them to another phone or to Safari.'),
@@ -237,7 +213,7 @@ export function openSettings(ctx, page = 'home') {
         // Only what this app uses (Jack, 2026-12-14: no voices, frog or Orrery here; Slalom is
         // steered by touch, so no tilt test either).
         ...group('Credits',
-          fact('Music', 'Snow Pop, Alpine Jet Set'),
+          fact('Music', 'Snow Pop'),
           fact('Type', 'Jost, Libre Caslon Text')),
         note('Music: made for Slalom with Suno, then cut to loop. Tempo changes between tracks use Signalsmith Stretch by Geraint Luff (MIT License).'),
         note('Type: Jost by Owen Earl and Libre Caslon Text by Impallari Type, both under the SIL Open Font License.'),
@@ -255,9 +231,8 @@ export function openSettings(ctx, page = 'home') {
     body.replaceChildren(...nodes.filter(Boolean));
     body.scrollTop = 0;
     for (const m of marks) m();
-    if (name === 'music') requestAnimationFrame(() => { const on = body.querySelector('.set-score[aria-checked="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' }); });
   }
-  pages.home.label = 'Settings'; pages.music.label = 'Music'; pages.about.label = 'About'; pages.backup.label = 'Backup';
+  pages.home.label = 'Settings'; pages.about.label = 'About'; pages.backup.label = 'Backup';
   function go(name) { stack.push(name); show(); }
   back.addEventListener('click', () => { stack.pop(); if (stack.length) show(); else close(); });
 

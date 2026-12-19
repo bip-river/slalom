@@ -154,10 +154,6 @@ input { font: inherit; }
   -webkit-user-select: text; user-select: text;
 }
 .dialog .btn:disabled { opacity: .45; }
-.dialog ol.tips { margin: 6px 0 0; padding-left: 1.4em; text-align: left; font-size: 15px; line-height: 1.45; -webkit-user-select: text; user-select: text; }
-.dialog ol.tips li { margin-top: 8px; }
-.dialog ol.tips li::marker { color: var(--ink-soft); }
-.dialog .tip-note { color: var(--ink-soft); font-style: italic; }
 .dialog p.fine { font-size: 12px; line-height: 1.4; color: var(--ink-soft); word-break: break-word; }
 .dialog-actions { display: flex; gap: 10px; margin-top: 20px; }
 .dialog-actions.stack { flex-direction: column-reverse; }

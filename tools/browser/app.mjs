@@ -1,5 +1,5 @@
 // Slalom on its own, in the browser at phone size: it opens straight into the game, the gear
-// opens Settings with the music sets, the game menu and its Music shelf work, a track plays, a run starts and
+// opens Settings (one music, no picker), the game menu works, a track plays, a run starts and
 // steers, saves are kept under 'slalom:', and once loaded it works offline.
 // Run with the app served on port 8080 (npm run serve).
 import { launch, phone, BASE, SHOTS } from './lib.mjs';
@@ -19,40 +19,25 @@ const named = await G(() => { const b = document.querySelector('#play-title .bar
 ok(named && named.toLowerCase() !== 'slalom', 'the top bar names the course: ' + named);
 ok(await G(() => !document.querySelector('#home') && !document.querySelector('#btn-back')), 'no game list and no back button');
 
-// the gear: Settings, with Slalom's music
+// the gear: Settings, with one music (Snow Pop) and no picker (Jack, 2026-12-19)
 await page.click('#btn-settings');
 await page.waitForTimeout(300);
-const settingsText = await G(() => document.querySelector('#overlay').innerText);
-ok(/settings/i.test(settingsText) && /Snow Pop/.test(settingsText), 'the gear opens Settings, Music shows Snow Pop');
+const settingsText = await G(() => document.querySelector('#overlay').innerText), picker = await G(() => !!document.querySelector('.set .set-score'));
+ok(/settings/i.test(settingsText) && !/Alpine Jet Set/.test(settingsText) && !picker, 'the gear opens Settings, with no music picker');
 await page.screenshot({ path: `${SHOTS}/app-settings.png` });
-await page.locator('.set-row >> text=Snow Pop').first().click();
-await page.waitForTimeout(300);
-const music = await G(() => document.querySelector('#overlay').innerText);
-ok(/Snow Pop/.test(music) && /Alpine Jet Set/.test(music) && !/Crisp|Harbour|Noir/.test(music), 'the Music page offers the two music sets, and no old Scores');
 // as the app opens, before any run, the Lodge plays (here under Settings)
-await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge plays as the app opens'), () => ok(false, 'the Lodge plays as the app opens'));
-await page.locator('.set [role=radio] >> text=Alpine Jet Set').first().click();
-await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.set === 'jetset', null, { timeout: 15000 }).then(() => ok(true, 'choosing Alpine Jet Set plays it'), () => ok(false, 'choosing Alpine Jet Set plays it'));
-await page.locator('.set [role=radio] >> text=Snow Pop').first().click();
-await page.screenshot({ path: `${SHOTS}/app-music.png`, fullPage: true });
+await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge' && window.slalom.music.playing.set === 'snowpop', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge plays as the app opens'), () => ok(false, 'the Lodge plays as the app opens'));
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 await G(() => document.querySelector('#overlay').replaceChildren());
 
-// the game's own menu and its Music shelf
+// the game's own menu
 await page.click('#btn-menu');
 await page.waitForTimeout(300);
 ok(await G(() => !!document.querySelector('.sheet.menu')), 'the game menu opens');
 await page.screenshot({ path: `${SHOTS}/app-menu.png` });
 ok(await G(() => document.querySelector('.menu-head .sheet-title').textContent.trim().length > 0 && !!document.querySelector('.menu-head .page-x')), 'the menu has its name and ✕');
 ok(await G(() => document.querySelectorAll('.menu-sws [role=switch]').length === 2 && !document.querySelector('.menu-vol')), 'the menu has two sound switches, Music and Sounds, and no slider');
-await page.locator('.menu-act >> text=Music').click();
-await page.waitForTimeout(300);
-const shelf = await G(() => document.querySelector('.shelf') && document.querySelector('.shelf').innerText);
-ok(shelf && /Snow Pop/.test(shelf) && /Alpine Jet Set/.test(shelf), 'the Music shelf has the two music sets');
-// one stack: ‹ Menu goes back to the menu, ✕ back to the run
-await page.locator('.shelf .page-back').click();
-await page.waitForTimeout(300);
-ok(await G(() => !!document.querySelector('.sheet.menu') && !document.querySelector('.shelf')), '‹ Menu on the Music shelf goes back to the menu');
+ok(await G(() => !document.querySelector('.menu-act.own-sound') && ![...document.querySelectorAll('.menu-act')].some(b => /Music/.test(b.textContent))), 'no Music shelf in the menu (one music)');
 // (How to play and Strategy are gone: Jack, 2026-12-19)
 ok(await G(() => ![...document.querySelectorAll('.sheet.menu button')].some(b => /How to play|Strategy/.test(b.textContent))), 'no How to play or Strategy in the menu');
 await page.locator('.menu-act >> text=Statistics').click();
