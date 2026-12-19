@@ -28,15 +28,19 @@
 import { el } from '../core/util.js';
 
 export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3 };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'smart', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.3 };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'smart', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15 };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
+//   open  { lines }        the Open hill's trailhead sign (it has no start house)
 //   fin   { lines, medal, at, before }  the finish scoreboard: before the finish, the course and your
 //         best; after, your time, how it stands, the medal (popping in from `at`, ms)
-export const RACE = { start: null, fin: null };
+export const RACE = { start: null, fin: null, open: null };
 // how long a cue takes to read, in seconds (FLOW.teach)
 export const readSecs = text => 1.4 + 0.3 * String(text).split(/\s+/).length;
-export const FLOW = { ...FLOW_V1 };
+// Jack's picks (options page, 2026-12-18 8:47 PM MT): race day, next if you won something new, sign
+// and slow motion at 15%, the scoreboard and start board as built, tap the scoreboard for details,
+// a trailhead sign on the Open hill.
+export const FLOW = { ...FLOW_HUD };
 export function setFlow(o = {}) { for (const k of Object.keys(o)) if (k in FLOW_V1) FLOW[k] = o[k]; }
 
 // Hint's words for what's ahead (aheadWords in slalom.js) cut to a cue a skier can read at speed.

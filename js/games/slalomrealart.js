@@ -283,6 +283,7 @@ export function drawClouds(g, w, h, u, S, top, bottom, sx, sy, t, every, wx) {
 // (0 to 1: how far the medal has popped in) }.
 const MEDAL_FILL = { 1: ['#e7b48a', '#a8683a'], 2: ['#f3f5f7', '#9aa3ab'], 3: ['#ffe28a', '#c99a1e'], 4: ['#e9f6ff', '#7fb5d8'], 5: ['#ffb4a8', '#c8322a'] };
 export function drawBoard(g, u, x, y, lines, o = {}) {
+  const wood = o.wood;
   const pad = 1.6 * u, gap = 0.7 * u;
   const hs = lines.map(l => l.size * u);
   const medal = o.medal ? 9 * u : 0;
@@ -291,10 +292,10 @@ export function drawBoard(g, u, x, y, lines, o = {}) {
   const bh = Math.max(H, medal + 2 * pad);
   // two legs, set in the snow
   for (const px of [L + 3 * u, L + W - 3 * u]) {
-    g.save(); g.translate(px, y); g.scale(u, u); K.seat(g, 1, px, 1); K.post(g, 0, 0.2, -3.4, 0.7, [70, 96, 130], [22, 38, 58]); g.restore();
+    g.save(); g.translate(px, y); g.scale(u, u); K.seat(g, 1, px, 1); K.post(g, 0, 0.2, -3.4, 0.7, wood ? [130, 96, 62] : [70, 96, 130], wood ? [70, 50, 32] : [22, 38, 58]); g.restore();
   }
   g.save(); g.shadowColor = 'rgba(20,40,70,.32)'; g.shadowOffsetX = 1.1 * u; g.shadowOffsetY = 1.8 * u; g.shadowBlur = 1.2 * u;
-  g.fillStyle = '#16263a'; if (g.roundRect) { g.beginPath(); g.roundRect(L, T, W, bh, 0.9 * u); g.fill(); } else g.fillRect(L, T, W, bh); g.restore();
+  g.fillStyle = wood ? '#6b4a2e' : '#16263a'; if (g.roundRect) { g.beginPath(); g.roundRect(L, T, W, bh, 0.9 * u); g.fill(); } else g.fillRect(L, T, W, bh); g.restore();
   g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 0.25 * u; g.strokeRect(L + 0.5 * u, T + 0.5 * u, W - u, bh - u);
   K.snowEdge(g, L, L + W, T, 0.5 * u, Math.round(x));
   let cx = x;
@@ -320,4 +321,6 @@ export function drawBoard(g, u, x, y, lines, o = {}) {
     g.fillText(l.text, cx, ty + (hs[i] - px) / 2);
     ty += hs[i] + gap;
   });
+  if (wood) { g.strokeStyle = 'rgba(40,24,12,.35)'; g.lineWidth = 0.15 * u; g.beginPath(); for (let k = 1; k < 4; k++) { const yy = T + bh * k / 4; g.moveTo(L + 0.6 * u, yy); g.lineTo(L + W - 0.6 * u, yy); } g.stroke(); }
+  return { x: L, y: T, w: W, h: bh };
 }

@@ -1283,6 +1283,8 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  // FLOW.look 'race': the Open hill's trailhead sign, beside where she waits
+  if (RA.RACE.open && S.mode === 'open' && top < 30) RA.drawBoard(g, u, sx(WIDE_ / 2 + 26), sy(-2), RA.RACE.open.lines, { w: 44, wood: true });
   // a race course's start house (REAL.start)
   if (REAL.start.on && S.mode !== 'open' && top < 26) RA.drawStart(g, u, sx, sy, WIDE_ / 2, S, S.time || 0, `700 ${2.1 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
   // the finish
@@ -1293,7 +1295,7 @@ export function drawScene(g, view, S, o) {
     // FLOW.look 'race': the finish scoreboard below the line, where she stops
     if (RA.RACE.fin && S.mode !== 'open') {
       const F = RA.RACE.fin, now = typeof performance !== 'undefined' ? performance.now() : 0;
-      RA.drawBoard(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
+      F.rect = RA.drawBoard(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
     }
   }
 
