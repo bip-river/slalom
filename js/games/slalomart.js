@@ -1295,7 +1295,7 @@ export function drawScene(g, view, S, o) {
     // FLOW.look 'race': the finish scoreboard below the line, where she stops
     if (RA.RACE.fin && S.mode !== 'open') {
       const F = RA.RACE.fin, now = typeof performance !== 'undefined' ? performance.now() : 0;
-      F.rect = RA.drawBoard(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
+      F.rect = (F.timer ? RA.drawTimer : RA.drawBoard)(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
     }
   }
 
@@ -1673,11 +1673,13 @@ export function drawScene(g, view, S, o) {
     const v = o.gap.v, even = Math.abs(v) < 0.05, vs = o.gap.vs || 'the ghost', text = even ? `Level with ${vs}` : `${Math.abs(v).toFixed(1)} s ${v < 0 ? 'ahead of' : 'behind'} ${vs}`;
     g.save();
     g.globalAlpha = o.gap.fade;
-    g.font = `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
+    // (o.glass, the whole screen the slope: see-through, in the clock's type, beside it at the top)
+    g.font = o.glass ? `600 ${Math.max(13, 3.2 * u)}px Jost, system-ui, sans-serif` : `700 ${Math.max(13, 3.4 * u)}px "Libre Caslon Text", Georgia, serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const tw = g.measureText(text).width, ph = Math.max(22, 6 * u), y = sh + (st && st.pace != null ? 6 : 0) + Math.max(14, 4 * u) + ph / 2;
-    g.fillStyle = 'rgba(255,255,255,.9)';
+    const tw = g.measureText(text).width, ph = Math.max(o.glass ? 26 : 22, 6 * u), y = o.glass ? 14 + 15 : sh + (st && st.pace != null ? 6 : 0) + Math.max(14, 4 * u) + ph / 2;
+    g.fillStyle = o.glass ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.9)';
     g.beginPath(); g.roundRect(w / 2 - tw / 2 - ph / 2, y - ph / 2, tw + ph, ph, ph / 2); g.fill();
+    if (o.glass) { g.strokeStyle = 'rgba(22,38,58,.25)'; g.lineWidth = 1.25; g.stroke(); g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 4; }
     g.fillStyle = even ? INK : v < 0 ? GO : RED;
     g.fillText(text, w / 2, y + 0.5);
     g.restore();

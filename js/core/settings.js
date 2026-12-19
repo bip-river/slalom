@@ -102,6 +102,21 @@ export function openSettings(ctx, page = 'home') {
   // the single instruments are tucked into Music; the tilt test and Restart sound into
   // About, under Fixing problems. The Pond slider, the list of every game sound and the
   // list of every guide are gone.
+  // (rows shared by both layouts of the front page)
+  const snowRow = () => toggle('Falling snow', 'Snow that comes and goes on some courses', () => FALLING.on, () => { setFalling(!FALLING.on); store.set('opt:slalom:snowfall', FALLING.on); redraw(); }, 'flake');
+  const vibeRow = () => { const b = toggle('Vibration', 'Light ticks as you steer and pass gates', () => haptics.on, () => { haptics.setOn(!haptics.on); haptics.tick(); redraw(); }, 'buzz'); haptics.cover(b); return b; };
+  const silencedRow = () => toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell');
+  const segRow = (label, note, KEY, now, opts, cls) => {
+    const seg = el('span', { class: 'set-speed' + (cls ? ' ' + cls : ''), role: 'radiogroup', 'aria-label': label }, opts.map(([v, text]) => {
+      const b = el('button', { type: 'button', role: 'radio', text });
+      marks.push(() => b.setAttribute('aria-checked', String(now() === v)));
+      b.addEventListener('click', () => { store.set(KEY, v); redraw(); });
+      return b;
+    }));
+    return el('div', { class: 'set-row sl-col' }, el('span', { class: 'set-what' }, label, el('small', { text: note })), seg);
+  };
+  const speedRow = () => segRow('Game speed', say('speedNote'), 'opt:slalom:speed', () => { const v = +store.get('opt:slalom:speed', 1); return [1, 0.9, 0.8, 0.7].includes(v) ? v : 1; }, [1, 0.9, 0.8, 0.7].map(v => [v, Math.round(v * 100) + '%']));
+  const hintRow = (note = say('hintNote')) => segRow('Hint line', note, 'opt:slalom:hint', () => hintLine(), [['off', 'Off'], ['slip', 'After a slip'], ['always', 'Always']], 'set-hint');
   const pages = {
     home() {
       const state = el('p', { class: 'set-note', 'aria-live': 'polite' });
@@ -109,12 +124,28 @@ export function openSettings(ctx, page = 'home') {
         state.textContent = music.failed ? (navigator.onLine === false ? 'Connect to the internet to download the music. You only need to do this once.' : 'Couldn’t download the music. It tries again by itself.') : '';
         state.hidden = !state.textContent;
       });
+      // ctx.clean (Jack, 2026-12-19: "we don't need switches for music and sound under settings anymore
+      // since they are already in the menu. Clean up the menu and settings and improve the layout"):
+      // Play, Look and feel, Your progress, About. Music and Sounds live in the menu; one music, no picker.
+      if (ctx.clean) return ['Settings', [
+        ...group('Play', speedRow(), hintRow('The way through the next gates, drawn on the snow.')),
+        ...group('Look and feel',
+          snowRow(),
+          haptics.available ? vibeRow() : null,
+          sound.canPlaySilenced ? silencedRow() : null),
+        state,
+        ...group('Your progress',
+          row('Backup', 'Save or restore', () => go('backup'), { art: 'save' }),
+          SEASON.where !== 'stats' && ctx.season ? row('New season', `Now: Season ${seasonNow(localStorage).n}`, () => { close(); ctx.season(); }, { art: 'flake' }) : null),
+        ...group('', row('About', ctx.version, () => go('about'), { art: 'info' })),
+      ]];
       return ['Settings', [
         ...group('Sound',
           // Music and Sounds (Jack, 2026-12-14): two switches; how loud is the device's own volume.
           toggle('Music', 'Plays all the time', () => switches.music, () => { switches.setMusic(!switches.music); sound.unlock(); redraw(); }, 'music'),
           toggle('Sounds', 'Skis, gates, falls and taps', () => switches.sounds, () => { switches.setSounds(!switches.sounds); sound.unlock(); if (switches.sounds) sound.play('tap'); redraw(); }, 'sound'),
-          row('Music', () => SETS[music.set].name, () => go('music'), { art: 'music' }),
+          // (ctx.oneMusic: one music only, no picker. Jack, 2026-12-19)
+          ctx.oneMusic ? null : row('Music', () => SETS[music.set].name, () => go('music'), { art: 'music' }),
           // Sound through the iPhone's silent switch. Off unless chosen, since it pauses
           // whatever else is playing; offered only where Safari can do it.
           sound.canPlaySilenced ? toggle('Play when silenced', 'Pauses other audio, like podcasts', () => sound.playSilenced, hear(() => sound.setPlaySilenced(!sound.playSilenced)), 'bell') : null),

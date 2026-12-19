@@ -307,8 +307,7 @@ function menuSheet(title, items) {
   if (!tiered) { shown.push(sws); box.append(el('div', { class: 'menu-wides' }, shown)); }
   else {
     // the second tier: one row, More, that opens in place (and stays open next time)
-    if (!sound.toy) more.push(rowCard({ label: 'Music', hint: playingName, more: true, onTap: () => musicShelf() }));
-    more.push(sws);
+    // (one music only: no Music shelf here, just the switch. Jack, 2026-12-19)
     const open = () => { try { return localStorage.getItem('slalom:menu:more') === '1'; } catch { return false; } };
     const fold = el('div', { class: 'menu-more' }, more);
     const head = el('button', { class: 'menu-wide menu-more-head', type: 'button', 'aria-expanded': String(open()) }, el('span', { class: 'menu-name', text: 'More' }), el('span', { class: 'hint chev' }));
@@ -319,7 +318,8 @@ function menuSheet(title, items) {
     });
     // the third: Settings, last
     const end = items.filter(i => i.end).map(rowCard);
-    box.append(el('div', { class: 'menu-wides' }, shown, head, fold, end));
+    // (Music and Sounds stay in sight, one row under the big cards: Jack, 2026-12-19)
+    box.append(el('div', { class: 'menu-wides' }, shown, sws, head, fold, end));
   }
   redraw();
   s.append(box);
@@ -604,6 +604,7 @@ function settings(page) {
   return openSettings({
     game: current ? current.def : null,
     version: VERSION, standalone,
+    clean: document.documentElement.classList.contains('sl-full'),   // (the whole screen the slope: Settings without what the menu has)
     details, saveBackup, pickBackup,
     season: () => { if (current && current.game.askSeason) current.game.askSeason(); },
   }, page);

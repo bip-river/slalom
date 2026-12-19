@@ -61,12 +61,22 @@ const menu = await G(() => ({
   rows: [...document.querySelectorAll('.menu-wides .menu-name')].map(n => n.textContent),
   more: !!document.querySelector('.menu-more-head'), held: window.slalom.game.loop.held,
 }));
-ok(menu.held && menu.top[0] === 'Resume' && menu.top.includes('Courses') && menu.more && !menu.rows.concat(menu.top).some(t => /How to play|Strategy/.test(t)) && menu.rows.includes('Settings'), 'pause opens the menu in tiers: ' + JSON.stringify(menu));
+ok(menu.held && menu.top[0] === 'Resume' && menu.top.includes('Courses') && !menu.top.includes('Hint') && menu.more && !menu.rows.concat(menu.top).some(t => /How to play|Strategy/.test(t)) && menu.rows.includes('Settings') && menu.rows.filter(t => t === 'Music').length === 1, 'pause opens the menu in tiers (no Hint, no music picker): ' + JSON.stringify(menu));
 await page.screenshot({ path: `${SHOTS}/flow-menu.png` });
+// Settings, from the menu: Play, Look and feel, Your progress; no Music or Sounds (they're in the menu)
+await page.locator('.menu-wide >> text=Settings').click();
+await page.waitForTimeout(400);
+const set = await G(() => ({ groups: [...document.querySelectorAll('.set .set-label')].map(n => n.textContent), rows: [...document.querySelectorAll('.set .set-what')].map(n => n.firstChild.textContent) }));
+ok(!set.rows.includes('Music') && !set.rows.includes('Sounds') && set.rows.includes('Game speed') && set.rows.includes('Backup'), 'Settings without Music and Sounds, grouped: ' + JSON.stringify(set));
+await page.screenshot({ path: `${SHOTS}/flow-settings.png` });
+await G(() => document.querySelector('#overlay').replaceChildren());
+await page.waitForTimeout(200);
+await page.click('.sl-pause');
+await page.waitForTimeout(400);
 await page.click('.menu-act.primary');
 await page.waitForTimeout(400);
 const res = await G(() => ({ held: window.slalom.game.loop.held, thumb: !!document.querySelector('.sl-hud.on .sl-coach'), banner: !!document.querySelector('.rt-banner:not([hidden])') }));
-ok(res.held && res.thumb && !res.banner, 'Resume: no card, the thumb on the slope: ' + JSON.stringify(res));
+ok(res.held && !res.thumb && !res.banner, 'Resume: no card and nothing over the slope (the thumb is for the first run only): ' + JSON.stringify(res));
 await page.mouse.move(195, 520); await page.mouse.down(); await page.mouse.move(200, 520); await page.mouse.up();
 ok(await G(() => !window.slalom.game.loop.held), 'a touch goes on');
 
@@ -77,7 +87,7 @@ const fin = await G(async () => {
   const F = await import('/js/games/slalomflow.js');
   return { dialog: !!document.querySelector('.dialog'), lines: F.RACE.fin.lines.map(l => l.text), rect: F.RACE.fin.rect, pills: [...document.querySelectorAll('.sl-hud-pill')].map(b => b.textContent), how: document.querySelector('.sl-hud-how')?.textContent };
 });
-ok(!fin.dialog && /^\d+:\d\d\.\d\d$/.test(fin.lines[1]) && fin.rect, 'no finish card; the scoreboard shows the time: ' + JSON.stringify(fin.lines));
+ok(!fin.dialog && fin.lines.length <= 2 && /^\d+:\d\d\.\d\d$/.test(fin.lines[fin.lines.length - 1]) && fin.rect, 'no finish card; the scoreboard: the news and the time, nothing more: ' + JSON.stringify(fin.lines));
 ok(fin.pills.some(t => /Again/.test(t)) && fin.pills.some(t => /Next/.test(t)) && !fin.how, 'Again and Next, no words on what to do: ' + JSON.stringify([fin.pills, fin.how]));
 await page.screenshot({ path: `${SHOTS}/flow-finish.png` });
 

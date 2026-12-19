@@ -221,7 +221,7 @@ export default class Slalom {
       tick: dt => this.tick(dt),
       draw: alpha => this.draw(alpha),
       onHold: () => this.held(),
-      onGo: () => { this.banner.hide(); if (this.hud) this.hud.clear(true); this.carded(false); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
+      onGo: () => { if (FLOW.coach) store.set('flow:coached', true); this.banner.hide(); if (this.hud) this.hud.clear(true); this.carded(false); this.hintState(); this.drag = null; haptics.dragging(true); this.wrap.classList.add('sl-going'); },
     });
     this.banner = tapToGo(this.wrap, () => this.go());
     goButton(this.banner.node);
@@ -246,6 +246,8 @@ export default class Slalom {
     this.clock = el('div', { class: 'sl-clock', 'aria-hidden': 'true' });
     this.wrap.append(this.clock);
     if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-full', FLOW.chrome === 'full');
+    // (one music only, Snow Pop: Jack, 2026-12-19, "there will only be one type of music")
+    if (typeof document !== 'undefined' && FLOW.chrome === 'full' && music.set !== 'snowpop' && music.setSet) music.setSet('snowpop');
     this.wrap.addEventListener('pointerdown', e => this.down(e));
     this.wrap.addEventListener('pointermove', e => this.move(e));
     const up = e => { if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
@@ -367,7 +369,10 @@ export default class Slalom {
     RACE.open = race && S.mode === 'open' ? (({ goal, note }) => this.trailhead(S, goal, note))(this.startWords(S)) : null;
     this.finDetails = null;
     // FLOW.look 'race': the finish scoreboard shows the course and your best until you cross
-    RACE.fin = FLOW.finish === 'hud' && FLOW.look === 'race' && timed(S) && !S.practice ? { down: RACE_DOWN, lines: [
+    RACE.fin = FLOW.finish === 'hud' && FLOW.look === 'race' && timed(S) && !S.practice ? FLOW.chrome === 'full' ? { down: RACE_DOWN, timer: true, lines: [
+      { kind: 'label', text: nameOf(S.mode, S.course, S.remix).toUpperCase() + (statsOf(S.mode, S.course, S.remix).bestTime != null ? ' · BEST' : '') },
+      { kind: 'time', text: statsOf(S.mode, S.course, S.remix).bestTime != null ? fmtRun(statsOf(S.mode, S.course, S.remix).bestTime) : '–:––.––', color: statsOf(S.mode, S.course, S.remix).bestTime != null ? '#ffffff' : '#5d7493' },
+    ] } : { down: RACE_DOWN, lines: [
       { text: nameOf(S.mode, S.course, S.remix).toUpperCase(), size: 2.6, color: '#ffd54a' },
       { text: statsOf(S.mode, S.course, S.remix).bestTime != null ? `BEST ${fmtRun(statsOf(S.mode, S.course, S.remix).bestTime)}` : 'NO TIME YET', size: 3.4, color: '#ffffff' },
     ] } : null;
@@ -453,7 +458,8 @@ export default class Slalom {
     this.hud.clear();
     if (S.started && this.hintSay) this.banner.show('Hint', this.hintSay);
     // FLOW.chrome 'full': paused, no card: the thumb sliding over the slope; a touch goes on, and steers
-    else if (S.started && FLOW.chrome === 'full') { this.banner.hide(); this.carded(false); this.hud.start({ race: true, coach: true }); this.clockShow(S); this.hintState(); return; }
+    // (paused, with the whole screen the slope: no card and nothing over it; the button shows ☰, a swipe goes on)
+    else if (S.started && FLOW.chrome === 'full') { this.banner.hide(); this.carded(false); this.hud.clear(true); this.clockShow(S); this.hintState(); return; }
     else if (S.started) this.banner.show('Paused', tell('paused'));
     else if (S.practice) this.banner.show('Practice', tell('practiceCard'));
     else this.banner.show(nameOf(S.mode, S.course, S.remix), this.intro(), this.introMore());
@@ -469,7 +475,9 @@ export default class Slalom {
     const { goal, note, first } = this.startWords(S);
     // (no words on what to do: Jack, 2026-12-18. The very first course, never skied, shows a thumb
     // sliding side to side instead: FLOW.coach)
-    const how = '', coach = FLOW.coach && first && S.mode === 'course' && S.course === 1 && !S.remix;
+    // (once ever: before the first run you ever start, whatever it is. Jack, 2026-12-19: "it only shows
+    // up the first time user plays; it must not show up anywhere else". Set as that run starts: onGo.)
+    const how = '', coach = FLOW.coach && !store.get('flow:coached', false) && !S.practice;
     // FLOW.look 'race': the name on the start banner, the goal on the board by the start house
     if (FLOW.look === 'race') {
       if (S.mode === 'open') RACE.open = this.trailhead(S, goal, note);
@@ -1261,7 +1269,15 @@ export default class Slalom {
           const vsText = d == null ? tell('firstHere') : d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best';
           const showCard = () => { this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
           if (FLOW.look === 'race' && RACE.fin) {
-            RACE.fin = { down: RACE_DOWN, medal: rec.medal > 0 ? have : beatNow ? 5 : 0, at: rec.medal > 0 || beatNow ? performance.now() : 0, lines: [
+            // (two lines at most: the news, or how it stands to your best, over the time. Jack, 2026-12-19:
+            // "too much crap on the scoreboard". The rest is a tap on the board away.)
+            const full = FLOW.chrome === 'full';
+            const over = head ? { kind: 'label', text: head.replace(/!$/, '').toUpperCase() }
+              : d != null ? { kind: 'label', text: (d < 0 ? `${(-d).toFixed(2)} S UNDER YOUR BEST` : d > 0 ? `${d.toFixed(2)} S OFF YOUR BEST` : 'YOUR BEST, EXACTLY'), color: d < 0 ? '#86e2ad' : '#b9cde3' } : null;
+            RACE.fin = { down: RACE_DOWN, timer: full, medal: rec.medal > 0 ? have : beatNow ? 5 : 0, at: rec.medal > 0 || beatNow ? performance.now() : 0, lines: full ? [
+              ...(over ? [over] : []),
+              { kind: 'time', text: fmtRun(tNow) },
+            ] : [
               { text: (head || nameOf(S.mode, S.course, S.remix)).toUpperCase(), size: 3.2, color: '#ffd54a' },
               { text: fmtRun(tNow), size: 8.4, color: '#ffffff' },
               { text: vsText, size: 2.9, color: d != null && d < 0 ? '#7fe0a5' : '#cfe0f2', weight: 600 },
@@ -1467,7 +1483,9 @@ export default class Slalom {
       triesAlpha: TRIES.alpha,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
       gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
-      strip: stripOf(S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
+      glass: FLOW.chrome === 'full',
+      strip: FLOW.chrome === 'full' ? null : stripOf(   // (no strip with the whole screen the slope: Jack, 2026-12-19)
+        S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
     });
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
@@ -1561,7 +1579,9 @@ export default class Slalom {
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
       season: pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : null,   // whose medals these are
-      view: store.get('opt:slalom:courses', 'map'),
+      // (FLOW.chrome 'full': no trail map, just the list. Jack, 2026-12-19: "let's get rid of course map")
+      view: FLOW.chrome === 'full' ? 'list' : store.get('opt:slalom:courses', 'map'),
+      only: FLOW.chrome === 'full' ? 'list' : null,
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
       onView: v => store.set('opt:slalom:courses', v),
@@ -1595,6 +1615,7 @@ export default class Slalom {
     // (REMIX: the course you're on opens as you left it, course or remix; any other as the course, or its remix if its remix sign was tapped)
     const rx = mode === 'course' && remixOpen(n) && (s.remix != null ? !!s.remix : this.mode === 'course' && this.course === n && this.remix);
     const go = remix => { this.closeMap(); this.setRun(mode, n, !!remix); };
+    if (FLOW.chrome === 'full') { go(rx); return; }      // straight onto the slope: Remix, Scored or Free ride are in the menu
     if (TIDY.mapcard === 'start') { this.mapStart(mode, n, s.name, go, rx); return; }
     // the course's card: its picture, best and goals, and Go (which skips the start card: you've just seen it)
     const S = mode === 'course' ? newCourse(n) : mode === 'daily' ? newDaily(dayOf()) : null;
@@ -1685,16 +1706,14 @@ export default class Slalom {
     ];
   }
   // FLOW.chrome 'full': the menu in tiers (Jack, 2026-12-19, and "let's get rid of How to play and
-  // Strategy entirely"). First, big: Resume (mid-run), Start over / Again, Hint, Courses, Next course.
+  // Strategy entirely"; "don't need a Hint in the menu either"). First, big: Resume (mid-run), Start over / Again, Courses, Next course.
   // Under More: the rest. Last: Settings.
   tiers() {
     const S = this.S, live = !!S && S.started && !S.ended, nx = this.mode === 'course' ? nextCourse(this.course) : null;
     const again = () => (timed(S) ? this.newRun() : this.askNew());
-    const canHint = !!S && !S.ended && !this.mapEl && (live || !S.started);
     return [
       ...(live ? [{ top: true, pic: 'play', primary: true, label: 'Resume', onTap: () => this.showBanner() }] : []),
       ...(S && (S.started || S.ended) ? [{ top: true, pic: 'restart', label: S.ended ? 'Again' : 'Start over', onTap: again }] : []),
-      ...(canHint ? [{ top: true, pic: 'hint', label: 'Hint', onTap: () => this.showHint() }] : []),
       { top: true, pic: 'courses', label: 'Courses', hint: nameOf(this.mode, this.course, S && S.remix), onTap: () => this.pickRun() },
       ...(nx != null ? [{ top: true, pic: 'next', label: 'Next course', hint: courseName(nx), onTap: () => this.setRun('course', nx) }] : []),
       ...(REMIX.on && this.mode === 'course' && remixOpen(this.course) ? [{ more: true, label: courseName(this.course), seg: [[false, 'Course'], [true, 'Remix']].map(([rx, name]) => ({ label: name, checked: () => !!(this.S && this.S.remix) === rx, onTap: () => this.setRemix(rx) })) }] : []),

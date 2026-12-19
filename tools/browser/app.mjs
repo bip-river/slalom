@@ -100,7 +100,7 @@ await page.waitForFunction(() => { const p = window.slalom.music.playing; return
 {
   const runTrack = await G(() => window.slalom.music.playing.track);
   await page.click('#btn-menu'); await page.waitForTimeout(400);
-  await page.locator('.menu-act >> text=How to play').click(); await page.waitForTimeout(1500);
+  await page.locator('.menu-act >> text=Statistics').click(); await page.waitForTimeout(1500);
   ok((await G(() => window.slalom.music.playing.track)) === runTrack, 'a page over the run keeps its track: ' + runTrack);
   await G(() => document.querySelector('#overlay').replaceChildren());
   await page.waitForTimeout(300);

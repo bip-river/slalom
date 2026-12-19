@@ -776,7 +776,8 @@ export function trailMap(signs, opts = {}) {
   }, { passive: false });
   bMap.addEventListener('click', () => { show('map', false); opts.onView && opts.onView('map'); });
   bList.addEventListener('click', () => { show('list'); opts.onView && opts.onView('list'); });
-  show(opts.view === 'list' ? 'list' : 'map', true);
+  if (opts.only) seg.hidden = true;      // one view only (the game's FLOW.chrome 'full': the list)
+  show(opts.only || (opts.view === 'list' ? 'list' : 'map'), true);
   // a turned phone or a resized window: fit the ends again, as far in as before
   if (typeof ResizeObserver === 'function') {
     let w = 0, h = 0;

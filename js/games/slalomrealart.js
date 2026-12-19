@@ -282,6 +282,66 @@ export function drawClouds(g, w, h, u, S, top, bottom, sx, sy, t, every, wx) {
 // size (in hill units), color }]; o: { w (hill units), medal (1-4 or 5 the fastest line), pop
 // (0 to 1: how far the medal has popped in) }.
 const MEDAL_FILL = { 1: ['#e7b48a', '#a8683a'], 2: ['#f3f5f7', '#9aa3ab'], 3: ['#ffe28a', '#c99a1e'], 4: ['#e9f6ff', '#7fb5d8'], 5: ['#ffb4a8', '#c8322a'] };
+// The finish timer board, refined (Jack, 2026-12-19: "Scoreboard needs more refinement and polish
+// and better looks"): a slim race-timing panel that hugs its words. lines: [{ text, kind: 'label' |
+// 'time', color }]: a small spaced capitals line, and the time, its hundredths a step smaller.
+export function drawTimer(g, u, x, y, lines, o = {}) {
+  const pad = 2.4 * u, medal = o.medal ? 7.2 * u : 0, mg = medal ? 2.2 * u : 0, gap = 1.1 * u;
+  const LS = 'letterSpacing' in g;
+  const sizeOf = l => (l.kind === 'time' ? 7.4 * u : 2.2 * u);
+  const set = (l, px) => { g.font = `${l.kind === 'time' ? 500 : 600} ${px}px Jost, system-ui, sans-serif`; if (LS) g.letterSpacing = l.kind === 'time' ? '0px' : `${(0.32 * u).toFixed(2)}px`; };
+  const parts = l => { const i = l.text.lastIndexOf('.'); return l.kind === 'time' && i > 0 ? [l.text.slice(0, i), l.text.slice(i)] : [l.text, '']; };
+  const widthOf = (l, px) => { const [a, b] = parts(l); set(l, px); let w = g.measureText(a).width; if (b) { set(l, px * 0.62); w += g.measureText(b).width; } return w; };
+  const maxW = (o.max || 72) * u, room = maxW - 2 * pad - medal - mg;
+  const sizes = lines.map(l => { let px = sizeOf(l); while (widthOf(l, px) > room && px > 1.2 * u) px -= 0.1 * u; return px; });
+  const cw = Math.max(...lines.map((l, i) => widthOf(l, sizes[i])));
+  const W = Math.min(maxW, Math.max((o.min || 30) * u, cw + 2 * pad + medal + mg));
+  const hs = lines.map((l, i) => (l.kind === 'time' ? sizes[i] * 0.86 : sizes[i]));
+  const H = Math.max(2 * pad + hs.reduce((a, b) => a + b, 0) + gap * (lines.length - 1), medal + 2 * pad);
+  const L = x - W / 2, T = y - 3.4 * u - H;
+  // two slim legs, set in the snow
+  for (const px of [L + 4 * u, L + W - 4 * u]) {
+    g.save(); g.translate(px, y); g.scale(u, u); K.seat(g, 1, px, 1); K.post(g, 0, 0.2, -3.6, 0.5, [64, 80, 102], [20, 32, 48]); g.restore();
+  }
+  const r = 2 * u;
+  const path = () => { g.beginPath(); if (g.roundRect) g.roundRect(L, T, W, H, r); else g.rect(L, T, W, H); };
+  g.save(); g.shadowColor = 'rgba(16,32,56,.30)'; g.shadowOffsetX = 0.8 * u; g.shadowOffsetY = 1.6 * u; g.shadowBlur = 2.2 * u;
+  const gr = g.createLinearGradient(0, T, 0, T + H); gr.addColorStop(0, '#22385a'); gr.addColorStop(1, '#101c2d');
+  g.fillStyle = gr; path(); g.fill(); g.restore();
+  // a hairline of light round the edge, brighter along the top
+  g.save(); path(); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 0.4 * u; path(); g.stroke();
+  const sh = g.createLinearGradient(0, T, 0, T + H * 0.5); sh.addColorStop(0, 'rgba(255,255,255,.10)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sh; g.fillRect(L, T, W, H * 0.5);
+  g.restore();
+  K.snowEdge(g, L + r * 0.6, L + W - r * 0.6, T, 0.35 * u, Math.round(x));
+  let cx = x;
+  if (medal) {
+    const p = o.pop == null ? 1 : o.pop, mx = L + pad + medal / 2, my = T + H / 2;
+    const k = p < 1 ? 1 + 0.6 * Math.sin(Math.PI * p) * (1 - p) : 1, rr = medal / 2 * Math.min(1, p * 1.6) * k;
+    if (rr > 0.2) {
+      const [a, b] = MEDAL_FILL[o.medal] || MEDAL_FILL[1], mg2 = g.createRadialGradient(mx - rr * 0.3, my - rr * 0.35, rr * 0.1, mx, my, rr);
+      mg2.addColorStop(0, a); mg2.addColorStop(1, b);
+      g.fillStyle = mg2; g.beginPath(); g.arc(mx, my, rr, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 0.22 * u; g.beginPath(); g.arc(mx, my, rr * 0.78, 0, 7); g.stroke();
+    }
+    cx = L + pad + medal + mg + (W - 2 * pad - medal - mg) / 2;
+  }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  let ty = T + (H - (hs.reduce((a, b) => a + b, 0) + gap * (lines.length - 1))) / 2;
+  lines.forEach((l, i) => {
+    const px = sizes[i], [a, b] = parts(l), w = widthOf(l, px);
+    let lx = cx - w / 2;
+    const base = ty + (l.kind === 'time' ? hs[i] : px * 0.82);
+    set(l, px); g.fillStyle = l.color || (l.kind === 'time' ? '#ffffff' : '#f2c14e');
+    g.fillText(a, lx, base); lx += g.measureText(a).width;
+    if (b) { set(l, px * 0.62); g.fillStyle = 'rgba(207,224,242,.85)'; g.fillText(b, lx, base); }
+    ty += hs[i] + gap;
+  });
+  if (LS) g.letterSpacing = '0px';
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  return { x: L, y: T, w: W, h: H };
+}
 export function drawBoard(g, u, x, y, lines, o = {}) {
   const wood = o.wood;
   const pad = 1.6 * u, gap = 0.7 * u;

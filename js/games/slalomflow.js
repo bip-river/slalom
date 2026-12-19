@@ -165,14 +165,11 @@ export function makeHud(parent) {
   };
 }
 
-// FLOW.coach: a thumb on the snow, sliding left and right along a soft arc, with a trail of the
-// line it draws: how to steer, without words. Drawn in SVG, moved by css (slalom.css .sl-coach).
+// FLOW.coach: a touch point gliding left and right along a faint arc: how to steer, without words.
+// Moved by css (slalom.css .sl-coach). Shown once ever, before the very first run.
 function coachThumb() {
   const d = el('div', { class: 'sl-coach', 'aria-label': 'Slide your thumb left and right to steer', role: 'img' });
-  d.innerHTML = '<svg viewBox="0 0 200 120" aria-hidden="true">'
-    + '<path class="slc-arc" d="M30 40 Q100 70 170 40" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>'
-    + '<path class="slc-ar" d="M22 40 l12 -7 v14z"/><path class="slc-ar" d="M178 40 l-12 -7 v14z"/>'
-    + '<g class="slc-thumb"><ellipse cx="100" cy="58" rx="15" ry="19" class="slc-pad"/><path d="M86 66 C84 90 92 112 100 118 L116 118 C116 100 118 84 114 66 Z" class="slc-hand"/><ellipse cx="100" cy="50" rx="9" ry="7" class="slc-nail"/></g>'
-    + '</svg>';
+  d.innerHTML = '<div class="slc-track"></div><i class="slc-chev l"></i><i class="slc-chev r"></i>'
+    + '<div class="slc-x"><div class="slc-y"><div class="slc-dot"><span class="slc-ring"></span></div></div></div>';
   return d;
 }

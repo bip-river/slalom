@@ -355,18 +355,31 @@ html.sl-night .sl-hud-vs.up { color: #7fe0a5; }
 .sl-hud-cue::before { content: ""; flex: none; width: 12px; height: 12px; background: #1b1b1b; transform: rotate(45deg); }
 .sl-hud-cue.slow { font-size: 17px; padding: 10px 16px; }
 .sl-hud.race .sl-hud-pills { margin-top: 0; }
-/* FLOW.coach: the thumb that shows how to steer on the very first course */
-.sl-coach { width: 190px; margin-top: 46vh; opacity: .92; }
+/* FLOW.coach: how to steer, once ever, before the very first run (Jack, 2026-12-19: "very refined
+   and polished and clean"): a glass touch point gliding side to side along a faint arc, a soft
+   ring breathing out of it, small chevrons at each end. No hand, no words. */
+.sl-coach { position: relative; width: 210px; height: 64px; margin-top: 46vh; animation: sl-coach-in .6s ease-out both; }
 .sl-hud.race.start .sl-hud-mid:has(.sl-coach) { margin-top: 0; margin-bottom: 0; }
-.sl-coach svg { display: block; width: 100%; overflow: visible; }
-.sl-coach .slc-arc { stroke: #c8322a; opacity: .55; }
-.sl-coach .slc-ar { fill: #c8322a; opacity: .7; }
-.sl-coach .slc-pad { fill: #f1c7a5; stroke: #8a5a3c; stroke-width: 2; }
-.sl-coach .slc-hand { fill: #f1c7a5; stroke: #8a5a3c; stroke-width: 2; }
-.sl-coach .slc-nail { fill: #fbe6d6; stroke: #c79b7f; stroke-width: 1.2; }
-.sl-coach .slc-thumb { animation: sl-coach-slide 2.2s ease-in-out infinite; transform-origin: 100px 118px; }
-@keyframes sl-coach-slide { 0%, 100% { transform: translateX(-58px) rotate(-8deg); } 50% { transform: translateX(58px) rotate(8deg); } }
-@media (prefers-reduced-motion: reduce) { .sl-coach .slc-thumb { animation-duration: 4s; } }
+.slc-track { position: absolute; left: 22px; right: 22px; top: 18px; height: 16px; border-bottom: 1.5px solid #16263a33; border-radius: 0 0 50% 50% / 0 0 100% 100%; -webkit-mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.slc-chev { position: absolute; top: 14px; width: 7px; height: 7px; border: solid #16263a59; border-width: 0 0 1.6px 1.6px; animation: sl-coach-chev 3s ease-in-out infinite; }
+.slc-chev.l { left: 4px; transform: rotate(45deg); }
+.slc-chev.r { right: 4px; transform: rotate(-135deg); animation-delay: -1.5s; }
+.slc-x { position: absolute; left: 50%; top: 18px; animation: sl-coach-x 1.5s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.slc-y { animation: sl-coach-y .75s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.slc-dot { position: relative; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #ffffffc7; box-shadow: 0 0 0 1px #16263a24, 0 6px 16px -5px #0b1d3366, inset 0 1px 0 #fff; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.slc-dot::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: #16263a26; }
+.slc-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px #16263a40; animation: sl-coach-ring 1.5s ease-out infinite; }
+html.sl-night .slc-track { border-bottom-color: #ffffff4d; }
+html.sl-night .slc-chev { border-color: #ffffff73; }
+html.sl-night .slc-dot { background: #ffffff38; box-shadow: 0 0 0 1px #ffffff4d, 0 6px 16px -5px #0008; }
+html.sl-night .slc-dot::after { background: #ffffff59; }
+html.sl-night .slc-ring { box-shadow: 0 0 0 1.5px #ffffff66; }
+@keyframes sl-coach-x { from { transform: translateX(-74px); } to { transform: translateX(74px); } }
+@keyframes sl-coach-y { from { transform: translateY(0); } to { transform: translateY(15px); } }
+@keyframes sl-coach-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes sl-coach-chev { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes sl-coach-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .slc-x { animation-duration: 3s; } .slc-y { animation-duration: 1.5s; } .slc-ring { animation: none; } }
 
 /* FLOW.chrome 'full' (Jack, 2026-12-19): the whole screen is the slope. The top bar, the numbers
    under it and the bottom toolbar go; a see-through pause button stays at the top right, always
@@ -401,3 +414,62 @@ html.sl-night .sl-ping { background: #16263a4d; color: #e9eef2; box-shadow: 0 0 
 html.sl-night .sl-ping.lost { color: #ffb0a8; }
 @keyframes sl-ping-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .sl-ping { animation: none; } }
+
+/* ---- Glass (Jack, 2026-12-19): with the whole screen the slope, everything over it is see-through.
+   The trail sign is quiet; menus blur the course behind them; the finish buttons are glass. ---- */
+html.sl-full .sl-hud-cue { background: #ffffff4d; color: #16263a; box-shadow: 0 0 0 1px #16263a26; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 14px; font-weight: 600; padding: 5px 12px; gap: 7px; }
+html.sl-full .sl-hud-cue::before { width: 8px; height: 8px; background: #d99a1a; }
+html.sl-full .sl-hud-cue.slow { font-size: 15px; padding: 7px 14px; }
+html.sl-full.sl-night .sl-hud-cue { background: #16263a59; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff2e; }
+/* the finish buttons */
+html.sl-full .sl-hud-pill { min-height: 42px; padding: 0 18px; font-size: 15.5px; font-weight: 600; letter-spacing: .01em; background: #ffffff45; color: #16263a; box-shadow: 0 0 0 1px #ffffff99, 0 4px 14px -6px #0b1d3340; -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3); }
+html.sl-full .sl-hud-pill.primary { background: #c8322ab3; color: #fff; box-shadow: 0 0 0 1px #ffffff59, 0 4px 14px -6px #c8322a80; }
+html.sl-full .sl-hud-pill.quiet { background: #ffffff30; }
+html.sl-full .sl-hud-pill:active { transform: scale(.97); }
+html.sl-full.sl-night .sl-hud-pill:not(.primary) { background: #16263a59; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff2e; }
+/* menus and pages: the course stays in sight, blurred, under see-through cards */
+html.sl-full .scrim, html.sl-full .scrim.felt, html.sl-full.td-sheet-solid .scrim.felt { background: #16263a24; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+html.sl-full.sl-night .scrim, html.sl-full.sl-night .scrim.felt, html.sl-full.sl-night.td-sheet-solid .scrim.felt { background: #0b152466; }
+html.sl-full .sheet.menu .sheet-title { color: #16263a; text-shadow: none; }
+html.sl-full .sheet.menu .page-x { background: #ffffff59; color: #16263a; }
+html.sl-full .sheet.menu .grab { background: #16263a40; }
+html.sl-full .menu-act, html.sl-full .menu-wide { background: #ffffff70; box-shadow: 0 0 0 1px #ffffffa6; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.sl-full .menu-act:active, html.sl-full button.menu-wide:active { background: #ffffffa8; }
+html.sl-full .menu-act.primary { background: #c8322acc; box-shadow: 0 0 0 1px #ffffff59; }
+html.sl-full.sl-night .sheet.menu .sheet-title { color: #e9eef2; }
+html.sl-full.sl-night .menu-act:not(.primary), html.sl-full.sl-night .menu-wide { background: #16263a80; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff26; }
+html.sl-full .dialog { background: #f7f9fbcc; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 1px #ffffffb3, 0 20px 40px -16px #0b1d3366; }
+html.sl-full .set { background: #eef3f7b8; -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
+html.sl-full .set .set-group { background: #ffffffb3; }
+/* Courses: the list over the blurred slope */
+html.sl-full .sm-map { background: #eef3f740; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+html.sl-full .sm-scroll:has(.sm-list), html.sl-full .sm-list { background: none; }
+html.sl-full .sm-sheet { background: #ffffff80; box-shadow: 0 0 0 1px #ffffffb3; }
+html.sl-full .sm-bar { background: #ffffff40; box-shadow: 0 1px 0 #ffffff80; }
+/* (Courses has its own ✕ where the pause button sits) */
+body.sl-mapped .sl-pause, body.sl-mapped .sl-clock { display: none !important; }
+html.sl-full .menu-hand.n1 > * { grid-column: span 6; }
+html.sl-full .menu-hand.n2 > * { grid-column: span 3; }
+/* Clear glass on the play screen (Jack, 2026-12-19: "the buttons on play screen don't quite appear
+   transparent"): over white snow a blur reads as a solid white disc, so no blur here: a faint wash,
+   a thin outline, and the mark itself carries a soft halo to stay readable on anything. */
+html.sl-full .sl-pause, html.sl-full .sl-clock, html.sl-full .sl-ping, html.sl-full .sl-hud-cue, html.sl-full .sl-hud-pill {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.sl-full .sl-pause { background: #ffffff1a; box-shadow: 0 0 0 1.25px #16263a59; color: #16263a; }
+html.sl-full .sl-pause svg { filter: drop-shadow(0 0 2px #ffffffd9); }
+html.sl-full .sl-clock { background: #ffffff1a; box-shadow: 0 0 0 1.25px #16263a40; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+html.sl-full .sl-ping { background: #ffffff1a; box-shadow: 0 0 0 1px #16263a33; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+html.sl-full .sl-hud-cue { background: #ffffff26; box-shadow: 0 0 0 1px #16263a38; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+html.sl-full .sl-hud-pill { background: #ffffff1f; color: #16263a; box-shadow: 0 0 0 1.25px #16263a59; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+html.sl-full .sl-hud-pill.quiet { background: #ffffff14; box-shadow: 0 0 0 1px #16263a40; }
+html.sl-full .sl-hud-pill.primary { background: #c8322a1f; color: #b3271f; box-shadow: 0 0 0 1.5px #c8322acc; }
+html.sl-full .sl-hud-pill:active { background: #ffffff59; }
+html.sl-full.sl-night .sl-pause { background: #0b15241f; box-shadow: 0 0 0 1.25px #ffffff66; color: #f1f5f8; }
+html.sl-full.sl-night .sl-pause svg { filter: drop-shadow(0 0 2px #0b1524d9); }
+html.sl-full.sl-night .sl-clock, html.sl-full.sl-night .sl-ping, html.sl-full.sl-night .sl-hud-cue, html.sl-full.sl-night .sl-hud-pill:not(.primary) { background: #0b15241f; color: #f1f5f8; box-shadow: 0 0 0 1.25px #ffffff59; text-shadow: 0 0 3px #0b1524, 0 0 8px #0b1524b3; }
+html.sl-full.sl-night .sl-hud-pill.primary { background: #c8322a26; color: #ff9a90; box-shadow: 0 0 0 1.5px #ff7a6ecc; text-shadow: 0 0 3px #0b1524; }
+html.sl-full .menu-sw { background: #ffffff70; box-shadow: 0 0 0 1px #ffffffa6; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.sl-full.sl-night .menu-sw { background: #16263a80; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff26; }
+/* (the Hint line's three choices take the row's full width: .set-hint is also a row-hint class) */
+.set-speed.set-hint { max-width: none; flex: 1 1 auto; text-align: center; }
