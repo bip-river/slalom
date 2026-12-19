@@ -53,14 +53,8 @@ ok(shelf && /Snow Pop/.test(shelf) && /Alpine Jet Set/.test(shelf), 'the Music s
 await page.locator('.shelf .page-back').click();
 await page.waitForTimeout(300);
 ok(await G(() => !!document.querySelector('.sheet.menu') && !document.querySelector('.shelf')), '‹ Menu on the Music shelf goes back to the menu');
-await page.locator('.menu-act >> text=How to play').click();
-await page.waitForTimeout(600);
-ok(await G(() => { const d = document.querySelector('.dialog.page'); return d && d.querySelector('.page-back') && d.querySelector('.page-x') && !d.querySelector('.dialog-actions'); }), 'How to play is a page: ‹ Menu, ✕, no Close at the bottom');
-await page.locator('.dialog.page .page-x').click();
-await page.waitForTimeout(200);
-ok(await G(() => !document.querySelector('#overlay').children.length), '✕ goes back to the run');
-await page.click('#btn-menu');
-await page.waitForTimeout(300);
+// (How to play and Strategy are gone: Jack, 2026-12-19)
+ok(await G(() => ![...document.querySelectorAll('.sheet.menu button')].some(b => /How to play|Strategy/.test(b.textContent))), 'no How to play or Strategy in the menu');
 await page.locator('.menu-act >> text=Statistics').click();
 await page.waitForTimeout(300);
 await page.locator('.dialog.page .page-back').click();
