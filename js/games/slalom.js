@@ -38,6 +38,7 @@ export { LIFE, LIFE_V1, LIFE_READ, LIFE_PICK, setLife, lifeOn, WEATHERS, WEATHER
 import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { FLOW, FLOW_V1, RACE, cueOf, makeHud, readSecs, setFlow } from './slalomflow.js';
+import { POINTS, pointsRows, stackOf, bestPoints, pointsOn, pointsStep, pointsEnd, keepPoints, seasonPoints, ptsText } from './slalompoints.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
@@ -60,6 +61,8 @@ import {
   hintLine, stripOf, thingY, upgradeSaves, topItems, topMedal, troubleGate, valid, warmMedals,
   BANK_COUNT, challengeSlips, ticksOn, remixOpen, remixWords, remixName
 } from './slalomscore.js';
+import { par as parOf } from './slalomscore.js';
+import { stats as statsStore } from '../core/store.js';
 import { LINE, SPLITS, beatsLine, closeWords, keepStretches, lineBeaten, lineOf, lineShows, lineTime, markBeaten, runStretches, splitsOf, stretchGate, stretchTimes, warmLine } from './slalomline.js';
 import { shelf, startSeason, switchSeason, canPlay, question as seasonQuestion, switchQuestion, seasonName, seasonDates, seasonRows, lastGhost, past as pastSeasons, current as seasonNow } from './slalomseason.js';
 
@@ -245,6 +248,9 @@ export default class Slalom {
     // and the clock, top left, while you ski (the Open hill: gates and chances)
     this.clock = el('div', { class: 'sl-clock', 'aria-hidden': 'true' });
     this.wrap.append(this.clock);
+    // POINTS.show 'stack': your points, small, under the clock, and the chain as plain words
+    this.combo = el('div', { class: 'sl-combo', 'aria-hidden': 'true' });
+    this.wrap.append(this.combo);
     if (typeof document !== 'undefined') document.documentElement.classList.toggle('sl-full', FLOW.chrome === 'full');
     // (one music only, Snow Pop: Jack, 2026-12-19, "there will only be one type of music")
     if (typeof document !== 'undefined' && FLOW.chrome === 'full' && music.set !== 'snowpop' && music.setSet) music.setSet('snowpop');
@@ -485,7 +491,7 @@ export default class Slalom {
     if (S.mode === 'daily') note = this.intro(S).replace(/ Best [^.]*\.?$/, '');
     else if (S.remix) note = remixWords(S.course);
     else if (S.mode === 'open') note = S.free ? 'Free ride: no score, no end' : `Scored: ${OPEN_SHORT.false(CHANCES).toLowerCase().replace(/\.$/, '')}`;
-    const goal = S.mode === 'open' ? (s.bestScore ? `Your best: ${fmtNum(s.bestScore)} gates` : '') : this.goalLine(S, s);
+    const goal = S.mode === 'open' ? (pointsOn(S) ? (bestPoints('slalom-open') != null ? `Your best: ${fmtNum(bestPoints('slalom-open'))} points` : '') : s.bestScore ? `Your best: ${fmtNum(s.bestScore)} gates` : '') : this.goalLine(S, s);
     return { goal, note, first: !(s.played > 0) };
   }
   // FLOW.teach 'slow': how fast the run goes while a first-time cue is read (1: full speed). It
@@ -829,6 +835,9 @@ export default class Slalom {
     this.prev = { x: S.x, y: S.y };
     const was = S.down > 0, aloft = S.air > 0;
     const events = step(S, dt);
+    // POINTS (slalompoints.js): counted from the step's events; a ping for a streak step or a style thing
+    for (const n of pointsStep(S, events)) this.say(n.text, n.tone);
+    this.comboShow(S);
     if (FLOW.cue === 'ahead' && !S.ended) this.cueCheck(S);
     const flying = S.air > 0;
     // How fast, four times a second: the music follows the speed (and a run counts as playing).
@@ -944,6 +953,33 @@ export default class Slalom {
     }
   }
 
+  // POINTS.show 'stack' (Jack's reference, Alto's Adventure: clean, seamless, no boxes): the run's
+  // points small under the clock; a chain grows under them line by line, then shows what it banked
+  comboShow(S = this.S) {
+    const c = this.combo;
+    if (!c) return;
+    const on = POINTS.show === 'stack' && FLOW.chrome === 'full' && pointsOn(S) && S.started && !S.ended && !this.mapEl;
+    const st = on ? stackOf(S) : null, tot = on ? (S.pts && S.pts.total) || 0 : 0;
+    const key = on ? JSON.stringify([tot, st]) : '';
+    if (key === this.comboKey) return;
+    this.comboKey = key;
+    c.hidden = !on;
+    if (!on) { c.replaceChildren(); return; }
+    const bits = [el('div', { class: 'slx-total', text: tot && timed(S) ? fmtNum(tot) : '' })];
+    if (st) {
+      const box = el('div', { class: 'slx-stack ' + st.kind });
+      for (const t of st.lines) box.append(el('div', { class: 'slx-line', text: t }));
+      if (st.lines.length) box.append(el('div', { class: 'slx-rule' }));
+      box.append(el('div', { class: 'slx-foot', text: st.foot }));
+      bits.push(box);
+    }
+    c.replaceChildren(...bits);
+  }
+  // POINTS.season: every course's best medal (and the fastest line) as one total
+  seasonPts() {
+    const cs = []; for (let n = 1; n <= lastCourse(); n++) cs.push(n);
+    return seasonPoints(cs, n => statsStore.get(courseKey(n)).medal || 0, n => lineBeaten({ course: n }));
+  }
   status() {
     const S = this.S;
     return topItems(S, timed(S) ? statsOf(S.mode, S.course, S.remix) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
@@ -969,7 +1005,10 @@ export default class Slalom {
     if (!on) return;
     const items = this.status();
     const pick = timed(S) ? [items[1]] : S.free ? [items[1]] : [items[0], items[1]];
-    const txt = pick.map(i => i[1]).join('  ');
+    let txt = pick.map(i => i[1]).join('  ');
+    // POINTS: on the Open hill the points are the score, so they take the gates' place in the clock
+    if (!timed(S) && !S.free && pointsOn(S) && POINTS.show === 'stack') txt = [fmtNum((S.pts && S.pts.total) || 0), pick[1][1]].join('  ');
+    if (POINTS.show === 'total' && pointsOn(S)) txt += '  ' + ptsText((S.pts && S.pts.total) || 0);
     if (c.textContent !== txt) c.textContent = txt;
     c.classList.toggle('sl-miss', pick.some(i => i[2] === 'sl-miss'));
     this.reachCheck(S);
@@ -1235,6 +1274,8 @@ export default class Slalom {
         };
         // FLOW.finish 'hud': no card. Over the slope: one line of news, the time, how it stands to
         // your best, what's next, and pills; a touch on the snow does what FLOW.after says
+        const ptsOn = pointsOn(S), PT = ptsOn ? pointsEnd(S, tNow, parOf(S)) : null;
+        const ptsKept = ptsOn ? keepPoints(keyOf(S.mode, S.course, S.remix), PT.final) : {};
         if (FLOW.finish === 'hud') {
           const d = before == null ? null : Math.round((tNow - before) * 100) / 100;
           const won = rec.medal > 0 ? (MEDALS[have] === 'Diamond' ? 'Diamond' : MEDALS[have].toLowerCase()) : '';
@@ -1263,9 +1304,19 @@ export default class Slalom {
               // ('ladder': the medal ladder and what's next only, no parts or how close)
               const keep = bits.slice(1).filter(n => n !== prac && !n.classList.contains('sl-marks') && !n.classList.contains('sl-next') && !(FLOW.details === 'ladder' && (n.classList.contains('sl-splits') || n.classList.contains('sl-close'))));
               const what = [stillShut, nextLine].filter(Boolean).join(' ');
+              const ptsLines = [];
+              if (ptsOn) {
+                // (a plain breakdown for now: the score screen's look belongs to the UI work)
+                const R = pointsRows(S);
+                ptsLines.push(el('div', { class: 'sl-ptrows' }, ...R.rows.map(r => el('div', { class: 'sl-ptrow' },
+                  el('span', { text: r.label + (r.sub ? ` · ${r.sub}` : '') }), el('span', { text: r.each ? `${fmtNum(r.count)} × ${r.each}` : fmtNum(r.value) }))),
+                  el('div', { class: 'sl-ptrow total' }, el('span', { text: 'Points' }), el('span', { text: fmtNum(R.total) })),
+                  el('div', { class: 'sl-ptrow best' }, el('span', { text: 'Your best' }), el('span', { text: fmtNum(Math.max(PT.final, ptsKept.was || 0)) }))));
+              }
+              if (POINTS.season && S.mode === 'course') ptsLines.push(el('p', { class: 'sl-next', text: this.seasonPts().text + ' so far.' }));
               lean = {
                 title: nameOf(S.mode, S.course, S.remix),
-                node: el('div', { class: 'sl-finish sl-lean' }, ...keep, ...(what ? [el('p', { class: 'sl-next', text: what })] : [])), nodeFirst: true,
+                node: el('div', { class: 'sl-finish sl-lean' }, ...keep, ...ptsLines, ...(what ? [el('p', { class: 'sl-next', text: what })] : [])), nodeFirst: true,
                 center: true, rows: card.rows, shut: true, actions: [],
               };
             }
@@ -1278,9 +1329,12 @@ export default class Slalom {
             const full = FLOW.chrome === 'full';
             const over = head ? { kind: 'label', text: head.replace(/!$/, '').toUpperCase() }
               : d != null ? { kind: 'label', text: (d < 0 ? `${(-d).toFixed(2)} S UNDER YOUR BEST` : d > 0 ? `${d.toFixed(2)} S OFF YOUR BEST` : 'YOUR BEST, EXACTLY'), color: d < 0 ? '#86e2ad' : '#b9cde3' } : null;
+            const pl = !ptsOn ? [] : POINTS.course === 'replace'
+              ? [{ kind: 'time', text: fmtNum(PT.final) }, { kind: 'label', text: `${fmtRun(tNow)}${ptsKept.best && ptsKept.was != null ? ' · NEW BEST POINTS' : ''}`, color: '#b9cde3' }]
+              : [{ kind: 'label', text: `${fmtNum(PT.final)} POINTS${ptsKept.best && ptsKept.was != null ? ' · BEST' : ''}`, color: ptsKept.best && ptsKept.was != null ? '#86e2ad' : '#b9cde3' }];
             RACE.fin = { down: RACE_DOWN, timer: full, medal: rec.medal > 0 ? have : beatNow ? 5 : 0, at: rec.medal > 0 || beatNow ? performance.now() : 0, lines: full ? [
               ...(over ? [over] : []),
-              { kind: 'time', text: fmtRun(tNow) },
+              ...(ptsOn && POINTS.course === 'replace' ? pl : [{ kind: 'time', text: fmtRun(tNow) }, ...pl]),
             ] : [
               { text: (head || nameOf(S.mode, S.course, S.remix)).toUpperCase(), size: 3.2, color: '#ffd54a' },
               { text: fmtRun(tNow), size: 8.4, color: '#ffffff' },
@@ -1319,6 +1373,17 @@ export default class Slalom {
         if (FLOW.finish === 'hud') {
           const again = { label: '↺ Again', primary: true, onTap: () => this.newRun() };
           this.finTap = FLOW.after === 'none' ? () => {} : () => { this.finTap = null; this.newRun(); };
+          if (pointsOn(S)) {
+            // POINTS: the Open hill's score is its points; gates and the longest streak under them
+            const P = pointsEnd(S, 0, 0), k = keepPoints('slalom-open', P.final);
+            this.hud.finish({
+              time: `${fmtNum(P.final)} points`, head: k.best && k.was != null ? 'New best!' : '',
+              vs: k.was == null ? 'Your first score here' : k.best ? `${fmtNum(P.final - k.was)} more than your best` : `Your best: ${fmtNum(k.was)} points`, vsCls: k.best ? 'up' : '',
+              next: `${fmtNum(score)} gates · ${fmtNum(P.best)} clean in a row${P.style ? ` · style ${fmtNum(P.style)}` : ''}`,
+              how: '', list: [again],
+            });
+            return;
+          }
           this.hud.finish({
             time: `${fmtNum(score)} gates`, head: rec.best && was != null ? 'New best!' : '',
             vs: was == null ? tell('openFirst') : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates`, vsCls: rec.best ? 'up' : '',
@@ -1582,7 +1647,7 @@ export default class Slalom {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
-      season: pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : null,   // whose medals these are
+      season: [pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : '', POINTS.season ? this.seasonPts().text : ''].filter(Boolean).join(' · ') || null,   // whose medals these are
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
       onClose: () => this.closeMap(),

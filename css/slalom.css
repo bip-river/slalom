@@ -420,3 +420,31 @@ html.sl-full.sl-night .menu-sw { background: #16263a80; color: #e9eef2; box-shad
 }
 /* Courses covers the slope: the finish buttons and notes wait under it. */
 body.sl-mapped .sl-hud { display: none; }
+/* POINTS.show 'stack' (Jack, 2026-12-19, Alto's Adventure as the bar for a clean in-play look): no
+   box, no glass. Plain words with a soft halo, under the pause button, right-aligned (the notes
+   keep the left, under the clock): the run's points small and quiet,
+   a chain growing line by line, its sum x length under a hairline, then what it banked. */
+.sl-combo { position: absolute; top: 64px; right: calc(var(--sar) + 14px); text-align: right; z-index: 61; pointer-events: none; color: #16263a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+html:not(.sl-full) .sl-combo { display: none; }
+.slx-total { font-size: 14px; font-weight: 500; opacity: .62; min-height: 17px; }
+.slx-stack { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-end; animation: slx-in .18s ease-out; }
+.slx-line { font-size: 14px; font-weight: 500; opacity: .78; line-height: 1.35; }
+.slx-line:last-of-type { opacity: .95; }
+.slx-rule { align-self: stretch; height: 1px; background: currentColor; opacity: .35; margin: 3px 0 2px; box-shadow: 0 0 3px #fff; }
+.slx-foot { font-size: 14px; font-weight: 600; }
+.slx-stack.bank .slx-foot { font-size: 17px; color: #1f7a45; animation: slx-out 1.6s ease-in forwards; }
+.slx-stack.broken { animation: slx-out 1.6s ease-in forwards; }
+.slx-stack.broken .slx-line { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .5; }
+@keyframes slx-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes slx-out { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+html.sl-night .sl-combo { color: #e9eef2; text-shadow: 0 0 3px #000a, 0 0 8px #0006; }
+html.sl-night .slx-stack.bank .slx-foot { color: #86e2ad; }
+body.sl-mapped .sl-combo { display: none !important; }
+/* POINTS: the run's points, row by row, in the scoreboard's details (plain, until the score screen) */
+.sl-ptrows { width: 100%; max-width: 320px; margin: 8px auto 4px; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
+.sl-ptrow { display: flex; justify-content: space-between; gap: 12px; padding: 3px 2px; }
+.sl-ptrow span:first-child { opacity: .8; text-align: left; }
+.sl-ptrow span:last-child { opacity: .65; }
+.sl-ptrow.total { border-top: 1px solid currentColor; margin-top: 4px; padding-top: 6px; font-weight: 600; font-size: 17px; }
+.sl-ptrow.total span { opacity: 1; }
+.sl-ptrow.best { font-size: 13px; }
