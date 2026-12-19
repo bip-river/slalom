@@ -187,6 +187,25 @@ export function aheadWords(S, out = null) {
   return say;
 }
 
+// A small medal for the score screen when the run wins one (Jack, 2026-12-19: "show a small medal on
+// the finish screen (when a medal is won)"): a ribbon in the course's red and navy, a disc of the
+// medal's metal with a lit rim and a snowflake struck in it. Diamond is a cut stone; beating the
+// fastest line, a red star.
+const MEDAL_ART = { 1: ['#e0a66f', '#a8683a', '#7a4824'], 2: ['#eef2f5', '#b4bfc9', '#7d8a96'], 3: ['#ffe08a', '#e1ad32', '#a57414'], 4: ['#e8f8ff', '#8fd3f0', '#3f8fb8'], 5: ['#ff8a7c', '#c8322a', '#83160f'] };
+function medalArt(m) {
+  const [hi, mid, lo] = MEDAL_ART[m] || MEDAL_ART[3], id = 'slm' + m;
+  const flake = '<g stroke="' + lo + '" stroke-width="1.3" stroke-linecap="round" opacity=".75">' + [0, 60, 120].map(a => `<path d="M24 31.5v13" transform="rotate(${a} 24 38)"/>`).join('') + '</g>';
+  const face = m === 4
+    ? `<path d="M15 33l9-6 9 6-9 15z" fill="url(#${id})" stroke="${lo}" stroke-width="1.2" stroke-linejoin="round"/><path d="M15 33h18M24 27l-4 6 4 15 4-15z" fill="none" stroke="${lo}" stroke-width=".9" opacity=".7"/>`
+    : m === 5
+      ? `<circle cx="24" cy="38" r="10.5" fill="url(#${id})" stroke="${lo}" stroke-width="1.2"/><path d="M24 31.6l1.9 4 4.3.4-3.3 2.8 1 4.2-3.9-2.3-3.9 2.3 1-4.2-3.3-2.8 4.3-.4z" fill="#fff" opacity=".9"/>`
+      : `<circle cx="24" cy="38" r="10.5" fill="url(#${id})" stroke="${lo}" stroke-width="1.2"/><circle cx="24" cy="38" r="8" fill="none" stroke="${hi}" stroke-width=".9" opacity=".8"/>${flake}`;
+  const n = el('span', { class: 'sl-sc-medal', role: 'img', 'aria-label': m === 5 ? 'Fastest line beaten' : MEDALS[m] + ' medal' });
+  n.innerHTML = `<svg viewBox="0 0 48 52" width="42" height="46" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${hi}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs>`
+    + `<path d="M14 2h8l5 22h-8z" fill="#2d4a6e"/><path d="M26 2h8l-5 22h-8z" fill="#c8322a"/><path d="M22 2h4l-1 6h-2z" fill="#16263a" opacity=".25"/>${face}</svg>`;
+  return n;
+}
+
 // the score screen's row marks (FLOW.details 'score'): thin line drawings, 20 × 20
 const SCORE_ICONS = {
   gates: '<path d="M5 17V4l5 2.5L5 9"/><path d="M15 17V4l-5 2.5L15 9"/>',
@@ -549,6 +568,9 @@ export default class Slalom {
       c = far && !this.cued.has(far.split(':')[0]) ? far : null;
     }
     if (!c || this.cued.has(c.split(':')[0])) return;
+    // (FLOW.talk 'special': a sign only the first time ever you meet that kind of thing, with the
+    // slow motion; Jack, 2026-12-19: "only do messaging for more special things")
+    if (FLOW.talk === 'special' && (FLOW.teach !== 'slow' || store.get('flow:taught', []).includes(c.split(':')[0]))) return;
     if (S.mirror) c = c.replace(/\b(left|right)\b/g, w => (w === 'left' ? 'right' : 'left'));
     const kind = c.split(':')[0];
     this.cued.add(kind);
@@ -927,7 +949,7 @@ export default class Slalom {
           const t = ghostTimeAt(this.ghost, e.gate.y);
           const v = t != null ? Math.round((S.time - t) * 10) / 10 : null, i = (e.gate.n || S.gates.indexOf(e.gate) + 1) - 1;
           if (v != null && gapShows(i, S.gates.length, v, this.gapLast ?? -1, this.gapWas)) {
-            this.gap = { v, at: S.time, vs: this.ghostVs }; this.gapLast = i; this.gapWas = v;
+            this.gap = { v, at: S.time, vs: this.ghostVs, medal: !!this.ghostMedal }; this.gapLast = i; this.gapWas = v;
           }
         }
       }
@@ -950,7 +972,7 @@ export default class Slalom {
       actionSound(e, S, this.sfxCtx || (this.sfxCtx = { side: x => (x < WIDE / 2 ? -1 : 1) }));
       if (e.sink && e.first && POND.help) {
         // the first time you sink: what to do, and the line to do it on
-        if (FLOW.chrome === 'full') this.say(tell('sank'), 'lost', S);
+        if (FLOW.chrome === 'full') { if (FLOW.talk !== 'special') this.say(tell('sank'), 'lost', S); }
         else this.shell.toast(SKIM.grip < 1 ? tell('sank') + ' Finish your turn early and come onto the water fast, already on your line.' : tell('sank') + ' Finish your turn before the water, then hold your thumb still until you’re across.');
         this.showHint(true);
       }
@@ -1009,12 +1031,16 @@ export default class Slalom {
     if (!c) return;
     const on = POINTS.show === 'stack' && FLOW.chrome === 'full' && pointsOn(S) && S.started && !S.ended && !this.mapEl;
     const st = on ? stackOf(S) : null, tot = on ? (S.pts && S.pts.total) || 0 : 0;
-    const key = on ? JSON.stringify([tot, st]) : '';
+    const sea = on && FLOW.season === 'play' ? this.seasonLive(S, tot) : null;
+    const key = on ? JSON.stringify([tot, st, sea]) : '';
     if (key === this.comboKey) return;
     this.comboKey = key;
     c.hidden = !on;
     if (!on) { c.replaceChildren(); return; }
     const bits = [el('div', { class: 'slx-total', text: tot && timed(S) ? fmtNum(tot) : '' })];
+    // FLOW.season 'play' (Jack, 2026-12-19: "total points for the season showing on screen too"):
+    // the season's total under the run's, going up as this run passes your best here
+    if (sea != null) bits.push(el('div', { class: 'slx-season', text: `${fmtNum(sea)} season` }));
     if (st) {
       const box = el('div', { class: 'slx-stack ' + st.kind });
       for (const t of st.lines) box.append(el('div', { class: 'slx-line', text: t }));
@@ -1023,6 +1049,21 @@ export default class Slalom {
       bits.push(box);
     }
     c.replaceChildren(...bits);
+  }
+  // The season's points (FLOW.season): your best points on every course and remix this season and
+  // on the Open hill, added up. While you ski, this run counts as soon as it passes your best here.
+  seasonSum() {
+    let n = 0;
+    for (let c = 1; c <= lastCourse(); c++) for (const r of [false, true]) n += bestPoints(keyOf('course', c, r)) || 0;
+    return n + (bestPoints('slalom-open') || 0);
+  }
+  seasonLive(S, tot) {
+    if (!this.seasonAt || this.seasonAt.S !== S) {
+      const k = S.mode === 'daily' ? null : S.mode === 'open' ? 'slalom-open' : keyOf(S.mode, S.course, S.remix);
+      this.seasonAt = { S, base: this.seasonSum(), here: k ? bestPoints(k) || 0 : null };
+    }
+    const A = this.seasonAt;
+    return A.here == null ? A.base : A.base + Math.max(0, tot - A.here);
   }
   // POINTS.season: every course's best medal (and the fastest line) as one total
   seasonPts() {
@@ -1075,7 +1116,7 @@ export default class Slalom {
   // The medal you're racing for slipping away: a note once it's out of reach (too slow now, or a
   // missed gate when it needs every gate, or a fall when it needs no falls), and what's still on.
   reachCheck(S) {
-    if (FLOW.chrome !== 'full' || !timed(S) || S.practice || !S.started || S.ended) return;
+    if (FLOW.chrome !== 'full' || FLOW.medals === 'off' || !timed(S) || S.practice || !S.started || S.ended) return;
     const have = statsOf(S.mode, S.course, S.remix).medal || 0, top = Math.min(topMedal(), 4);
     const ok = m => total(S) <= medalTime(S, m) && (m < CLEAN.gates || !S.missed) && (m < 4 || !S.falls);
     if (this.reach == null) this.reach = have < top ? have + 1 : 0;
@@ -1386,6 +1427,8 @@ export default class Slalom {
               totals: [
                 { label: 'Time', sub: tSub, text: fmtRun(tNow), medal: rec.medal > 0 ? have : beatNow ? 5 : 0 },
                 ...(ptsOn ? [{ label: 'Points', cls: 'pts', sub: ptsKept.best && ptsKept.was != null ? 'new best' : ptsKept.was == null ? '' : `your best ${fmtNum(pBest)}`, text: fmtNum(R ? R.total : PT.final) }] : []),
+                // (FLOW.season: the season's total, and what this run added to it)
+                ...(ptsOn && FLOW.season !== 'off' && S.mode !== 'daily' ? [{ label: 'Season', cls: 'sea', sub: ptsKept.best ? `+${fmtNum(PT.final - (ptsKept.was || 0))} this run` : '', text: fmtNum(this.seasonSum()) }] : []),
               ],
               next: [stillShut, nextLine].filter(Boolean).join(' '),
             };
@@ -1463,7 +1506,8 @@ export default class Slalom {
               onTime: FLOW.details === 'score' ? () => this.openScore({
                 title: nameOf(S.mode, S.course), sub: k.best && k.was != null ? 'New best' : '',
                 rows: (pointsRows(S) || { rows: [] }).rows,
-                totals: [{ label: 'Points', cls: 'pts', sub: k.was == null ? '' : k.best ? `${fmtNum(P.final - k.was)} more than your best` : `your best ${fmtNum(k.was)}`, text: fmtNum(P.final) }],
+                totals: [{ label: 'Points', cls: 'pts', sub: k.was == null ? '' : k.best ? `${fmtNum(P.final - k.was)} more than your best` : `your best ${fmtNum(k.was)}`, text: fmtNum(P.final) },
+                  ...(FLOW.season !== 'off' ? [{ label: 'Season', cls: 'sea', sub: k.best ? `+${fmtNum(P.final - (k.was || 0))} this run` : '', text: fmtNum(this.seasonSum()) }] : [])],
               }) : null,
             });
             return;
@@ -1577,14 +1621,14 @@ export default class Slalom {
     const kept = store.get(ghostKeyOf(S));
     if (kept && Array.isArray(kept.x) && Array.isArray(kept.y) && kept.x.length === kept.y.length && (S.mode !== 'daily' || sameDaily(kept, S))) this.ghost = kept;
     const won = statsOf(S.mode, S.course, S.remix).medal || 0;
-    this.ghostVs = 'your best';
+    this.ghostVs = 'your best'; this.ghostMedal = false;
     // a new season (slalomseason.js): last season's you, until you beat that time this season
     const last = S.mode === 'course' ? lastGhost(localStorage, ghostKeyOf(S)) : null, mine = statsOf(S.mode, S.course, S.remix).bestTime;
     if (last && (mine == null || mine > last.time)) { this.ghost = last; this.ghostVs = last.vs; return; }
     if (this.ghostMode === 'best' && this.ghost) return;
-    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); return; }
+    if (won < topMedal()) { this.ghost = paceGhost(S, won + 1); this.ghostMedal = true; this.ghostVs = MEDALS[won + 1] === 'Diamond' ? 'Diamond' : MEDALS[won + 1].toLowerCase(); return; }
     // past Diamond, Medal pace races the fastest line until you beat it (LINE.pace)
-    if (LINE.on && LINE.pace && lineShows(S, won) && !lineBeaten(S)) { const g = lineOf(S); if (g) { this.ghost = g; this.ghostVs = 'the ' + LINE.name.toLowerCase(); } }
+    if (LINE.on && LINE.pace && lineShows(S, won) && !lineBeaten(S)) { const g = lineOf(S); if (g) { this.ghost = g; this.ghostMedal = true; this.ghostVs = 'the ' + LINE.name.toLowerCase(); } }
   }
 
   // Where the kept run was at this moment of its own clock, with its tail and how strongly
@@ -1636,7 +1680,9 @@ export default class Slalom {
       tries: TRIES.count && timed(S) ? (this.tries.get(runKey(S)) || []).slice(0, TRIES.count) : null,
       triesAlpha: TRIES.alpha,
       ghost: S.started && !S.ended ? this.ghostAt(S.time) : null,
-      gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
+      // (FLOW.medals 'off': no gap to a medal's pace; Jack, 2026-12-19: "get rid of the messaging
+      // about medals during play". Against your best or last season's you it still shows)
+      gap: this.gap && !(FLOW.medals === 'off' && this.gap.medal) && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       glass: FLOW.chrome === 'full', bare: FLOW.chrome === 'full' && FLOW.ui === 'bare', night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night'),
       pins: FLOW.pin === 'snow' && FLOW.chrome === 'full',
       title: this.titleOf(S),
@@ -1828,7 +1874,7 @@ export default class Slalom {
     const n0 = rows.length;
     const tots = (o.totals || []).map((t, i) => el('div', { class: 'sl-sc-tot' + (t.cls ? ' ' + t.cls : ''), style: `--i:${n0 + i}` },
       el('span', { class: 'sl-sc-lab' }, t.label, ...(t.sub ? [el('small', { text: t.sub })] : [])),
-      el('span', { class: 'sl-sc-num' }, ...(t.medal ? [el('i', { class: 'sl-sc-medal m' + t.medal, 'aria-label': MEDALS[t.medal] || '' })] : []), t.text)));
+      el('span', { class: 'sl-sc-num' }, t.text, ...(t.medal ? [medalArt(t.medal)] : []))));
     const box = el('div', { class: 'sl-score', role: 'dialog', 'aria-label': o.title },
       el('div', { class: 'sl-sc-in' },
         el('h2', { class: 'sl-sc-title', text: o.title }),

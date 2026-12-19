@@ -48,6 +48,19 @@
 //                             'youngserif', 'caslon' (round 5's), 'jost'
 //   titleLook 'carved' | 'ink' pressed into the snow, lit by the game's sun (walls, lip, crumbs,
 //                             frost), or plain ink
+//   medals  'on' | 'off'      words about medals while you ski: "Gold is out of reach", and the gap
+//                             chip at a gate against a medal's pace (off: Jack, 2026-12-19, "get rid
+//                             of the messaging about medals during play")
+//   talk    'all' | 'special' which words show while you ski. special (Jack, 2026-12-19: "too many
+//                             messages... only do messaging for more special things"): a trail sign
+//                             only the first time ever you meet a kind of thing (with the slow
+//                             motion), no words when a pond sinks you; a found quick line, a goal
+//                             done, the hut and a bonus gate on the Open hill, and a missed gate's
+//                             +3 s (a score change) still show
+//   season  'off' | 'score' | 'play'   the season's points (your best points on every course, its
+//                             remix and the Open hill, added up): on the score screen, and (play)
+//                             small under the run's points while you ski (Jack, 2026-12-19: "should
+//                             also have total points for the season showing on screen too")
 //   house   'on' | 'off'      the start house over the ramp, its banner with the course's name and
 //                             the board beside it with the next medal's time (off: Jack, 2026-12-19,
 //                             "get rid of the start house and the sign about time for next medal")
@@ -64,8 +77,8 @@
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'playfair', titleLook: 'carved', house: 'on', board: 'on' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'playfair', titleLook: 'carved', house: 'off', board: 'off' };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'playfair', titleLook: 'carved', house: 'on', board: 'on', medals: 'on', talk: 'all', season: 'off' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'caslon', titleLook: 'carved', house: 'off', board: 'off', medals: 'off', talk: 'special', season: 'play' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)

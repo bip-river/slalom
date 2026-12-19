@@ -427,6 +427,7 @@ body.sl-mapped .sl-hud { display: none; }
 .sl-combo { position: absolute; top: 64px; right: calc(var(--sar) + 14px); text-align: right; z-index: 61; pointer-events: none; color: #16263a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
 html:not(.sl-full) .sl-combo { display: none; }
 .slx-total { font-size: 14px; font-weight: 500; opacity: .62; min-height: 17px; }
+.slx-season { font-size: 12px; font-weight: 500; letter-spacing: .04em; opacity: .5; margin-top: 1px; font-variant-numeric: tabular-nums lining-nums; }
 .slx-stack { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-end; animation: slx-in .18s ease-out; }
 .slx-line { font-size: 14px; font-weight: 500; opacity: .78; line-height: 1.35; }
 .slx-line:last-of-type { opacity: .95; }
@@ -520,10 +521,8 @@ html.sl-bare.sl-night .slx-rule { box-shadow: 0 0 2px #0b1524, 0 0 6px #0b1524; 
 .sl-sc-tot + .sl-sc-tot { margin-top: 6px; }
 .sl-sc-tot .sl-sc-lab small { display: block; margin: 1px 0 0; font-size: 12.5px; }
 .sl-sc-num { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
-.sl-sc-medal { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px #16263a33; }
-.sl-sc-medal.m1 { background: #c58650; } .sl-sc-medal.m2 { background: #bcc6cf; } .sl-sc-medal.m3 { background: #e2b13c; }
-.sl-sc-medal.m4 { background: #9bd8f2; border-radius: 2px; transform: rotate(45deg) scale(.86); }
-.sl-sc-medal.m5 { background: #c8322a; border-radius: 2px; transform: rotate(45deg) scale(.86); }
+.sl-sc-medal { display: inline-grid; margin: -18px -6px -14px 2px; filter: drop-shadow(0 2px 3px #0b1d3340); transform-origin: 50% 0; animation: sl-sc-medal .6s cubic-bezier(.3, 1.5, .5, 1) .45s both; }
+@keyframes sl-sc-medal { from { opacity: 0; transform: translateY(-10px) rotate(-12deg) scale(.6); } to { opacity: 1; transform: none; } }
 .sl-sc-next { margin: 18px 8px 0; text-align: center; font-size: 14px; line-height: 1.4; color: #16263a99; animation: sl-sc-in .36s calc(var(--i, 0) * 70ms + 60ms) both; }
 @keyframes sl-sc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 html.sl-night .sl-score { background: #0b1524a6; color: #e9eef2; }
@@ -538,7 +537,7 @@ html.sl-night .sl-sc-tot { background: #ffffff12; }
   .sl-sc-lab small, .sl-sc-val { color: #e9eef28c; }
   .sl-sc-tot { background: #ffffff12; }
 }
-@media (prefers-reduced-motion: reduce) { .sl-sc-row, .sl-sc-tot, .sl-sc-next { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sl-sc-row, .sl-sc-tot, .sl-sc-next, .sl-sc-medal { animation: none; } }
 /* (dark mode: the score screen is dark glass, so the slope's pills over it take the night's ink) */
 @media (prefers-color-scheme: dark) {
   html.sl-scoring.sl-bare .sl-hud-pill, html.sl-scoring.sl-bare .sl-pause { color: #e9eef2; text-shadow: 0 0 3px #0b1524, 0 0 8px #0b1524b3; }

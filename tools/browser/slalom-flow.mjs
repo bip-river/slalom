@@ -96,9 +96,9 @@ ok(!fin.dialog && !fin.board && fin.score, 'no finish card, no scoreboard: the s
 ok(fin.pills.some(t => /Again/.test(t)) && fin.pills.some(t => /Next/.test(t)) && !fin.how, 'Again and Next, no words on what to do: ' + JSON.stringify([fin.pills, fin.how]));
 // (Jack, 2026-12-19, 2b 3c: "a simple score screen": what earned points, then the time and the
 // points; nothing that repeats the slope, whose pills stay on top of it)
-const det = await G(() => ({ title: document.querySelector('.sl-score h2')?.textContent, rows: [...document.querySelectorAll('.sl-score .sl-sc-row .sl-sc-lab')].map(n => n.firstChild.textContent), tots: [...document.querySelectorAll('.sl-score .sl-sc-tot .sl-sc-lab')].map(n => n.firstChild.textContent), buttons: document.querySelectorAll('.sl-score button').length }));
+const det = await G(() => ({ title: document.querySelector('.sl-score h2')?.textContent, rows: [...document.querySelectorAll('.sl-score .sl-sc-row .sl-sc-lab')].map(n => n.firstChild.textContent), tots: [...document.querySelectorAll('.sl-score .sl-sc-tot .sl-sc-lab')].map(n => n.firstChild.textContent), buttons: document.querySelectorAll('.sl-score button').length, medal: !!document.querySelector('.sl-score .sl-sc-medal svg') }));
 const pillTop = await G(() => { const p = document.querySelector('.sl-hud-pill'), r = p.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.sl-hud-pill') === p; });
-ok(det.title === 'Frozen Lake' && det.rows.includes('Gates') && det.tots.join() === 'Time,Points' && !det.buttons && pillTop, 'the score screen: the course, rows, the time and the points, the pills on top: ' + JSON.stringify(det));
+ok(det.title === 'Frozen Lake' && det.rows.includes('Gates') && det.tots.join() === 'Time,Points,Season' && !det.buttons && det.medal && pillTop, 'the score screen: the course, rows, the time, the points and the season, the pills on top: ' + JSON.stringify(det));
 await page.screenshot({ path: `${SHOTS}/flow-score.png` });
 const c = await page.locator('canvas.sl-canvas').boundingBox();
 
