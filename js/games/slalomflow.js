@@ -40,6 +40,14 @@
 //   ui      'glass' | 'bare'  how the words and buttons on the slope look: clear glass (a faint wash
 //                             and a thin outline), or bare (Jack, 2026-12-19, showing Alto's
 //                             Adventure: "how clean and seamless"): type on the snow, no boxes
+//   title   'none' | 'snow'   the app's name, pressed into the snow below the start house as the
+//                             app opens (Jack, 2026-12-19, 1a: "if we were to have a start screen"):
+//                             no button, your first swipe skis you over it; only the first run
+//   titleFont 'serif' | 'sans' Libre Caslon (the start banner's) or Jost
+//   titleLook 'carved' | 'ink' pressed into the snow (a shade and a lit edge), or plain ink
+//   details 'score' (Jack, 2026-12-19, 2b 3c: "instead of stats... just a simple score screen"):
+//                             a tap on the scoreboard opens plain rows, what earned points, then
+//                             the time and the points; the slope's pills stay on top of it
 //   chrome  'bars' | 'full'   bars: the top bar, the line of numbers under it and the bottom
 //                             toolbar; full (Jack, 2026-12-19): the whole screen is the slope, with
 //                             a see-through pause button at the top right (the menu, in tiers) and a
@@ -47,8 +55,8 @@
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'lean', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare' };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'serif', titleLook: 'carved' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'serif', titleLook: 'carved' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)

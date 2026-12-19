@@ -186,6 +186,19 @@ export function aheadWords(S, out = null) {
   return say;
 }
 
+// the score screen's row marks (FLOW.details 'score'): thin line drawings, 20 × 20
+const SCORE_ICONS = {
+  gates: '<path d="M5 17V4l5 2.5L5 9"/><path d="M15 17V4l-5 2.5L15 9"/>',
+  air: '<path d="M3 15c3-7 11-7 14 0"/><path d="M2 17h16"/>',
+  bank: '<path d="M4 17c0-7 5-12 12-12"/><path d="M8 17c0-4.5 3.5-8 8-8"/>',
+  skim: '<path d="M2 12c2-2 4-2 6 0s4 2 6 0 3-1.5 4-1"/><path d="M2 16c2-2 4-2 6 0s4 2 6 0 3-1.5 4-1"/><path d="M10 3v5"/>',
+  quick: '<path d="M3 6h7"/><path d="M6 10h11"/><path d="M3 14h7"/><path d="M14 7l3 3-3 3"/>',
+  narrow: '<path d="M5 3c3 5 3 9 0 14"/><path d="M15 3c-3 5-3 9 0 14"/>',
+  zone: '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/>',
+  chains: '<path d="M8.5 11.5l3-3"/><path d="M7 9l-2 2a3 3 0 0 0 4 4l2-2"/><path d="M13 11l2-2a3 3 0 0 0-4-4L9 7"/>',
+  speed: '<path d="M4 5l5 5-5 5"/><path d="M11 5l5 5-5 5"/>',
+};
+
 export default class Slalom {
   constructor(ctx) {
     this.ctx = ctx;
@@ -301,7 +314,7 @@ export default class Slalom {
     this.ro.disconnect();
     window.removeEventListener('keyup', this.keyUp);
     if (this.mapKey) window.removeEventListener('keydown', this.mapKey);
-    if (typeof document !== 'undefined') document.documentElement.classList.remove('sl-full', 'sl-bare');
+    if (typeof document !== 'undefined') document.documentElement.classList.remove('sl-full', 'sl-bare', 'sl-scoring');
     this.wrap.remove();
   }
 
@@ -333,6 +346,15 @@ export default class Slalom {
       this.tries.set(k, list.slice(0, TRIES.count));
     }
     this.loop.hold();
+    // FLOW.title 'snow': the app's name on the snow, the first run after the app opens only
+    this.title = FLOW.title === 'snow' && FLOW.chrome === 'full' && !this.titled ? { at: null } : null;
+    this.titled = true;
+    // (the run waits held, drawing nothing new, so the name's fade in draws itself)
+    if (this.title && typeof requestAnimationFrame !== 'undefined') {
+      const fade = () => { if (!this.title || this.dead) return; if (this.loop.held) this.draw(0); if (this.title && this.title.at != null && performance.now() / 1000 - this.title.at > 1.2) return; requestAnimationFrame(fade); };
+      requestAnimationFrame(fade);
+    }
+    this.closeScore();
     sharpSettle();   // a run left part way still counts toward how sharply the next is drawn
     this.S = this.mode === 'course' ? newCourse(this.course, this.remix && remixOpen(this.course)) : this.mode === 'daily' ? newDaily(dayOf()) : newRun('open', 0, randomSeed(), freeOn() ? { free: true, cap: freePace() } : { from: this.openFrom() });
     if (this.practiceAt && timed(this.S)) this.S = practiceRun(this.S, this.practiceAt);
@@ -1350,7 +1372,26 @@ export default class Slalom {
             }
             return lean;
           };
-          const showCard = () => { if (FLOW.details === 'lean' || FLOW.details === 'ladder') { this.shell.dialog(leanCard()); return; } this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
+          // FLOW.details 'score': the plain score screen, time and points (Jack, 2026-12-19, 2b 3c)
+          const scoreOf = () => {
+            const R = ptsOn ? pointsRows(S) : null, miss = S.missed || 0;
+            const tSub = [miss ? `${miss} missed gate${miss > 1 ? 's' : ''}, +${miss * PENALTY} s` : '', S.bonus ? `landing bonus −${S.bonus} s` : ''].filter(Boolean).join(' · ')
+              || (d == null ? '' : d < 0 ? `${(-d).toFixed(2)} s under your best` : d > 0 ? `${d.toFixed(2)} s off your best` : 'your best, exactly');
+            const pBest = ptsOn ? Math.max(PT.final, ptsKept.was || 0) : 0;
+            return {
+              title: nameOf(S.mode, S.course, S.remix),
+              sub: head ? head.replace(/!$/, '') : '',
+              rows: R ? R.rows : [],
+              totals: [
+                { label: 'Time', sub: tSub, text: fmtRun(tNow), medal: rec.medal > 0 ? have : beatNow ? 5 : 0 },
+                ...(ptsOn ? [{ label: 'Points', cls: 'pts', sub: ptsKept.best && ptsKept.was != null ? 'new best' : ptsKept.was == null ? '' : `your best ${fmtNum(pBest)}`, text: fmtNum(R ? R.total : PT.final) }] : []),
+              ],
+              next: [stillShut, nextLine].filter(Boolean).join(' '),
+            };
+          };
+          const showCard = () => {
+            if (FLOW.details === 'score') { this.openScore(scoreOf()); return; }
+            if (FLOW.details === 'lean' || FLOW.details === 'ladder') { this.shell.dialog(leanCard()); return; } this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
           if (FLOW.look === 'race' && RACE.fin) {
             // (two lines at most: the news, or how it stands to your best, over the time. Jack, 2026-12-19:
             // "too much crap on the scoreboard". The rest is a tap on the board away.)
@@ -1370,7 +1411,7 @@ export default class Slalom {
               ...((news || stillShut || nextLine) ? [{ text: news || stillShut || nextLine, size: 2.6, color: '#cfe0f2', weight: 500 }] : []),
               ...(FLOW.details === 'tap' ? [{ text: 'Tap the board for details', size: 1.9, color: '#8fa6bf', weight: 500 }] : []),
             ] };
-            this.finDetails = ['tap', 'lean', 'ladder'].includes(FLOW.details) ? showCard : null;
+            this.finDetails = ['tap', 'lean', 'ladder', 'score'].includes(FLOW.details) ? showCard : null;
             this.medalPop();
             this.hud.finish({ race: true, how: '',
               list });
@@ -1383,7 +1424,7 @@ export default class Slalom {
             next: news || stillShut || nextLine,
             how: '',
             list,
-            onTime: ['tap', 'lean', 'ladder'].includes(FLOW.details) ? showCard : null,
+            onTime: ['tap', 'lean', 'ladder', 'score'].includes(FLOW.details) ? showCard : null,
           });
           return;
         }
@@ -1409,6 +1450,12 @@ export default class Slalom {
               vs: k.was == null ? 'Your first score here' : k.best ? `${fmtNum(P.final - k.was)} more than your best` : `Your best: ${fmtNum(k.was)} points`, vsCls: k.best ? 'up' : '',
               next: `${fmtNum(score)} gates · ${fmtNum(P.best)} clean in a row${P.style ? ` · style ${fmtNum(P.style)}` : ''}`,
               how: '', list: [again],
+              // FLOW.details 'score': the same plain rows, the points the whole score here
+              onTime: FLOW.details === 'score' ? () => this.openScore({
+                title: nameOf(S.mode, S.course), sub: k.best && k.was != null ? 'New best' : '',
+                rows: (pointsRows(S) || { rows: [] }).rows,
+                totals: [{ label: 'Points', cls: 'pts', sub: k.was == null ? '' : k.best ? `${fmtNum(P.final - k.was)} more than your best` : `your best ${fmtNum(k.was)}`, text: fmtNum(P.final) }],
+              }) : null,
             });
             return;
           }
@@ -1583,6 +1630,7 @@ export default class Slalom {
       gap: this.gap && !S.ended && S.time - this.gap.at < GAPS.hold ? { v: this.gap.v, vs: this.gap.vs, fade: clamp((GAPS.hold - (S.time - this.gap.at)) / 0.3, 0, 1) } : null,
       glass: FLOW.chrome === 'full', bare: FLOW.chrome === 'full' && FLOW.ui === 'bare', night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night'),
       pins: FLOW.pin === 'snow' && FLOW.chrome === 'full',
+      title: this.titleOf(S),
       strip: FLOW.chrome === 'full' ? null : stripOf(   // (no strip with the whole screen the slope: Jack, 2026-12-19)
         S, this.ghost && this.ghost.pace && S.started && !S.ended ? (ghostPlace(this.ghost, S.time) || {}).y : null),
       line: !S.ended && passed(S) < this.lineTo ? (this.hintPath ? [{ x: S.x, y: S.y, t: S.time }, ...this.hintPath.filter(p => p.y > S.y + 0.5)] : line(S, Math.max(1, this.lineTo - passed(S)))) : null,
@@ -1600,6 +1648,21 @@ export default class Slalom {
     }
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
     if (!this.loop.held) { const dt = performance.now() - t0; afterFrame(dt); sharpFrame(t0, dt); } else sharpPause();
+  }
+
+  // FLOW.title: where the name lies (half way from the start house to the first gate, across the
+  // middle of the hill) and how much of it shows (in over a second as the app opens, out once
+  // it's well behind her)
+  titleOf(S) {
+    const T = this.title;
+    if (!T || !S) return null;
+    const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+    if (T.at == null) T.at = now;
+    const g0 = S.gates && S.gates[0] ? S.gates[0].y : 70, y = Math.max(18, g0 * 0.46);
+    const k = Math.min(1, (now - T.at) / 1.1), gone = S.y > y + 60;
+    if (gone || S.ended) { this.title = null; return null; }
+    return { word: 'Slalom', x: 50, y, alpha: k * k * (3 - 2 * k), font: FLOW.titleFont, look: FLOW.titleLook,
+      night: typeof document !== 'undefined' && document.documentElement.classList.contains('sl-night') };
   }
 
   // FLOW.point: a ring round the thing a cue is about, breathing, and (spot, while the run goes
@@ -1711,6 +1774,7 @@ export default class Slalom {
   onTitle() { if (!this.mapEl && !this.dead) this.pickRun(); }
 
   showMap(back = null) {
+    this.closeScore();
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
@@ -1731,6 +1795,51 @@ export default class Slalom {
     this.shell.tool('hint', { disabled: true });
   }
 
+  // FLOW.details 'score' (Jack, 2026-12-19: "instead of stats, we could just have a simple score
+  // screen"; 2b on a tap of the scoreboard, 3c time and points both). Plain rows over the slope,
+  // softened behind: what earned points (count × each, faint), then the time and the points.
+  // The slope's own pills (Again, Next) stay on top, so nothing here repeats them; a touch
+  // anywhere else closes it.
+  openScore(o) {
+    this.closeScore();
+    const icon = id => {
+      const d = SCORE_ICONS[id];
+      if (!d) return el('span', { class: 'sl-sc-ic' });
+      const n = el('span', { class: 'sl-sc-ic' });
+      n.innerHTML = `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+      return n;
+    };
+    const rows = (o.rows || []).map((r, i) => el('div', { class: 'sl-sc-row', style: `--i:${i}` }, icon(r.id),
+      el('span', { class: 'sl-sc-lab' }, r.label, ...(r.sub ? [el('small', { text: r.sub })] : [])),
+      el('span', { class: 'sl-sc-val', text: r.each ? `${fmtNum(r.count)} × ${fmtNum(r.each)}` : fmtNum(r.value) })));
+    const n0 = rows.length;
+    const tots = (o.totals || []).map((t, i) => el('div', { class: 'sl-sc-tot' + (t.cls ? ' ' + t.cls : ''), style: `--i:${n0 + i}` },
+      el('span', { class: 'sl-sc-lab' }, t.label, ...(t.sub ? [el('small', { text: t.sub })] : [])),
+      el('span', { class: 'sl-sc-num' }, ...(t.medal ? [el('i', { class: 'sl-sc-medal m' + t.medal, 'aria-label': MEDALS[t.medal] || '' })] : []), t.text)));
+    const box = el('div', { class: 'sl-score', role: 'dialog', 'aria-label': o.title },
+      el('div', { class: 'sl-sc-in' },
+        el('h2', { class: 'sl-sc-title', text: o.title }),
+        ...(o.sub ? [el('p', { class: 'sl-sc-sub', text: o.sub })] : []),
+        ...(rows.length ? [el('div', { class: 'sl-sc-rows' }, ...rows)] : []),
+        el('div', { class: 'sl-sc-tots' }, ...tots),
+        ...(o.next ? [el('p', { class: 'sl-sc-next', style: `--i:${n0 + tots.length}`, text: o.next })] : [])));
+    box.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); this.closeScore(); });
+    this.wrap.append(box);
+    this.scoreEl = box;
+    // (the board itself steps away under it: a dark shape through the blur only muddies the rows)
+    if (RACE.fin) { RACE.fin.hide = true; this.draw(0); }
+    document.documentElement.classList.add('sl-scoring');
+    requestAnimationFrame(() => box.classList.add('on'));
+  }
+  closeScore() {
+    const b = this.scoreEl;
+    if (!b) return;
+    this.scoreEl = null;
+    if (RACE.fin && RACE.fin.hide) { RACE.fin.hide = false; if (this.S) this.draw(0); }
+    document.documentElement.classList.remove('sl-scoring');
+    b.classList.remove('on');
+    setTimeout(() => b.remove(), 220);
+  }
   closeMap() {
     this.closeMapCard();
     if (!this.mapEl) return;

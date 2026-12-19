@@ -501,3 +501,48 @@ html.sl-bare .slx-line, html.sl-bare .slx-foot { font-weight: 500; }
 html.sl-bare .slx-rule { box-shadow: 0 0 2px #fff, 0 0 6px #fff; }
 html.sl-bare.sl-night .sl-combo { color: #f1f5f8; text-shadow: 0 0 2px #0b1524, 0 0 6px #0b1524, 0 0 12px #0b1524b3; }
 html.sl-bare.sl-night .slx-rule { box-shadow: 0 0 2px #0b1524, 0 0 6px #0b1524; }
+
+/* The score screen (FLOW.details 'score'; Jack, 2026-12-19: "instead of stats... a simple score
+   screen", 2b on a tap of the scoreboard, 3c the time and the points). Plain type over the slope,
+   softened behind; the slope's pills (.sl-hud, z 61) stay on top of it, so it repeats none of them. */
+.sl-score { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: calc(var(--sat, 0px) + 60px) 22px calc(var(--sab, 0px) + 104px); overflow: auto; background: #eef3f8c4; -webkit-backdrop-filter: blur(16px) saturate(1.05); backdrop-filter: blur(14px) saturate(1.05); color: #16263a; opacity: 0; transition: opacity .22s ease; touch-action: manipulation; }
+.sl-score.on { opacity: 1; }
+.sl-sc-in { width: min(400px, 100%); }
+.sl-sc-title { margin: 0; text-align: center; font-family: "Libre Caslon Text", Georgia, serif; font-weight: 700; font-size: 30px; line-height: 1.15; letter-spacing: .005em; }
+.sl-sc-sub { margin: 6px 0 0; text-align: center; font-size: 12.5px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #16263a99; }
+.sl-sc-rows { margin-top: 24px; }
+.sl-sc-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; padding: 8px 6px; font-size: 16.5px; font-weight: 500; animation: sl-sc-in .36s calc(var(--i, 0) * 70ms + 60ms) both; }
+.sl-sc-ic { display: grid; place-items: center; color: #16263ab3; }
+.sl-sc-lab small { margin-left: 8px; font-size: 13px; font-weight: 400; color: #16263a80; }
+.sl-sc-val { font-size: 15.5px; color: #16263a80; font-variant-numeric: tabular-nums lining-nums; }
+.sl-sc-tots { margin-top: 14px; }
+.sl-sc-tot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 4px; background: #16263a0c; font-size: 20px; font-weight: 500; animation: sl-sc-in .36s calc(var(--i, 0) * 70ms + 60ms) both; }
+.sl-sc-tot + .sl-sc-tot { margin-top: 6px; }
+.sl-sc-tot .sl-sc-lab small { display: block; margin: 1px 0 0; font-size: 12.5px; }
+.sl-sc-num { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
+.sl-sc-medal { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1px #16263a33; }
+.sl-sc-medal.m1 { background: #c58650; } .sl-sc-medal.m2 { background: #bcc6cf; } .sl-sc-medal.m3 { background: #e2b13c; }
+.sl-sc-medal.m4 { background: #9bd8f2; border-radius: 2px; transform: rotate(45deg) scale(.86); }
+.sl-sc-medal.m5 { background: #c8322a; border-radius: 2px; transform: rotate(45deg) scale(.86); }
+.sl-sc-next { margin: 18px 8px 0; text-align: center; font-size: 14px; line-height: 1.4; color: #16263a99; animation: sl-sc-in .36s calc(var(--i, 0) * 70ms + 60ms) both; }
+@keyframes sl-sc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html.sl-night .sl-score { background: #0b1524a6; color: #e9eef2; }
+html.sl-night .sl-sc-sub, html.sl-night .sl-sc-next { color: #e9eef2a6; }
+html.sl-night .sl-sc-ic { color: #e9eef2b3; }
+html.sl-night .sl-sc-lab small, html.sl-night .sl-sc-val { color: #e9eef28c; }
+html.sl-night .sl-sc-tot { background: #ffffff12; }
+@media (prefers-color-scheme: dark) {
+  .sl-score { background: #0e1622b8; color: #e9eef2; }
+  .sl-sc-sub, .sl-sc-next { color: #e9eef2a6; }
+  .sl-sc-ic { color: #e9eef2b3; }
+  .sl-sc-lab small, .sl-sc-val { color: #e9eef28c; }
+  .sl-sc-tot { background: #ffffff12; }
+}
+@media (prefers-reduced-motion: reduce) { .sl-sc-row, .sl-sc-tot, .sl-sc-next { animation: none; } }
+/* (dark mode: the score screen is dark glass, so the slope's pills over it take the night's ink) */
+@media (prefers-color-scheme: dark) {
+  html.sl-scoring.sl-bare .sl-hud-pill, html.sl-scoring.sl-bare .sl-pause { color: #e9eef2; text-shadow: 0 0 3px #0b1524, 0 0 8px #0b1524b3; }
+  html.sl-scoring.sl-bare .sl-hud-pill.primary { color: #ff9a90; }
+  html.sl-scoring.sl-bare .sl-hud-pill.quiet { color: #e9eef2b3; }
+  html.sl-scoring.sl-bare .sl-pause svg { filter: drop-shadow(0 0 2px #0b1524) drop-shadow(0 0 6px #0b1524b3); }
+}

@@ -26,8 +26,9 @@ const fin = await page.evaluate(async () => (await import('./js/games/slalomflow
 ok(fin.some(t => /^[\d,]+ POINTS/.test(t)), 'the finish board shows the points under the time: ' + JSON.stringify(fin));
 await page.evaluate(() => window.slalom.game.finDetails && window.slalom.game.finDetails());
 await page.waitForTimeout(500);
-const rows = await page.evaluate(() => [...document.querySelectorAll('.sl-ptrow')].map(r => r.innerText.replace(/\s+/g, ' ')));
-ok(rows.some(r => /^Gates/.test(r)) && rows.some(r => /^Points/.test(r)), 'details: the points row by row: ' + JSON.stringify(rows));
+const rows = await page.evaluate(() => [...document.querySelectorAll('.sl-score .sl-sc-row, .sl-score .sl-sc-tot')].map(r => r.innerText.replace(/\s+/g, ' ')));
+ok(rows.some(r => /^Gates/.test(r)) && rows.some(r => /^Points/.test(r)), 'the score screen: the points row by row: ' + JSON.stringify(rows));
+await page.evaluate(() => window.slalom.game.closeScore());
 for (const sc of await page.$$('.scrim')) await sc.evaluate(n => n.remove());
 await page.evaluate(() => { clearInterval(window.__auto); localStorage.setItem('slalom:opt:slalom:free', 'false'); window.slalom.game.setRun('open'); });
 await page.waitForTimeout(500);

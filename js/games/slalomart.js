@@ -1120,6 +1120,38 @@ export function flipWords(g) {
   g.flipWords = f;
   return f;
 }
+// The name on the snow (FLOW.title). t: { word, x, y (hill units: its middle), alpha, font
+// 'serif'|'sans', look 'carved'|'ink', night }. Its size is set by the screen's width: about two
+// thirds of it. Carved: a shade on the uphill side of each stroke, a lit lip downhill, and the
+// snow inside a touch greyer, as letters pressed in with a boot heel would be.
+export function drawTitle(g, u, t, sx, sy, w) {
+  const X = sx(t.x), Y = sy(t.y), want = Math.min(w * 0.66, 420);
+  const face = t.font === 'sans' ? '500 {px}px Jost, "Avenir Next", system-ui, sans-serif' : '700 {px}px "Libre Caslon Text", Georgia, serif';
+  let px = 64;
+  g.save();
+  g.font = face.replace('{px}', px);
+  const m = g.measureText(t.word).width || 1;
+  px = Math.max(24, px * want / m);
+  g.font = face.replace('{px}', px.toFixed(1));
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (t.font !== 'sans' && 'letterSpacing' in g) g.letterSpacing = (px * 0.02).toFixed(1) + 'px';
+  else if ('letterSpacing' in g) g.letterSpacing = (px * 0.06).toFixed(1) + 'px';
+  const a = t.alpha, d = Math.max(1, px * 0.028);
+  if (t.look === 'ink') {
+    g.fillStyle = t.night ? `rgba(233,238,242,${(0.78 * a).toFixed(3)})` : `rgba(22,38,58,${(0.82 * a).toFixed(3)})`;
+    g.shadowColor = t.night ? 'rgba(11,21,36,.6)' : 'rgba(255,255,255,.9)'; g.shadowBlur = px * 0.12;
+    g.fillText(t.word, X, Y);
+  } else {
+    // the shade where the snow drops away (uphill edge), then the lit lip, then the floor
+    g.fillStyle = t.night ? `rgba(4,10,22,${(0.55 * a).toFixed(3)})` : `rgba(70,98,135,${(0.42 * a).toFixed(3)})`;
+    g.fillText(t.word, X - d * 0.5, Y - d);
+    g.fillStyle = t.night ? `rgba(170,190,220,${(0.30 * a).toFixed(3)})` : `rgba(255,255,255,${(0.95 * a).toFixed(3)})`;
+    g.fillText(t.word, X + d * 0.4, Y + d * 0.8);
+    g.fillStyle = t.night ? `rgba(40,58,86,${(0.55 * a).toFixed(3)})` : `rgba(196,212,230,${(0.85 * a).toFixed(3)})`;
+    g.fillText(t.word, X, Y);
+  }
+  g.restore();
+}
 export function drawScene(g, view, S, o) {
   flipWords(g).on = !!S.mirror;
   const { w, h, dpr, unit: u } = view;
@@ -1225,6 +1257,10 @@ export function drawScene(g, view, S, o) {
     g.restore();
   }
 
+  // FLOW.title 'snow': the app's name pressed into the snow below the start house; the tracks
+  // and the gates go over it, and she skis across it
+  if (o.title && o.title.alpha > 0.01) drawTitle(g, u, o.title, sx, sy, w);
+
   // the tracks of the skis
   const surfAt = (x, y) => { for (const p of S.patches || []) if ((p.kind === 'deep' || p.kind === 'ice') && inP(p, x, y)) return p.kind; return onSlush(S, y) ? 'deep' : null; };
   // TRIES: your last tries at this course, faint under today's tracks, a scuff where you fell
@@ -1293,7 +1329,7 @@ export function drawScene(g, view, S, o) {
     if (REAL.crowd.on && S.mode !== 'open') RA.drawCrowd(g, u, sx, sy, S.finish, S, S.time || 0, REAL.crowd.level);
     K.drawFinish(g, u, sx, y, S.time, `700 ${2.6 * u}px "Libre Caslon Text", Georgia, serif`, { red: RED, ink: INK });
     // FLOW.look 'race': the finish scoreboard below the line, where she stops
-    if (RA.RACE.fin && S.mode !== 'open') {
+    if (RA.RACE.fin && !RA.RACE.fin.hide && S.mode !== 'open') {   // (hide: the score screen is up over it)
       const F = RA.RACE.fin, now = typeof performance !== 'undefined' ? performance.now() : 0;
       F.rect = (F.timer ? RA.drawTimer : RA.drawBoard)(g, u, sx(WIDE_ / 2), sy(S.finish + F.down), F.lines, { w: 86, medal: F.medal, pop: F.medal && F.at ? Math.min(1, (now - F.at) / 700) : 1 });
     }

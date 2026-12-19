@@ -12,6 +12,8 @@ const G = (fn, a) => page.evaluate(fn, a);
 
 await page.goto(BASE);
 await page.waitForFunction(() => window.slalom && window.slalom.game && window.slalom.game.S, null, { timeout: 15000 });
+// (Jack, 2026-12-19, 1a: the app's name pressed into the snow as it opens, no button)
+ok(await G(() => !!(window.slalom.game.title && window.slalom.game.titleOf(window.slalom.game.S))), 'the name on the snow as the app opens');
 await G(() => { for (let n = 1; n <= 12; n++) localStorage.setItem('slalom:stats:slalom-c' + n, JSON.stringify({ medal: 1 })); window.slalom.game.setRun('course', 9); });
 await page.waitForTimeout(500);
 
@@ -21,6 +23,7 @@ const start = await G(async () => {
   return { card: !!(b && !b.hidden), hud: document.querySelector('.sl-hud.on.start')?.innerText || '', name: F.RACE.start && F.RACE.start.name, lines: F.RACE.start && F.RACE.start.lines, held: g.loop.held };
 });
 ok(!start.card && start.held, 'no start card, the run waits: ' + JSON.stringify(start));
+ok(await G(() => !window.slalom.game.title), 'the name on the snow shows only on the first run after the app opens');
 ok(start.name === 'Frozen Lake' && start.lines.length >= 1 && !/Touch the snow/.test(start.hud), 'the name on the banner, the goal on the board, no words on what to do');
 await page.screenshot({ path: `${SHOTS}/flow-start.png` });
 
@@ -98,12 +101,16 @@ await page.screenshot({ path: `${SHOTS}/flow-finish.png` });
 const c = await page.locator('canvas.sl-canvas').boundingBox();
 await page.mouse.click(c.x + fin.rect.x + fin.rect.w / 2, c.y + fin.rect.y + fin.rect.h / 2);
 await page.waitForTimeout(500);
-ok(await G(() => !!document.querySelector('.dialog .sl-finish')), 'a tap on the scoreboard opens the details');
-// (Jack, 2026-12-19: nothing that repeats the slope: no Retry, Next or Practice, no big time or news title)
-const det = await G(() => ({ buttons: [...document.querySelectorAll('.dialog .btn')].map(b => b.textContent), big: !!document.querySelector('.dialog .sl-big'), title: document.querySelector('.dialog h2')?.textContent, ladder: !!document.querySelector('.dialog .sl-ladder') }));
-ok(!det.buttons.length && !det.big && det.ladder && det.title === 'Frozen Lake', 'the details: the course, the ladder, nothing the slope already shows: ' + JSON.stringify(det));
-await page.click('.dialog-x');
+ok(await G(() => !!document.querySelector('.sl-score.on')), 'a tap on the scoreboard opens the score screen');
+// (Jack, 2026-12-19, 2b 3c: "a simple score screen": what earned points, then the time and the
+// points; nothing that repeats the slope, whose pills stay on top of it)
+const det = await G(() => ({ title: document.querySelector('.sl-score h2')?.textContent, rows: [...document.querySelectorAll('.sl-score .sl-sc-row .sl-sc-lab')].map(n => n.firstChild.textContent), tots: [...document.querySelectorAll('.sl-score .sl-sc-tot .sl-sc-lab')].map(n => n.firstChild.textContent), buttons: document.querySelectorAll('.sl-score button').length }));
+const pillTop = await G(() => { const p = document.querySelector('.sl-hud-pill'), r = p.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.sl-hud-pill') === p; });
+ok(det.title === 'Frozen Lake' && det.rows.includes('Gates') && det.tots.join() === 'Time,Points' && !det.buttons && pillTop, 'the score screen: the course, rows, the time and the points, the pills on top: ' + JSON.stringify(det));
+await page.screenshot({ path: `${SHOTS}/flow-score.png` });
+await page.mouse.click(c.x + 195, c.y + 200);
 await page.waitForTimeout(400);
+ok(await G(() => !document.querySelector('.sl-score.on')), 'a touch closes it');
 
 // 6. a touch on the snow does nothing; the Next pill goes on
 await page.mouse.click(c.x + 40, c.y + 140);
