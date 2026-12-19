@@ -56,10 +56,10 @@ const dataKey = n => 'season:data:' + n;
 export const canPlay = (st, n) => SEASON.back === 'switch' && n !== current(st).n && !!obj(read(st, dataKey(n))).data;
 const gone = (st, k) => { try { st.removeItem(NS + k); } catch { /* already gone */ } };
 // What belongs to a season, not to you: its courses, saved run, ghosts, kept-open runs, and (by
-// the dials) its Open hill, last course and Today's course. Settings never do.
-const owned = (k, swap) => k.startsWith('stats:slalom-c') || k === 'save:slalom' || k.startsWith('season:ghost:') || k === 'season:runs'
+// the dials) its Open hill, last course and Today's course; best points go with their course. Settings never do.
+const owned = (k, swap) => k.startsWith('stats:slalom-c') || k.startsWith('points:best:slalom-c') || k === 'save:slalom' || k.startsWith('season:ghost:') || k === 'season:runs'
   || (k.startsWith('slalom:ghost:') && k !== 'slalom:ghost:daily')
-  || ((k === 'stats:slalom-open' || k === 'opt:slalom:openFrom') && SEASON.open === 'season')
+  || ((k === 'stats:slalom-open' || k === 'opt:slalom:openFrom' || k === 'points:best:slalom-open') && SEASON.open === 'season')
   || (k === 'opt:slalom:course' && (swap || SEASON.runs === 'lock'))
   || ((k === 'stats:slalom-daily' || k === 'slalom:ghost:daily') && swap && SEASON.daily === 'season');
 
