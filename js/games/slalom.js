@@ -1209,7 +1209,8 @@ export default class Slalom {
         // (past Diamond the ladder's fastest line is what's next, so "you've won everything" is not said)
         const nextLine = showLine && !(wasBeaten || beatNow) && /won everything|Everything here/.test(nextGoal(S, rec.stats, true)) ? '' : nextGoal(S, rec.stats, true), countUp = BANK_COUNT.card && nextLine && !rec.challenge && /\d/.test(nextLine) && /^Next: /.test(nextLine);
         if (countUp) bits.push(el('p', { class: 'sl-next', text: nextLine }));
-        if (TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge)) bits.push(this.practiceLine(S, this.falls));
+        const prac = TIDY.practice !== 'button' || S.missed || S.falls || (challengeSlips(S).length && !rec.stats.challenge) ? this.practiceLine(S, this.falls) : null;
+        if (prac) bits.push(prac);
         const node = el('div', { class: 'sl-finish' }, ...bits);
         const card = {
           title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
@@ -1250,7 +1251,26 @@ export default class Slalom {
             ...((S.missed || S.falls) && S.mode === 'course' ? [{ label: 'Practice', quiet: true, onTap: () => { const b = this.practiceLine(S, this.falls); if (b && b.click) b.click(); } }] : [])];
           this.finTap = FLOW.after === 'none' ? () => {} : () => { this.finTap = null; main.onTap(); };
           const vsText = d == null ? tell('firstHere') : d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best';
-          const showCard = () => { this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
+          // FLOW.details 'lean' (Jack, 2026-12-19: "a lot of unnecessary stuff on there and stuff that
+          // just repeats what's already on the course, like retry, next"): only what the slope
+          // doesn't show. No title news, big time, goal marks, Practice, Retry or Next (the board
+          // and the pills have them): the course's name, the medal ladder with your run's slips,
+          // where the time went (tap a stretch to practice it), how close you came, what's next.
+          let lean = null;
+          const leanCard = () => {
+            if (!lean) {
+              // ('ladder': the medal ladder and what's next only, no parts or how close)
+              const keep = bits.slice(1).filter(n => n !== prac && !n.classList.contains('sl-marks') && !n.classList.contains('sl-next') && !(FLOW.details === 'ladder' && (n.classList.contains('sl-splits') || n.classList.contains('sl-close'))));
+              const what = [stillShut, nextLine].filter(Boolean).join(' ');
+              lean = {
+                title: nameOf(S.mode, S.course, S.remix),
+                node: el('div', { class: 'sl-finish sl-lean' }, ...keep, ...(what ? [el('p', { class: 'sl-next', text: what })] : [])), nodeFirst: true,
+                center: true, rows: card.rows, shut: true, actions: [],
+              };
+            }
+            return lean;
+          };
+          const showCard = () => { if (FLOW.details === 'lean' || FLOW.details === 'ladder') { this.shell.dialog(leanCard()); return; } this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
           if (FLOW.look === 'race' && RACE.fin) {
             // (two lines at most: the news, or how it stands to your best, over the time. Jack, 2026-12-19:
             // "too much crap on the scoreboard". The rest is a tap on the board away.)
@@ -1267,7 +1287,7 @@ export default class Slalom {
               ...((news || stillShut || nextLine) ? [{ text: news || stillShut || nextLine, size: 2.6, color: '#cfe0f2', weight: 500 }] : []),
               ...(FLOW.details === 'tap' ? [{ text: 'Tap the board for details', size: 1.9, color: '#8fa6bf', weight: 500 }] : []),
             ] };
-            this.finDetails = FLOW.details === 'tap' ? showCard : null;
+            this.finDetails = ['tap', 'lean', 'ladder'].includes(FLOW.details) ? showCard : null;
             this.medalPop();
             this.hud.finish({ race: true, how: '',
               list });
@@ -1280,7 +1300,7 @@ export default class Slalom {
             next: news || stillShut || nextLine,
             how: '',
             list,
-            onTime: FLOW.details === 'tap' ? showCard : null,
+            onTime: ['tap', 'lean', 'ladder'].includes(FLOW.details) ? showCard : null,
           });
           return;
         }

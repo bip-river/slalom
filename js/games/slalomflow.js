@@ -15,8 +15,10 @@
 //   cue     'off' | 'ahead'   while you ski: a short line under the top bar just before something
 //                             that needs knowing (ice, a pond, a sideways gate...), once a run
 //   cueRuns  n                cues show on a course until you've finished it this many times
-//   details 'tap' | 'cut'     the finish card's details (medal ladder, each part, best possible):
-//                             a tap on the time (or Details) opens them, or not at all
+//   details 'tap' | 'lean' | 'ladder' | 'cut'   the finish card's details (medal ladder, each part, best possible):
+//                             a tap on the time (or Details) opens them, or not at all; lean: only
+//                             what the slope doesn't show (no title news, time, Retry/Next/Practice);
+//                             ladder: lean without each part's time
 //   look    'hud' | 'race'    hud: the words float over the slope; race (Jack's 1, 2026-12-19: "race
 //                             day ... but heads up for certain things, like teaching"): they're on
 //                             the hill: the course's name on the start banner, your goal on a board
@@ -35,7 +37,7 @@
 import { el } from '../core/util.js';
 
 export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'lean', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)

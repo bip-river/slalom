@@ -96,6 +96,9 @@ const c = await page.locator('canvas.sl-canvas').boundingBox();
 await page.mouse.click(c.x + fin.rect.x + fin.rect.w / 2, c.y + fin.rect.y + fin.rect.h / 2);
 await page.waitForTimeout(500);
 ok(await G(() => !!document.querySelector('.dialog .sl-finish')), 'a tap on the scoreboard opens the details');
+// (Jack, 2026-12-19: nothing that repeats the slope: no Retry, Next or Practice, no big time or news title)
+const det = await G(() => ({ buttons: [...document.querySelectorAll('.dialog .btn')].map(b => b.textContent), big: !!document.querySelector('.dialog .sl-big'), title: document.querySelector('.dialog h2')?.textContent, ladder: !!document.querySelector('.dialog .sl-ladder') }));
+ok(!det.buttons.length && !det.big && det.ladder && det.title === 'Frozen Lake', 'the details: the course, the ladder, nothing the slope already shows: ' + JSON.stringify(det));
 await page.click('.dialog-x');
 await page.waitForTimeout(400);
 
