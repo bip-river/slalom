@@ -26,7 +26,8 @@
 //                             and the pills float.
 //   teach   'off' | 'slow'    the first time you meet each kind of thing, the run slows while its
 //                             cue is up, for as long as it takes to read (Jack's 3b)
-//   slowTo  0.3               how fast the run goes then (a share of full speed)
+//   slowTo  0.3               how fast the run goes then (a share of full speed; 0.1 since Jack,
+//                             2026-12-19: "slow them down even more", with SLOW.hold more to read)
 //   coach   true | false      the very first course, never skied: a thumb sliding side to side over
 //                             the slope until the run starts (in place of any words)
 //   lead    s                 how far ahead a cue looks, in seconds of skiing past the next gate's
@@ -78,7 +79,7 @@
 import { el } from '../core/util.js';
 
 export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false, chrome: 'bars', lead: 0, point: 'none', pin: 'clock', ui: 'glass', title: 'none', titleFont: 'playfair', titleLook: 'carved', house: 'on', board: 'on', medals: 'on', talk: 'all', season: 'off' };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.15, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'caslon', titleLook: 'carved', house: 'off', board: 'off', medals: 'off', talk: 'special', season: 'play' };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'score', look: 'race', teach: 'slow', slowTo: 0.1, coach: true, chrome: 'full', lead: 1.2, point: 'spot', pin: 'snow', ui: 'bare', title: 'snow', titleFont: 'caslon', titleLook: 'carved', house: 'off', board: 'off', medals: 'off', talk: 'special', season: 'play' };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)
@@ -97,7 +98,9 @@ export function setFlow(o = {}) { for (const k of Object.keys(o)) if (k in FLOW_
 // Plain gates (two in line, close together, which flag to pass near) get none: that's skiing.
 const CUES = [
   [/^A sideways gate/, () => 'Sideways gate: cross between the flags'],
-  [/^A squall/, s => `Gust ahead: aim ${/pushes you right/.test(s) ? 'left' : 'right'} into it`],
+  // (a sign shows once ever for each kind, so it says the rule, not this one's side: Jack,
+  // 2026-12-19, "a single flag is not always passed on the right", nor a crest always left)
+  [/^A squall/, () => 'Gust: the blowing snow pushes you, so aim into it'],
   [/far across the hill/, () => 'Far gate: start turning early'],
   [/^A pond/, s => (/be on your line/.test(s) ? 'Pond: be on your line before the water' : 'Pond: finish turning before the water')],
   [/^Slush/, () => 'Slush: steer smooth and round'],
@@ -114,12 +117,12 @@ const CUES = [
   [/deep snow/, () => 'Deep snow: go around it'],
   [/ramp is angled/, () => 'Angled ramp: come in the way it points'],
   [/straight at the ramp/, () => 'Ramp: go straight at it'],
-  [/crest/, s => `Crest: drift ${/on the left/.test(s) ? 'left' : 'right'} before the top`],
+  [/crest/, () => 'Crest: drift the way its sign points before the top'],
   [/narrow lane/, () => 'Narrow lane: steer gently'],
   [/^Moguls/, () => 'Moguls: turn in the dips'],
   [/split by trees/, () => 'Split gate: the narrow side is quicker'],
   [/bank/, () => 'Bank: swing wide and ride it'],
-  [/^Pass the next flag on its/, s => `One flag: pass on its ${/on its left/.test(s) ? 'left' : 'right'}`],
+  [/^Pass the next flag on its/, () => 'One flag: pass on the side its flag points to'],
 ];
 export function cueOf(words) {
   if (!words) return null;

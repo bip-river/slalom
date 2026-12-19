@@ -8,7 +8,7 @@ test('flow: Jack\'s picks are the default', () => {
   assert.deepEqual({ ...FLOW }, { ...FLOW_HUD });
   assert.equal(FLOW.start, 'hud'); assert.equal(FLOW.finish, 'hud');
   assert.equal(FLOW.look, 'race'); assert.equal(FLOW.after, 'none'); assert.equal(FLOW.coach, true); assert.equal(FLOW.chrome, 'full'); assert.equal(FLOW_V1.chrome, 'bars');
-  assert.equal(FLOW.teach, 'slow'); assert.equal(FLOW.slowTo, 0.15);
+  assert.equal(FLOW.teach, 'slow'); assert.equal(FLOW.slowTo, 0.1);
   assert.equal(FLOW.details, 'score');   // a simple score screen (Jack, 2026-12-19, 2b 3c)
   assert.equal(FLOW.title, 'snow');   // the name on the snow as the app opens (1a)
   assert.equal(FLOW_V1.start, 'card');   // the game as it was stays one switch away
@@ -16,7 +16,7 @@ test('flow: Jack\'s picks are the default', () => {
 
 test('flow: tricky parts get a short sign, plain gates none', () => {
   assert.equal(cueOf('On the ice your skis slide wide after each turn. Start each turn early and steer back against the slide.'), 'Ice: start each turn early');
-  assert.equal(cueOf('Pass the next flag on its left, the side its flag points to. Stay close to it.'), 'One flag: pass on its left');
+  assert.equal(cueOf('Pass the next flag on its left, the side its flag points to. Stay close to it.'), 'One flag: pass on the side its flag points to');
   assert.equal(cueOf('The next two gates line up. Go through the middle and keep your speed.'), null);
   assert.equal(cueOf('Two gates close together. Go through the first already heading for the second.'), null);
 });

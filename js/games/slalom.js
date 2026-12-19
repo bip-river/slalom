@@ -133,7 +133,8 @@ const TOOL_FACE = {
 const PRAC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></g><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>';
 
 // FLOW.teach 'slow': the run slows to `to` of full speed, easing in over `in` s and out over `out` s
-const SLOW = { in: 0.3, out: 0.7, get to() { return FLOW.slowTo; } };
+// (hold: extra seconds slow, past reading time, to look at the thing; Jack, 2026-12-19)
+const SLOW = { in: 0.3, out: 0.7, hold: 1.5, get to() { return FLOW.slowTo; } };
 // FLOW.look 'race': how far below the finish line the scoreboard stands, in hill units
 const RACE_DOWN = 72;
 // REMIX: the start picture gives up this much height to Course | Remix, so the card still fits
@@ -173,7 +174,7 @@ export function aheadWords(S, out = null) {
   else if (patch && patch.kind === 'deep') { at = pt(patch); say = 'The straight way clips deep snow. Going around it is longer but quicker.'; }
   else if ((S.ramps || []).some(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)) { at = pt(S.ramps.find(r => !r.used && r.zone && r.tan && r.y > S.y && r.y < g.y + 80)); say = 'This ramp is angled. Come out of the gate above already going the way it points, and hold that line off the lip. You land the way it points.'; }
   else if ((S.ramps || []).some(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)) { at = pt(S.ramps.find(r => !r.used && r.zone && r.y > S.y && r.y < g.y + 80)); say = 'Go straight at the ramp without turning, so you keep your speed and land in the zone.'; }
-  else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) { at = pt(S.crests.find(c => c.y > S.y && c.y < g.y)); say = `There’s a crest before the next gate. It’s on the ${g.x < S.x ? 'left' : 'right'}, so drift that way before the top. Your skis go light over it.`; }
+  else if ((S.crests || []).some(c => c.y > S.y && c.y < g.y)) { at = pt(S.crests.find(c => c.y > S.y && c.y < g.y)); const c = S.crests.find(q => q.y > S.y && q.y < g.y); say = `There’s a crest before the next gate. Its sign points ${c.side < 0 ? 'left' : 'right'}, to the gate, so drift that way before the top. Your skis go light over it.`; }
   else if (S.obs.some(o => o.lane && between(o))) say = 'A narrow lane through the trees. Stay in the middle and steer gently.';
   else if (patch && patch.kind === 'moguls') { at = pt(patch); say = 'Moguls ahead. Turn in the dips, not on the bumps, and start your turn early.'; }
   else if (g.alt) say = `The next gate is split by trees. The narrow side is quicker; the wide side on the ${g.alt.x < g.x ? 'left' : 'right'} is safer.`;
@@ -419,7 +420,7 @@ export default class Slalom {
     this.gapLast = -1; this.gapWas = null;   // where it last showed (GAPS)
     this.missAt = null;            // when the last gate was missed (the top bar flashes "+3 s")
     this.falls = [];
-    this.lift = 0;
+    this.lift = 0; this.viewBottom = null;
     // the Open hill's goals not yet done, for the word as each is done
     const os = S.mode === 'open' && !S.free ? stats.get('slalom-open') : null;
     this.goalsLeft = os ? openGoals(os.goalLevel || 0).filter(g => !(os.goalDone || []).includes(g.id)) : null;
@@ -558,16 +559,21 @@ export default class Slalom {
     if (S.mode === 'course' && (statsOf(S.mode, S.course, S.remix).won || 0) >= FLOW.cueRuns) return;
     // (FLOW.lead: also what's coming FLOW.lead s of skiing further on, so the sign, and the slow
     // motion the first time, start while there's time to read and act; Jack, 2026-12-19)
+    // (never past what's on the screen, less a margin, so the thing the sign is about, its
+    // ring and its words are in sight as the slow motion starts; Jack, 2026-12-19: "several
+    // teaching moments that lack text": their pins sat below the screen and were dropped)
+    const seeTo = this.viewBottom != null && this.unit ? this.viewBottom - (this.h * 0.18) / this.unit : Infinity;
     const out = {};
     let c = cueOf(aheadWords(S, out));
     if ((!c || this.cued.has(c.split(':')[0])) && FLOW.lead > 0 && S.speed > 1) {
-      const y = S.y + S.speed * FLOW.lead;
+      const y = Math.max(S.y, Math.min(S.y + S.speed * FLOW.lead, seeTo));
       let n = S.next;
       while (n < S.gates.length && (S.gates[n].kind === 'closed' ? S.gates[n].y + S.gates[n].h / 2 : S.gates[n].y) <= y) n++;
       const far = n > S.next ? cueOf(aheadWords({ ...S, y, next: n }, out)) : null;
       c = far && !this.cued.has(far.split(':')[0]) ? far : null;
     }
     if (!c || this.cued.has(c.split(':')[0])) return;
+    if (out.at && out.at.y > seeTo) return;   // (not in sight yet: a moment later)
     // (FLOW.talk 'special': a sign only the first time ever you meet that kind of thing, with the
     // slow motion; Jack, 2026-12-19: "only do messaging for more special things")
     if (FLOW.talk === 'special' && (FLOW.teach !== 'slow' || store.get('flow:taught', []).includes(c.split(':')[0]))) return;
@@ -577,7 +583,7 @@ export default class Slalom {
     // FLOW.teach 'slow': the first time ever you meet this kind of thing, the run slows to read it
     const taught = store.get('flow:taught', []);
     if (FLOW.teach === 'slow' && !taught.includes(kind)) {
-      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, secs = readSecs(c);
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, secs = readSecs(c) + SLOW.hold;
       this.slowT = { from: now, until: now + secs };
       store.set('flow:taught', [...taught, kind]);
       this.showCue(c, out.at, secs + SLOW.out, true);
@@ -1694,13 +1700,14 @@ export default class Slalom {
     });
     // where a point on the hill is now (as drawScene puts it): the cue's ring, and the pins
     const top = y - (this.h * (SKIER_AT - lift)) / this.unit;
+    this.viewBottom = top + this.h / this.unit;   // (cueCheck looks ahead only as far as you can see)
     this.drawMark(S, top);
     if (this.hud) {
       const cr = this.canvas.getBoundingClientRect(), hr = this.hud.root.getBoundingClientRect(), mir = !!S.mirror, u = this.unit, w = this.w, h = this.h;
       this.hud.place((px, py) => {
         const sy = (py - top) * u;
-        if (sy > h + 40) return null;
-        return { x: cr.left - hr.left + (mir ? w - px * u : px * u), y: cr.top - hr.top + sy, w: hr.width };
+        // (below the screen: held at its foot until the thing comes up into sight)
+        return { x: cr.left - hr.left + (mir ? w - px * u : px * u), y: cr.top - hr.top + Math.min(sy, h - 70), w: hr.width, below: sy > h - 70 };
       });
     }
     // the time left before the next frame goes to work done a little at a time (slalomwork.js)
