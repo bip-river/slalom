@@ -35,6 +35,12 @@ export const BEASTS = {
     head: [1.3, 1.05], ears: [0.42, 0.3, 'point'], earC: '#1d1512', earIn: 'rgba(240,226,206,.5)', leg: [1.05, 0.2], legC: '#1d1512', hoofC: '#1d1512', whiskers: 1, cheeks: '#f7f2e8',
     back: 'rgba(255,196,140,.45)', furC: ['rgba(110,40,12,.35)', 'rgba(255,214,170,.5)'], fur: [6, 0.35], sway: 0.35,
     tail: { n: 7, seg: 0.55, w: [0.7, 1.0, 1.2, 1.3, 1.25, 1.05, 0.7], color: '#cc6226', tip: '#f4efe6', tipN: 1 }, gaits: { walk: 4, trot: 14, gallop: 44 } },
+  // the one fox you come to know (slalomheart.js): a cross fox, a red fox with a dark cross over its
+  // shoulders and down its back, dark legs and a darker brush, its tip white as any red fox's
+  crossfoxH: { label: 'Cross fox', seg: 0.6, widths: [0.62, 1.05, 1.3, 1.28, 1.22, 1.15, 0.9], body: '#c8682c', shade: '#7e3a1a', dark: '#1d1512',
+    head: [1.3, 1.05], ears: [0.42, 0.3, 'point'], earC: '#1d1512', earIn: 'rgba(240,226,206,.5)', leg: [1.05, 0.2], legC: '#1d1512', hoofC: '#1d1512', whiskers: 1, cheeks: '#efe6d6',
+    back: 'rgba(255,190,130,.3)', cross: 'rgba(42,26,18,.78)', furC: ['rgba(80,30,10,.4)', 'rgba(255,210,160,.4)'], fur: [6, 0.35], sway: 0.35,
+    tail: { n: 7, seg: 0.55, w: [0.7, 1.0, 1.2, 1.3, 1.25, 1.05, 0.7], color: '#8c4a24', tip: '#f4efe6', tipN: 1 }, gaits: { walk: 4, trot: 14, gallop: 44 } },
   // ---- the game's own (metres; slalomfauna.js scales them up as the skier is) ----
   // a moose: near black-brown, the hump over its shoulders, long pale-grey legs, a long heavy head
   // with its overhanging nose, broad palmed antlers on a bull
@@ -217,6 +223,16 @@ export function drawQuad(g, a, X, Y, U, light = {}) {
   if (K.hump) { const h = sp[2], hs = sideOf(sp, 2), hg = g.createRadialGradient(X(h.x) + hs.nx * W[2] * 0.15, Y(h.y) + hs.ny * W[2] * 0.15, 0, X(h.x), Y(h.y), W[2] * 0.7); hg.addColorStop(0, K.hump); hg.addColorStop(1, 'rgba(176,146,110,0)'); g.fillStyle = hg; g.beginPath(); g.arc(X(h.x), Y(h.y), W[2] * 0.7, 0, TAU); g.fill(); }
   // a soft light down the back (a caribou's back is darker instead)
   outline(g, sp.slice(1, n - 1), W.slice(1, n - 1).map(w => w * 0.38), X, Y); g.fillStyle = K.back || 'rgba(255,255,255,.75)'; g.fill();
+  // a cross fox's dark stripe down the back and the bar across its shoulders (slalomheart.js: the one
+  // fox you come to know, told from any other by it even from above)
+  if (K.cross) {
+    g.save(); outline(g, sp, W, X, Y); g.clip();
+    outline(g, sp.slice(0, n - 1), W.slice(0, n - 1).map(w => w * 0.34), X, Y); g.fillStyle = K.cross; g.fill();
+    const c = sp[1], cs = sideOf(sp, 1), wc = W[1] * 1.2, bw = W[1] * 0.5;
+    g.beginPath(); g.moveTo(X(c.x) + cs.nx * wc + cs.fx * bw * 0.5, Y(c.y) + cs.ny * wc + cs.fy * bw * 0.5); g.lineTo(X(c.x) - cs.nx * wc + cs.fx * bw * 0.5, Y(c.y) - cs.ny * wc + cs.fy * bw * 0.5);
+    g.lineTo(X(c.x) - cs.nx * wc - cs.fx * bw * 0.5, Y(c.y) - cs.ny * wc - cs.fy * bw * 0.5); g.lineTo(X(c.x) + cs.nx * wc - cs.fx * bw * 0.5, Y(c.y) + cs.ny * wc - cs.fy * bw * 0.5); g.closePath(); g.fill();
+    g.restore();
+  }
   // fur, and a caribou's pale rim along its flanks
   g.save(); outline(g, sp, W, X, Y); g.clip();
   if (K.rim) { g.strokeStyle = K.rim; g.lineWidth = 0.3 * D; outline(g, sp, W, X, Y); g.stroke(); }

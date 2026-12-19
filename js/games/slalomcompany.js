@@ -61,6 +61,8 @@ function worldOf(S) {
 }
 // (for tests and the preview)
 export const companyOf = S => WORLDS.get(S) || null;
+// (slalomheart.js moves the one fox you come to know with these)
+export { makeQuad as quadOf, stepQuad as quadStep };
 // bring one now (the options page and the tests): 'fox' or a kind of the company
 export function bring(S, kind) {
   const W = worldOf(S);
@@ -384,7 +386,7 @@ export function foxLife(H, f, S, dt, vS, o = {}) {
     }
     if (!f.dive && dS < L.near && S.y < f.y + 4) lookAtHer(f, S);
     // she's here: it bolts if she's coming straight at it; else it follows her, or it doesn't
-    if (!f.dive && Math.abs(S.x - f.x) < 9 && f.y - S.y < 22 && f.y > S.y) { f.side = Math.sign(f.x - S.x) || f.side; want('flee', rand(0.9, 1.4)); }
+    if (!f.dive && !o.stay && Math.abs(S.x - f.x) < 9 && f.y - S.y < 22 && f.y > S.y) { f.side = Math.sign(f.x - S.x) || f.side; want('flee', rand(0.9, 1.4)); }
     else if (!f.dive && f.y - S.y < 10) { f.side = Math.sign(f.x - S.x) || f.side; if (Math.random() < (o.chase ?? 0.7)) want('chase', o.until ? 1e9 : rand(...L.chase)); else want('watch', rand(1.4, 2.6)); }
   } else if (f.mode === 'chase') {
     // beside her, out on its own side: in and out a little, surging on ahead and falling back

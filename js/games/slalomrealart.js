@@ -166,8 +166,8 @@ export function person(g, u, x, y, look, t = 0, n = 0, scale = 1) {
 // few people, 1 a crowd (Jack's pick), 2 packed. fy: the finish line's hill y.
 const COATS = ['#a52a21', '#2f5d46', '#c98a1b', '#213a5c', '#5e3557', '#3b6ea5', '#d9822b', '#2b2d33', '#8a3d62', '#4f7a3a'];
 const HATS = ['#c8322a', '#f3f1ea', '#1c1917', '#e8c23a', '#2d5f86', '#c9a55b'];
-export function drawCrowd(g, u, sx, sy, fy, S, t, level = 1) {
-  const n = level > 1 ? 52 : level > 0 ? 30 : 6;
+export function drawCrowd(g, u, sx, sy, fy, S, t, level = 1, count = null) {
+  const n = count != null ? count : level > 1 ? 52 : level > 0 ? 30 : 6;   // (count: slalomheart.js, a crowd that grows with you)
   const near = S.ended ? 1 : Math.max(0, Math.min(1, 1 - (fy - S.y - 10) / 50));   // how excited: she's coming
   // the fences: from 34 units above the line to 10 below, closing in toward the posts
   for (const s of [-1, 1]) {

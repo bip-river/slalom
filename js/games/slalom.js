@@ -20,6 +20,8 @@
 
 import { el, fmtNum, clamp, randomSeed, reducedMotion } from '../core/util.js';
 import { store, stats } from '../core/store.js';
+import { storyNode } from './slalomstory.js';
+import { HEART, heartPlan, heartEnd, heartFrame, finaleOf, finaleLift, crowdCount, heartOf, palPlan, palOf, palEnd, storyDue, finaleLine } from './slalomheart.js';
 import { sound } from '../core/sound.js';
 import { music } from '../core/music.js';
 import { play as sfx, carveAt, load as sfxLoad, setPanFlip } from '../core/sfx.js';
@@ -288,6 +290,12 @@ export default class Slalom {
     attachQuick(this.S);   // hidden quick lines (QLINE, slalomquick.js): only a run in the game has them
     if (this.S.mode === 'open' && freeOn()) this.S.free = true;
     this.S.assist = assistSpeed();
+    // a heart (slalomheart.js): the one fox, if this course has a meeting; her best run as an old track
+    heartPlan(this.S, this.heartForce || null); this.heartForce = null;
+    const finishedN = HEART.hill.on || HEART.pal.on ? Array.from({ length: lastCourse() }, (_, i) => statsOf('course', i + 1).won > 0).filter(Boolean).length : 0;
+    palPlan(this.S);   // (her fox: by how much it trusts her)
+    this.old = HEART.hill.on && timed(this.S) && !this.S.practice ? store.get(ghostKeyOf(this.S)) : null;
+    this.crowdN = HEART.hill.on ? crowdCount(finishedN, lastCourse()) : null;
     if (this.S.mode === 'open') wildLoad();   // (the wild things' recordings, ready before they're wanted)
     // QUICK: the same course again, already started this session: counted in, no card
     this.quickNext = !!(old && timed(this.S) && runKey(old) === runKey(this.S) && (this.seen.has(runKey(this.S)) || this.S.practice));
@@ -662,6 +670,7 @@ export default class Slalom {
   down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const S = this.S;
+    if (S && S.ended && this.cardNow) { this.cardNow(); return; }   // (a tap brings the finish card at once)
     if (this.dead || !S || S.ended) return;
     if (this.loop.held) { this.go(); return; }
     this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0, c0: S.carry || 0 };
@@ -950,6 +959,7 @@ export default class Slalom {
     const nextRun = S.mode === 'course' && S.course <= 24 ? runOf(S.course) + 1 : 0;
     const shut = nextRun > 0 && nextRun < RUNS.length && !runOpen(nextRun);
     const before = timed(S) ? statsOf(S.mode, S.course, S.remix).bestTime : null;   // your best before this run
+    const finale = this.finale = heartEnd(S, timed(S) && !S.remix && !(statsOf(S.mode, S.course).won > 0));   // the season's last run (slalomheart.js)
     const metBefore = timed(S) ? goalsMet(statsOf(S.mode, S.course, S.remix)) : [];
     // the skill ceiling (slalomline.js): your best run as it was before this one, for the
     // stretches; whether the fastest line was beaten before
@@ -957,6 +967,8 @@ export default class Slalom {
     const hadMedal = timed(S) ? statsOf(S.mode, S.course, S.remix).medal || 0 : 0;
     const remixWas = S.mode === 'course' && !S.remix && !S.practice ? remixOpen(S.course) : true;
     const rec = this.record(S);
+    palEnd(S, { finished: S.y >= S.finish - 1, medal: rec.stats && !S.missed ? rec.stats.medal || 0 : 0 });   // (her fox's trust)
+    const story = storyDue(S, { finished: S.y >= S.finish - 1, finale: !!finale });   // (her fox's story: a card, now and then)
     // REMIX: the run that opens a course's remix says so, once, with a button to it
     const remixNew = !remixWas && remixOpen(S.course) ? `Its remix is open: ${remixWords(S.course).replace(/^./, c => c.toLowerCase())}` : '';
     const opened = shut && runOpen(nextRun) ? (nextRun === 2 ? 'Black run, Backcountry and Spring' : RUNS[nextRun] + ' run') : null;
@@ -987,8 +999,9 @@ export default class Slalom {
       if (after != null) { warmMedals({ mode: 'course', course: after }, 1e7); plan(after); if (LINE.on && (statsOf('course', after).medal || 0) >= 3) warmLine({ mode: 'course', course: after }); }
     }
     // a medal has no music of its own: the run's track keeps going (Jack, 2026-12-15)
-    this.endTimer = setTimeout(() => {
+    const card = () => {
       if (this.dead || this.S !== S) return;
+      this.cardNow = null;
       if (S.practice) { this.practiceCard(S); return; }
       if (timed(S)) {
         const clean = !S.missed && !S.falls;
@@ -1001,6 +1014,7 @@ export default class Slalom {
         const bits = [];
         const goals = S.mode === 'course' ? goalChips(S, rec.stats) : [];
         const fresh = goals.map((q, i) => q.done && !metBefore[i]);            // goals won this run
+        { const sn = story ? storyNode(story) : null; if (sn) bits.push(sn); }
         bits.push(CARD.bigTime(total(S), before, have, rec.medal > 0, fmtRun, TIDY.fin === 'short'));
         const tNow = total(S), showLine = lineShows(S, have), wasBeaten = showLine && lineBeaten(S);
         const beatNow = showLine && !wasBeaten && beatsLine(S, tNow);
@@ -1036,7 +1050,7 @@ export default class Slalom {
           title: beatNow ? `You beat the ${LINE.name.toLowerCase()}!` : (rec.best && !(TIDY.title === 'honest' && before == null)) ? 'New best!' : clean ? 'Every gate, no falls!' : before == null && tell('firstTitle') ? tell('firstTitle') : `${nameOf(S.mode, S.course, S.remix)} finished`,
           node, nodeFirst: true,
           // (TIDY.fin 'short': the ticked Challenge mark says it already)
-          text: [rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', remixNew, stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
+          text: [finale && HEART.finale.line ? finaleLine(seasonNow(localStorage).n) : '', rec.challenge && TIDY.fin !== 'short' ? 'Challenge done!' : '', opened ? `The ${opened} ${opened.includes(',') ? 'are' : 'is'} open!` : '', remixNew, stillShut, countUp ? '' : nextLine].filter(Boolean).join(' '),
           center: true,
           rows: [
             ...(S.bonus ? [['Landing bonus', `−${S.bonus} s`]] : []),
@@ -1072,15 +1086,24 @@ export default class Slalom {
           actions: [{ label: 'Retry', primary: true, onTap: () => this.newRun() }],
         });
       }
-    }, Math.max(900, stopCard(stop) * 1000));
+    };
+    // (the season's last run: the card waits for the torches, and a tap brings it at once)
+    const wait = Math.max(900, stopCard(stop) * 1000, finale ? finale.hold * 1000 : 0);
+    this.endTimer = setTimeout(card, wait);
+    this.cardNow = finale || heartOf(S) || palOf(S) ? () => { clearTimeout(this.endTimer); card(); } : null;
+    if (finale && !stop) this.stopLoop({ S, at: performance.now() / 1000, T: 0, side: 1, v0: 0, vx0: 0, none: true });
   }
   // Draws the hockey stop as it happens, then a moment of her standing, breathing hard.
   stopLoop(stop) {
     if (typeof requestAnimationFrame !== 'function') return;
+    if (stop.none) this.stopRun = stop;
+    let last = performance.now() / 1000;
     const frame = () => {
       if (this.dead || this.stopRun !== stop || this.S !== stop.S) return;
+      const now = performance.now() / 1000, F = finaleOf(stop.S), H = heartOf(stop.S) || palOf(stop.S);
+      this.heartDt = Math.min(0.05, now - last); last = now;
       this.draw(0);
-      if (performance.now() / 1000 - stop.at < stop.T + 1.8) requestAnimationFrame(frame);
+      if (now - stop.at < stop.T + 1.8 || (F && now - stop.at < F.hold + 0.5) || (H && H.item && now - stop.at < 8)) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }
@@ -1189,12 +1212,18 @@ export default class Slalom {
     let stop = null;
     const sr = this.stopRun;
     if (S.ended && sr && sr.S === S) {
-      const t = typeof performance !== 'undefined' ? Math.min(sr.T + 1.8, performance.now() / 1000 - sr.at) : sr.T + 1.8;
-      const p = stopAt(sr, t);
+      const t = typeof performance !== 'undefined' ? performance.now() / 1000 - sr.at : sr.T + 1.8;
+      const t2 = typeof performance !== 'undefined' ? performance.now() / 1000 - sr.at : 0;
+      const p = sr.none ? { x: 0, y: 0 } : stopAt(sr, Math.min(t, sr.T + 1.8));
+      void t2;
       // the view follows her only part of the way, so the finish stays in sight as she stops
       stop = { ...p, t, T: sr.T, side: sr.side, v0: sr.v0, vx0: sr.vx0, dx: p.x * 0.65, dy: p.y * 0.65 };
       x += p.x * 0.35; y += p.y * 0.35;
+      // the fox comes to her, the torches come down (slalomheart.js)
+      heartFrame(S, this.heartDt || 0, { x: S.x + p.x, y: S.y + p.y }, t);
+      this.heartDt = 0;
     }
+    const lifted = stop ? finaleLift(S, stop.t) : 0;
     // VIEW: near top speed the skier rides higher, eased so the slope never jumps
     const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0, dtv = Math.min(0.1, Math.max(0, now - (this.viewT || now)));
     this.viewT = now;
@@ -1207,7 +1236,8 @@ export default class Slalom {
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     drawScene(this.g, { w: this.w, h: this.h, dpr: this.dpr, unit: this.unit }, S, {
       x, y, trail: this.trail, stop,
-      at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0),
+      at: (VIEW.ahead ? this.lift * VIEW.ahead : 0) - this.back * (WILD.view || 0) - lifted,
+      old: this.old, crowd: S.mode === 'course' ? this.crowdN : null,
       calm: this.calm,
       idle: this.counting && this.countAt != null && typeof performance !== 'undefined' ? performance.now() / 1000 - this.countAt : null,
       rush: VIEW.streaks && !this.calm && S.started && !S.ended ? VIEW.streaks * clamp((share - 0.88) / 0.12, 0, 1) : 0,
