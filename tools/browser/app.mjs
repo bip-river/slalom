@@ -25,8 +25,9 @@ await page.waitForTimeout(300);
 const settingsText = await G(() => document.querySelector('#overlay').innerText), picker = await G(() => !!document.querySelector('.set .set-score'));
 ok(/settings/i.test(settingsText) && !/Alpine Jet Set/.test(settingsText) && !picker, 'the gear opens Settings, with no music picker');
 await page.screenshot({ path: `${SHOTS}/app-settings.png` });
-// as the app opens, before any run, the Lodge plays (here under Settings)
-await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'lodge' && window.slalom.music.playing.set === 'snowpop', null, { timeout: 15000 }).then(() => ok(true, 'the Lodge plays as the app opens'), () => ok(false, 'the Lodge plays as the app opens'));
+// as the app opens, before any run, the course on screen plays its run's track, not the Lodge
+// (Jack, 2026-12-16: no switch at the first swipe), here under Settings
+await page.waitForFunction(() => window.slalom.music.playing && window.slalom.music.playing.track === 'green' && window.slalom.music.playing.set === 'snowpop', null, { timeout: 15000 }).then(() => ok(true, 'the first course\'s run track plays as the app opens'), () => ok(false, 'the first course\'s run track plays as the app opens'));
 await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
 await G(() => document.querySelector('#overlay').replaceChildren());
 

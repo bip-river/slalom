@@ -1097,12 +1097,13 @@ export default class Slalom {
   // What the music plays now (core/music.js asks four times a second): the run's track, and how
   // loud: full while you ski or count in, quieter on a start card, turned down while paused,
   // on the trail map and for the finish card. Only a different course changes the track (the
-  // map no longer switches to the Lodge: Jack, 2026-12-15). The Lodge plays only as the app
-  // opens, until the first count-in or run, and never again that session.
+  // map no longer switches to the Lodge: Jack, 2026-12-15). No Lodge as the app opens either: the
+  // course on screen plays its own run's track from the start, so nothing switches at the first
+  // swipe (Jack, 2026-12-16: "the constant switching of tracks quite annoying while navigating";
+  // from draft PR 28).
   musicScene() {
     const S = this.S;
-    if (S && (this.counting || !this.loop.held)) this.musicBegun = true;
-    if (!S || !this.musicBegun) return { track: 'lodge', level: 'quiet' };
+    if (!S) return null;
     const track = trackFor(S);
     if (this.mapEl) return { track, level: 'duck' };
     if (S.ended) return { track, level: 'card' };
@@ -1572,9 +1573,9 @@ export default class Slalom {
     this.shell.sheet({ title: 'Courses', items: this.runItems() });
   }
 
-  // The trail map, or the same signs as a list (whichever was used last): a layer over the
+  // Courses: every course as a list (Jack, 2026-12-19: the trail map went), a layer over the
   // slope, closed by ✕, Escape, or picking a course. Hint has nothing to show under it.
-  // The course's name in the top bar opens the map too.
+  // The course's name in the top bar opens it too.
   onTitle() { if (!this.mapEl && !this.dead) this.pickRun(); }
 
   showMap(back = null) {
@@ -1582,12 +1583,8 @@ export default class Slalom {
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
       season: pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : null,   // whose medals these are
-      // (FLOW.chrome 'full': no trail map, just the list. Jack, 2026-12-19: "let's get rid of course map")
-      view: FLOW.chrome === 'full' ? 'list' : store.get('opt:slalom:courses', 'map'),
-      only: FLOW.chrome === 'full' ? 'list' : null,
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
-      onView: v => store.set('opt:slalom:courses', v),
       onClose: () => this.closeMap(),
       onBack: back ? () => { this.closeMap(); back(); } : null,
     });

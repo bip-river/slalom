@@ -60,16 +60,14 @@ await page.waitForFunction(() => window.slalom.game.gapLast != null || window.sl
 ok(await G(() => window.slalom.game.gapLast != null), 'a split gate showed the gap to the ghost');
 await G(() => clearInterval(window.__auto));
 await page.screenshot({ path: `${SHOTS}/slalom-ghost.png` });
-// the trail map, the same courses as a list, and the course of the day
+// Courses: every course as a list (the trail map went, 2026-12-19), and the course of the day
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/slalom-map.png` });
-const signs = await G(() => [...document.querySelectorAll('.sm-sign')].map(b => b.textContent));
-ok(signs.some(t => /^Today/.test(t)) && signs.some(t => /^Open hill/.test(t)) && signs.some(t => /^Flag Alley/.test(t)), 'the map has the day, the courses and the open hill: ' + signs.length + ' signs');
-await page.click('.sm-seg >> text=List');
-await page.waitForTimeout(300);
+const rows = await G(() => [...document.querySelectorAll('.sm-row')].map(b => b.textContent)), seg = await G(() => !!document.querySelector('.sm-seg'));
+ok(rows.some(t => /^Today/.test(t)) && rows.some(t => /^Open hill/.test(t)) && rows.some(t => /^Flag Alley/.test(t)) && !seg, 'Courses lists the day, the courses and the open hill, no map: ' + rows.length + ' rows');
 const blue = await G(() => [...document.querySelectorAll('.sm-sheet')].map(s => s.textContent).find(t => /Blue run/.test(t)) || '');
-ok(/Flag Alley/.test(blue) && /Gold|of 4 goals|of 3 goals/.test(blue), 'the list shows the Blue run in the map\'s look: ' + blue.slice(0, 120));
+ok(/Flag Alley/.test(blue) && /Gold|of 4 goals|of 3 goals/.test(blue), 'the list shows the Blue run: ' + blue.slice(0, 120));
 await page.screenshot({ path: `${SHOTS}/slalom-list.png` });
 await page.click('.sm-row >> text=Flag Alley');
 await page.waitForTimeout(400);
@@ -78,7 +76,7 @@ await page.waitForTimeout(300);
 ok(await G(() => window.slalom.game.S.mode === 'course' && !window.slalom.game.loop.held), 'Go from the card starts the course');
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(300);
-ok(await G(() => !!document.querySelector('.sm-list')), 'Courses opens the list it was left on');
+ok(await G(() => !!document.querySelector('.sm-list')), 'Courses opens the list');
 await page.click('.sm-row >> text=Today');
 await page.waitForTimeout(400);
 await page.locator('.sl-mapstart-x').click();

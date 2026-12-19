@@ -1,6 +1,6 @@
 // The music: recorded Scores, a set of tracks for each place in the game (core/musicsets.js).
 // It replaced the code-made Scores (Jack, 2026-12-14: "We will retire all other music in the
-// app"). Snow Pop first; Alpine Jet Set will join and become the default.
+// app"). Snow Pop, the one music (Jack, 2026-12-19).
 //
 // How it plays (Jack's picks, 2026-12-15, all my reads):
 //   - one track at a time: the Lodge as the app opens, then each run its own track, changing
@@ -499,7 +499,7 @@ export const music = {
   },
   watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   // Starts fetching the track most likely needed first, before the first touch.
-  prepare(name = 'lodge') { if (switches.music) fetchOf(fileOf(setOf(), name)).catch(() => {}); },
+  prepare(name = 'green') { if (switches.music) fetchOf(fileOf(setOf(), name)).catch(() => {}); },
   // For checks in a browser (tools/browser): the level now, and its aim.
   get level() { return graph ? { now: curveAt(graph.lvl, graph.ac.currentTime), aim: graph.aim } : null; },
 };

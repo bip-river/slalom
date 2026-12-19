@@ -60,11 +60,11 @@ await page.screenshot({ path: `${SHOTS}/slalom-menu.png` });
 await page.click('.menu-wide >> text=Courses');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/slalom-courses.png` });
-const nSigns = await G(() => document.querySelectorAll('.sm-sign').length), nCourses = await G(async () => (await import('./js/games/slalom.js')).mapSigns().length);
-ok(nSigns === nCourses, `the trail map shows every course, today’s course and the open hill (${nSigns} of ${nCourses})`);
+const nSigns = await G(() => document.querySelectorAll('.sm-row').length), nCourses = await G(async () => (await import('./js/games/slalom.js')).mapSigns().length);
+ok(nSigns === nCourses, `Courses lists every course, today’s course and the open hill (${nSigns} of ${nCourses})`);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
-ok(await G(() => !document.querySelector('.sm-map')), 'the map closed');
+ok(await G(() => !document.querySelector('.sm-map')), 'Courses closed');
 ok(await G(() => document.querySelector('.rt-banner').textContent.startsWith('Paused')), 'the held run says Paused');
 
 // a reload brings the run back, held
@@ -125,10 +125,10 @@ await G(() => window.slalom.game.loop.hold());
 await page.click('.tool >> text=Courses');
 await page.waitForTimeout(400);
 // the Open hill's sign opens its card; Close leaves the map, and the course is set from the page
-await page.click('.sm-sign >> text=Open hill');
+await page.click('.sm-row >> text=Open hill');
 await page.waitForTimeout(400);
 // (since 0.32.0 the map's course card is the slope's own start card, .sl-mapstart, closed by its X)
-ok(await G(() => /Open hill/i.test(document.querySelector('.sl-mapstart')?.textContent || '')), 'the Open hill sign opens its card');
+ok(await G(() => /Open hill/i.test(document.querySelector('.sl-mapstart')?.textContent || '')), 'the Open hill row opens its card');
 await page.locator('.sl-mapstart-x').click();
 await page.waitForTimeout(200);
 if (await page.locator('.sm-close').count()) await page.click('.sm-close');
