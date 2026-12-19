@@ -8,7 +8,8 @@
 //                             "Touch the snow to ski" over the slope (a touch anywhere starts it)
 //   finish  'card' | 'hud'    after a run: the finish card, or the time, one line of news, what's
 //                             next, and a row of pills (Again, Next...) over the slope
-//   after   'same' | 'next' | 'smart'   what a touch on the snow does after the finish: the same
+//   after   'none' | 'same' | 'next' | 'smart'   what a touch on the snow does after the finish: nothing
+//                             (Jack, 2026-12-18: only the pills and the scoreboard take a tap), the same
 //                             course again, the next course, or the next once you've won something
 //                             new there (a medal, a first finish, the fastest line), else again
 //   cue     'off' | 'ahead'   while you ski: a short line under the top bar just before something
@@ -24,11 +25,13 @@
 //   teach   'off' | 'slow'    the first time you meet each kind of thing, the run slows while its
 //                             cue is up, for as long as it takes to read (Jack's 3b)
 //   slowTo  0.3               how fast the run goes then (a share of full speed)
+//   coach   true | false      the very first course, never skied: a thumb sliding side to side over
+//                             the slope until the run starts (in place of any words)
 // FLOW_V1 is the game through 0.36.0; FLOW_HUD the sketch for Jack to try.
 import { el } from '../core/util.js';
 
-export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3 };
-export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'smart', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15 };
+export const FLOW_V1 = { start: 'card', finish: 'card', after: 'same', cue: 'off', cueRuns: 3, details: 'tap', look: 'hud', teach: 'off', slowTo: 0.3, coach: false };
+export const FLOW_HUD = { start: 'hud', finish: 'hud', after: 'none', cue: 'ahead', cueRuns: 3, details: 'tap', look: 'race', teach: 'slow', slowTo: 0.15, coach: true };
 // RACE: the words the hill itself shows (FLOW.look 'race'), read by slalomrealart.js as it draws:
 //   start { name, lines }  the start banner's words and the board by the start house
 //   open  { lines }        the Open hill's trailhead sign (it has no start house)
@@ -97,19 +100,20 @@ export function makeHud(parent) {
   return {
     root,
     // before a run: name big, your goal, what to do
-    start({ name, goal, note, how, race }) {
+    start({ name, goal, note, how, race, coach }) {
       root.className = 'sl-hud on start' + (race ? ' race' : '');
       const bits = name ? [el('div', { class: 'sl-hud-name', text: name })] : [];
       if (goal) bits.push(el('div', { class: 'sl-hud-goal', text: goal }));
       if (note) bits.push(el('div', { class: 'sl-hud-note', text: note }));
-      bits.push(el('div', { class: 'sl-hud-how', text: how || 'Touch the snow to ski' }));
+      if (how) bits.push(el('div', { class: 'sl-hud-how', text: how }));
+      if (coach) bits.push(coachThumb());
       mid.replaceChildren(...bits);
       pills.replaceChildren();
     },
     // after a run: the time, how it stands, the news, what's next, the pills
     finish({ time, vs, vsCls, medal, head, next, how, list, onTime, race }) {
       root.className = 'sl-hud on finish' + (race ? ' race' : '');
-      if (race) { mid.replaceChildren(el('div', { class: 'sl-hud-how', text: how })); pills.replaceChildren(...list.map(pill)); return; }
+      if (race) { mid.replaceChildren(...(how ? [el('div', { class: 'sl-hud-how', text: how })] : [])); pills.replaceChildren(...list.map(pill)); return; }
       const t = el(onTime ? 'button' : 'div', { class: 'sl-hud-time', text: time });
       if (onTime) {
         t.type = 'button';
@@ -142,4 +146,16 @@ export function makeHud(parent) {
     },
     get up() { return root.classList.contains('on'); },
   };
+}
+
+// FLOW.coach: a thumb on the snow, sliding left and right along a soft arc, with a trail of the
+// line it draws: how to steer, without words. Drawn in SVG, moved by css (slalom.css .sl-coach).
+function coachThumb() {
+  const d = el('div', { class: 'sl-coach', 'aria-label': 'Slide your thumb left and right to steer', role: 'img' });
+  d.innerHTML = '<svg viewBox="0 0 200 120" aria-hidden="true">'
+    + '<path class="slc-arc" d="M30 40 Q100 70 170 40" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>'
+    + '<path class="slc-ar" d="M22 40 l12 -7 v14z"/><path class="slc-ar" d="M178 40 l-12 -7 v14z"/>'
+    + '<g class="slc-thumb"><ellipse cx="100" cy="58" rx="15" ry="19" class="slc-pad"/><path d="M86 66 C84 90 92 112 100 118 L116 118 C116 100 118 84 114 66 Z" class="slc-hand"/><ellipse cx="100" cy="50" rx="9" ry="7" class="slc-nail"/></g>'
+    + '</svg>';
+  return d;
 }

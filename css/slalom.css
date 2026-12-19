@@ -355,3 +355,15 @@ html.sl-night .sl-hud-vs.up { color: #7fe0a5; }
 .sl-hud-cue::before { content: ""; flex: none; width: 12px; height: 12px; background: #1b1b1b; transform: rotate(45deg); }
 .sl-hud-cue.slow { font-size: 17px; padding: 10px 16px; }
 .sl-hud.race .sl-hud-pills { margin-top: 0; }
+/* FLOW.coach: the thumb that shows how to steer on the very first course */
+.sl-coach { width: 190px; margin-top: 46vh; opacity: .92; }
+.sl-hud.race.start .sl-hud-mid:has(.sl-coach) { margin-top: 0; margin-bottom: 0; }
+.sl-coach svg { display: block; width: 100%; overflow: visible; }
+.sl-coach .slc-arc { stroke: #c8322a; opacity: .55; }
+.sl-coach .slc-ar { fill: #c8322a; opacity: .7; }
+.sl-coach .slc-pad { fill: #f1c7a5; stroke: #8a5a3c; stroke-width: 2; }
+.sl-coach .slc-hand { fill: #f1c7a5; stroke: #8a5a3c; stroke-width: 2; }
+.sl-coach .slc-nail { fill: #fbe6d6; stroke: #c79b7f; stroke-width: 1.2; }
+.sl-coach .slc-thumb { animation: sl-coach-slide 2.2s ease-in-out infinite; transform-origin: 100px 118px; }
+@keyframes sl-coach-slide { 0%, 100% { transform: translateX(-58px) rotate(-8deg); } 50% { transform: translateX(58px) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .sl-coach .slc-thumb { animation-duration: 4s; } }

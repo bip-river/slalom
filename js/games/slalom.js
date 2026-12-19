@@ -257,7 +257,7 @@ export default class Slalom {
     return 'Goal: Ski between the two flags of every gate, and stay clear of trees and rocks. Touching a flag bends it aside and costs a little speed.\nSteer: Slide your thumb left or right anywhere on the snow. The skier follows it. Turning hard costs a little speed.\n' +
       `Courses: 24 set courses in four runs: Green, Blue, Black and Double black. ` + 'Courses opens a trail map of the mountain: Green starts at the lodge and Double black sits under the summit. Each course is a sign with its medal, best time and goals met. Tap one for its card, then Go. The top bar names the course you’re on: tap the name for the map too. List shows the same courses run by run, and Courses opens the one you used last. ' + `A run opens when you’ve won at least bronze on every course of the run before. The clock runs to the finish, and each missed gate adds ${PENALTY} seconds. A fall costs the time it takes to get up. A fast time earns a bronze, silver or gold medal` + (CLEAN.gates <= 3 ? ', and gold also needs every gate' : '') + `. Diamond, the top medal, asks for more: a time well under gold, with every gate and no falls.\n` +
       'Goals: Each course has four: make every gate, don’t fall, win gold, and its own challenge. The finish scoreboard names your next goal. Again starts the course again at once' + ': once you’ve skied a course, it counts you in, 3, 2, 1, GO (tap the snow to go sooner)' + '.' + (TRIES.count ? ' Faint grey lines on the snow are your last few tries there, with a mark where you fell.' : '') + ' To practice a hard part, tap Practice after a run with a miss or a fall, then a spot (where you missed, where you fell, the course’s new thing, the last stretch), or drag to any spot on a strip of the course. The run starts just above it, already moving, and nothing counts. Retry practices again; Full run goes back to the whole course.' + ' Settings has Game speed: 90, 80 or 70% for a slower game. Medals up to gold count; Diamond needs 100%.\n' +
-      'Start: the course’s name hangs on the start banner, and the board beside the start house shows your next goal. Touch the snow to go. Just before anything tricky, a yellow sign says what to do; the first time you meet each kind of thing, the run slows so you can read it.\nFinish: the scoreboard below the line shows your time, how it stands to your best and what’s next. Tap the board for the details (the medal ladder, each part of the run). Touch the snow to go on: to the next course once you’ve won something new there, otherwise the same course again. Or tap Again or Next.\n' +
+      'Start: the course’s name hangs on the start banner, and the board beside the start house shows your next goal. Slide your thumb on the snow to go: the run starts and steers at once. Just before anything tricky, a yellow sign says what to do; the first time you meet each kind of thing, the run slows so you can read it.\nFinish: the scoreboard below the line shows your time, how it stands to your best and what’s next. Tap the board for the details (the medal ladder, each part of the run). Then tap Again or Next (the red one is the likely next step: the next course once you’ve won something new there).\n' +
       'Top bar: the gate you’re on, your time (a miss shows as +3 s), and the time the next medal needs. ' + 'The strip along the top of the slope shows how far down you are, the gates made and missed, and a white notch where you’d need to be now to win that medal.' + '\n' +
       'New things: From the Blue run on, each course brings one. A single flag: pass on the side it points to. Deep snow slows you. Ice sits right at the gates: it’s fast, and your skis slide wide after every turn, so start each turn early. A ramp carries you over a log, with no steering in the air.\n' +
       'Every course has its own idea, named before you start: wide open gates, a birch glade, an even rhythm, lift towers, giant slalom, gates that narrow, a frozen lake, dawn. Black and Double black are faster and narrower, and each course is a step harder than the last: a mogul field, hairpin alley, three-way forks, rollers that hide the next two gates, a gully of banked turns (ride them high; cut inside and you skid through chopped snow), a cornice you fly off, chutes that close in, a line of big jumps, night by your lamp alone, a ridge with drops on both sides, Super-G, and the summit.\n' +
@@ -455,16 +455,18 @@ export default class Slalom {
   // to start. Nothing to tap: a touch anywhere on the snow starts the run.
   hudStart(S) {
     const { goal, note, first } = this.startWords(S);
-    const how = first ? 'Touch the snow and slide your thumb to steer' : 'Touch the snow to ski';
+    // (no words on what to do: Jack, 2026-12-18. The very first course, never skied, shows a thumb
+    // sliding side to side instead: FLOW.coach)
+    const how = '', coach = FLOW.coach && first && S.mode === 'course' && S.course === 1 && !S.remix;
     // FLOW.look 'race': the name on the start banner, the goal on the board by the start house
     if (FLOW.look === 'race') {
       if (S.mode === 'open') RACE.open = this.trailhead(S, goal, note);
       else RACE.start = { name: nameOf(S.mode, S.course, S.remix), lines: [goal, note].filter(Boolean) };
-      this.hud.start({ name: '', goal: '', note: '', how, race: true });
+      this.hud.start({ name: '', goal: '', note: '', how, race: true, coach });
       this.draw(0);
       return;
     }
-    this.hud.start({ name: nameOf(S.mode, S.course, S.remix), goal, note, how });
+    this.hud.start({ name: nameOf(S.mode, S.course, S.remix), goal, note, how, coach });
   }
   // FLOW.look 'race': the Open hill's trailhead sign: its name, Scored or Free ride, your best
   trailhead(S, goal, note) {
@@ -794,7 +796,8 @@ export default class Slalom {
       this.finTap(); return;
     }
     if (this.dead || !S || S.ended) return;
-    if (this.loop.held) { this.go(); return; }
+    // (the touch that starts a run steers too, from that moment: no lift and touch again. Jack, 2026-12-18)
+    if (this.loop.held) { this.go(); if (this.loop.held) return; }
     this.drag = { id: e.pointerId, x0: e.clientX, tx0: S.x, at: e.clientX, off: 0, c0: S.carry || 0 };
     if (STEER.mode === 'point') this.move(e);
     if (this.wrap.setPointerCapture) try { this.wrap.setPointerCapture(e.pointerId); } catch { /* not held */ }
@@ -1195,12 +1198,14 @@ export default class Slalom {
           const again = { label: '↺ Again', onTap: () => this.newRun() };
           const fwd = more ? { label: `Next: ${courseName(after)} ›`, onTap: () => this.setRun('course', after) } : gap != null ? { label: `${courseName(gap)} ›`, onTap: () => this.setRun('course', gap) } : toOpen ? { label: 'Open hill ›', onTap: () => this.setRun('open') } : null;
           const wonNew = rec.medal > 0 || beatNow || before == null || !!opened;
-          const ahead = fwd && (FLOW.after === 'next' || (FLOW.after === 'smart' && (wonNew || gap != null || toOpen)));
+          // (which pill is red: the next course once you've won something new, else Again; with
+          // FLOW.after 'none' a touch on the snow does nothing, the red pill still says what's likely next)
+          const ahead = fwd && (FLOW.after === 'next' || (FLOW.after !== 'same' && (wonNew || gap != null || toOpen)));
           const main = ahead ? fwd : again;
           main.primary = true;
           const list = [again, ...(fwd ? [fwd] : []), ...(remixNew ? [{ label: 'Remix', quiet: true, onTap: () => this.setRun('course', S.course, true) }] : []),
             ...((S.missed || S.falls) && S.mode === 'course' ? [{ label: 'Practice', quiet: true, onTap: () => { const b = this.practiceLine(S, this.falls); if (b && b.click) b.click(); } }] : [])];
-          this.finTap = () => { this.finTap = null; main.onTap(); };
+          this.finTap = FLOW.after === 'none' ? () => {} : () => { this.finTap = null; main.onTap(); };
           const vsText = d == null ? tell('firstHere') : d < 0 ? `${(-d).toFixed(2)} s faster than your best` : d > 0 ? `${d.toFixed(2)} s slower than your best` : 'Exactly your best';
           const showCard = () => { this.shell.dialog(card); if (TIDY.fin === 'short') fitTitle(node); };
           if (FLOW.look === 'race' && RACE.fin) {
@@ -1213,7 +1218,7 @@ export default class Slalom {
             ] };
             this.finDetails = FLOW.details === 'tap' ? showCard : null;
             this.medalPop();
-            this.hud.finish({ race: true, how: main === again ? 'Touch the snow to go again' : `Touch the snow for ${main === fwd && more ? courseName(after) : fwd.label.replace(/ ›$/, '')}`,
+            this.hud.finish({ race: true, how: '',
               list });
             return;
           }
@@ -1222,7 +1227,7 @@ export default class Slalom {
             vs: vsText,
             vsCls: d == null ? '' : d < 0 ? 'up' : d > 0 ? 'down' : '',
             next: news || stillShut || nextLine,
-            how: main === again ? 'Touch the snow to go again' : `Touch the snow for ${main === fwd && more ? courseName(after) : fwd.label.replace(/ ›$/, '')}`,
+            how: '',
             list,
             onTime: FLOW.details === 'tap' ? showCard : null,
           });
@@ -1241,12 +1246,12 @@ export default class Slalom {
         if (rec.goals && rec.goals.length) { const c = CARD.chips(rec.goals.map(g => ({ text: g.text, done: g.done }))); c.classList.add('sl-marks'); bits.push(c); }
         if (FLOW.finish === 'hud') {
           const again = { label: '↺ Again', primary: true, onTap: () => this.newRun() };
-          this.finTap = () => { this.finTap = null; this.newRun(); };
+          this.finTap = FLOW.after === 'none' ? () => {} : () => { this.finTap = null; this.newRun(); };
           this.hud.finish({
             time: `${fmtNum(score)} gates`, head: rec.best && was != null ? 'New best!' : '',
             vs: was == null ? tell('openFirst') : rec.best ? `${fmtNum(score - was)} more than your best` : `Your best: ${fmtNum(was)} gates`, vsCls: rec.best ? 'up' : '',
             next: rec.level ? 'All three goals done! New goals are set.' : `Most in a row: ${fmtNum(S.bestStreak)}`,
-            how: 'Touch the snow to go again', list: [again],
+            how: '', list: [again],
           });
           return;
         }
