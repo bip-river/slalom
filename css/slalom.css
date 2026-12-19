@@ -424,10 +424,11 @@ body.sl-mapped .sl-hud { display: none; }
    box, no glass. Plain words with a soft halo, under the pause button, right-aligned (the notes
    keep the left, under the clock): the run's points small and quiet,
    a chain growing line by line, its sum x length under a hairline, then what it banked. */
-.sl-combo { position: absolute; top: 64px; right: calc(var(--sar) + 14px); text-align: right; z-index: 61; pointer-events: none; color: #16263a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
+.sl-combo { position: absolute; top: 76px; right: calc(var(--sar) + 14px); text-align: right; z-index: 61; pointer-events: none; color: #16263a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
 html:not(.sl-full) .sl-combo { display: none; }
 .slx-total { font-size: 14px; font-weight: 500; opacity: .62; min-height: 17px; }
-.slx-season { font-size: 12px; font-weight: 500; letter-spacing: .04em; opacity: .5; margin-top: 1px; font-variant-numeric: tabular-nums lining-nums; }
+.slx-season { font-size: 15px; font-weight: 500; margin-bottom: 1px; font-variant-numeric: tabular-nums lining-nums; }
+.slx-season small { font-size: 12px; letter-spacing: .04em; opacity: .6; }
 .slx-stack { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-end; animation: slx-in .18s ease-out; }
 .slx-line { font-size: 14px; font-weight: 500; opacity: .78; line-height: 1.35; }
 .slx-line:last-of-type { opacity: .95; }
@@ -545,3 +546,7 @@ html.sl-night .sl-sc-tot { background: #ffffff12; }
   html.sl-scoring.sl-bare .sl-hud-pill.quiet { color: #e9eef2b3; }
   html.sl-scoring.sl-bare .sl-pause svg { filter: drop-shadow(0 0 2px #0b1524) drop-shadow(0 0 6px #0b1524b3); }
 }
+
+/* A bigger pause button on the slope (Jack, 2026-12-19: "make the pause button bigger") */
+html.sl-full .sl-pause { width: 58px; height: 58px; top: 8px; right: calc(var(--sar) + 4px); }
+html.sl-full .sl-pause svg { width: 30px; height: 30px; }

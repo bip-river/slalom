@@ -39,7 +39,7 @@ import * as CARD from './slalomcards.js';
 import { TIDY, say as tell, tidyClasses } from './slalomtidy.js';
 import { FLOW, FLOW_V1, RACE, cueOf, makeHud, readSecs, setFlow } from './slalomflow.js';
 import { loadFont } from './slalomtitle.js';
-import { POINTS, pointsRows, stackOf, bestPoints, pointsOn, pointsStep, pointsEnd, keepPoints, seasonPoints, ptsText } from './slalompoints.js';
+import { POINTS, pointsRows, stackOf, bestPoints, pointsOn, pointsStep, pointsEnd, keepPoints, seasonTotal, ptsText } from './slalompoints.js';
 import { pickIsV1, pickSheet, pickWords } from './slalompractice.js';
 import { runMark, trailMap } from './slalommap.js';
 import {
@@ -1040,7 +1040,8 @@ export default class Slalom {
     const bits = [el('div', { class: 'slx-total', text: tot && timed(S) ? fmtNum(tot) : '' })];
     // FLOW.season 'play' (Jack, 2026-12-19: "total points for the season showing on screen too"):
     // the season's total under the run's, going up as this run passes your best here
-    if (sea != null) bits.push(el('div', { class: 'slx-season', text: `${fmtNum(sea)} season` }));
+    // (above the run's points: Jack, 2026-12-19, "put season running total points above the course points")
+    if (sea != null) bits.unshift(el('div', { class: 'slx-season' }, fmtNum(sea), el('small', { text: ' season' })));
     if (st) {
       const box = el('div', { class: 'slx-stack ' + st.kind });
       for (const t of st.lines) box.append(el('div', { class: 'slx-line', text: t }));
@@ -1052,11 +1053,12 @@ export default class Slalom {
   }
   // The season's points (FLOW.season): your best points on every course and remix this season and
   // on the Open hill, added up. While you ski, this run counts as soon as it passes your best here.
-  seasonSum() {
-    let n = 0;
-    for (let c = 1; c <= lastCourse(); c++) for (const r of [false, true]) n += bestPoints(keyOf('course', c, r)) || 0;
-    return n + (bestPoints('slalom-open') || 0);
+  seasonKeys() {
+    const ks = [];
+    for (let c = 1; c <= lastCourse(); c++) ks.push(keyOf('course', c, false), keyOf('course', c, true));
+    return [...ks, 'slalom-open'];
   }
+  seasonSum() { return seasonTotal(this.seasonKeys()).n; }
   seasonLive(S, tot) {
     if (!this.seasonAt || this.seasonAt.S !== S) {
       const k = S.mode === 'daily' ? null : S.mode === 'open' ? 'slalom-open' : keyOf(S.mode, S.course, S.remix);
@@ -1065,11 +1067,8 @@ export default class Slalom {
     const A = this.seasonAt;
     return A.here == null ? A.base : A.base + Math.max(0, tot - A.here);
   }
-  // POINTS.season: every course's best medal (and the fastest line) as one total
-  seasonPts() {
-    const cs = []; for (let n = 1; n <= lastCourse(); n++) cs.push(n);
-    return seasonPoints(cs, n => statsStore.get(courseKey(n)).medal || 0, n => lineBeaten({ course: n }));
-  }
+  // the season's points as words, for Courses (the same number as the score screen's)
+  seasonPts() { return seasonTotal(this.seasonKeys()); }
   status() {
     const S = this.S;
     return topItems(S, timed(S) ? statsOf(S.mode, S.course, S.remix) : {}, this.missAt, timed(S) ? 0 : stats.get('slalom-open').bestScore || 0);
@@ -1405,7 +1404,7 @@ export default class Slalom {
                   el('div', { class: 'sl-ptrow total' }, el('span', { text: 'Points' }), el('span', { text: fmtNum(R.total) })),
                   el('div', { class: 'sl-ptrow best' }, el('span', { text: 'Your best' }), el('span', { text: fmtNum(Math.max(PT.final, ptsKept.was || 0)) }))));
               }
-              if (POINTS.season && S.mode === 'course') ptsLines.push(el('p', { class: 'sl-next', text: this.seasonPts().text + ' so far.' }));
+              if ((POINTS.season || FLOW.season !== 'off') && S.mode === 'course') ptsLines.push(el('p', { class: 'sl-next', text: this.seasonPts().text + ' so far.' }));
               lean = {
                 title: nameOf(S.mode, S.course, S.remix),
                 node: el('div', { class: 'sl-finish sl-lean' }, ...keep, ...ptsLines, ...(what ? [el('p', { class: 'sl-next', text: what })] : [])), nodeFirst: true,
@@ -1837,7 +1836,7 @@ export default class Slalom {
     this.closeMap();
     const map = trailMap(mapSigns({ mode: this.mode, course: this.course }), {
       look: { text: MAP.text },
-      season: [pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : '', POINTS.season ? this.seasonPts().text : ''].filter(Boolean).join(' · ') || null,   // whose medals these are
+      season: [pastSeasons(localStorage).length ? seasonName(seasonNow(localStorage)) : '', (POINTS.season || FLOW.season !== 'off') ? this.seasonPts().text : ''].filter(Boolean).join(' · ') || null,   // whose medals these are
       runs: allRuns().map((name, r) => (r < RUNS.length ? name + ' run' : name)),
       onPick: s => this.mapPick(s),
       onClose: () => this.closeMap(),

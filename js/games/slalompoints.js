@@ -140,7 +140,16 @@ export function keepPoints(key, n) {
   return { was, best: was == null || n > was };
 }
 
-// Season points: every course's best medal (and the fastest line), summed.
+// Season points, the one number by that name everywhere (Jack, 2026-12-19: "total points for the
+// season showing on screen"): your best points this season on each run key given (every course,
+// its remix, the Open hill), added up.
+export function seasonTotal(keys) {
+  let n = 0;
+  for (const k of keys) n += bestPoints(k) || 0;
+  return { n, text: `${fmtNum(n)} season points` };
+}
+// (the first sketch: every course's best medal and the fastest line, summed. Kept for its test;
+// nothing shows it now, so "season points" means seasonTotal only)
 export function seasonPoints(courses, medalOf, beatOf) {
   let n = 0, of = 0;
   for (const c of courses) { n += SEASON_PTS[medalOf(c) || 0] + (beatOf(c) ? LINE_PTS : 0); of += SEASON_PTS[4] + LINE_PTS; }

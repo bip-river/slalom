@@ -70,3 +70,14 @@ test('points: season points sum each course\'s best medal and the fastest line',
   const s = P.seasonPoints([1, 2, 3], c => [0, 4, 2, 0][c], c => c === 1);
   assert.equal(s.n, 100 + 20 + 60); assert.equal(s.of, 3 * 120);
 });
+
+test('points: season points are your best points on each run, added up (one number by that name)', () => {
+  // (a stand-in for the phone's storage, put back after)
+  const was = globalThis.localStorage, mem = new Map();
+  globalThis.localStorage = { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  const ks = ['t-season-a', 't-season-a-remix', 't-season-open', 't-season-b'];
+  P.keepPoints('t-season-a', 1200); P.keepPoints('t-season-a', 900); P.keepPoints('t-season-open', 300);
+  const s = P.seasonTotal(ks);
+  globalThis.localStorage = was;
+  assert.equal(s.n, 1500); assert.equal(s.text, '1,500 season points');
+});
