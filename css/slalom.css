@@ -473,3 +473,27 @@ html.sl-full .menu-sw { background: #ffffff70; box-shadow: 0 0 0 1px #ffffffa6; 
 html.sl-full.sl-night .menu-sw { background: #16263a80; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff26; }
 /* (the Hint line's three choices take the row's full width: .set-hint is also a row-hint class) */
 .set-speed.set-hint { max-width: none; flex: 1 1 auto; text-align: center; }
+
+/* Full screen in phone dark mode: the menus, Settings, the finish details and Courses are dark
+   glass over the blurred slope, so dark mode's light text stays readable. The slope and the
+   see-through buttons on it keep their day/night looks. */
+@media (prefers-color-scheme: dark) {
+  html.sl-full .scrim, html.sl-full .scrim.felt, html.sl-full.td-sheet-solid .scrim.felt { background: #0b152459; }
+  html.sl-full .sheet.menu .sheet-title { color: #e9eef2; }
+  html.sl-full .sheet.menu .page-x { background: #ffffff1f; color: #e9eef2; }
+  html.sl-full .sheet.menu .grab { background: #e9eef259; }
+  html.sl-full .menu-act:not(.primary), html.sl-full .menu-wide, html.sl-full .menu-sw { background: #141c26a6; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff1f; }
+  html.sl-full .menu-act:not(.primary):active, html.sl-full button.menu-wide:active { background: #22303fcc; }
+  html.sl-full .dialog { background: #141c26d1; color: #e9eef2; box-shadow: 0 0 0 1px #ffffff1f, 0 20px 40px -16px #000a; }
+  html.sl-full .set { background: #0e141cc2; color: #e9eef2; }
+  html.sl-full .set .set-group { background: #1a2430b3; }
+  html.sl-full .sm-map { background: #0b152466; color: #e9eef2; }
+  html.sl-full .sm-sheet { background: #141c26b3; box-shadow: 0 0 0 1px #ffffff1f; }
+  html.sl-full .sm-bar { background: #141c2666; box-shadow: 0 1px 0 #ffffff1f; }
+  html.sl-full .sm-row + .sm-row { border-top-color: #ffffff14; }
+  html.sl-full .sm-row:active { background: #ffffff12; }
+  html.sl-full .sm-row.here { background: #ff7a6e14; box-shadow: inset 0 0 0 1.5px #ff7a6e; }
+  html.sl-full .sm-row.locked .sm-tag small, html.sl-full .sm-sheet.locked .sm-sheeth small, html.sl-full .sm-back { color: #ff8a7c; }
+}
+/* Courses covers the slope: the finish buttons and notes wait under it. */
+body.sl-mapped .sl-hud { display: none; }
