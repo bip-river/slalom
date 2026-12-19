@@ -427,8 +427,10 @@ body.sl-mapped .sl-hud { display: none; }
 .sl-combo { position: absolute; top: 76px; right: calc(var(--sar) + 14px); text-align: right; z-index: 61; pointer-events: none; color: #16263a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 0 3px #fff, 0 0 8px #ffffffb3; }
 html:not(.sl-full) .sl-combo { display: none; }
 .slx-total { font-size: 14px; font-weight: 500; opacity: .62; min-height: 17px; }
-.slx-season { font-size: 15px; font-weight: 500; margin-bottom: 1px; font-variant-numeric: tabular-nums lining-nums; }
-.slx-season small { font-size: 12px; letter-spacing: .04em; opacity: .6; }
+/* The season's total, no label (Jack, 2026-12-19: "Don't include 'season'... just make it different
+   format text"): the serif of the name on the snow and the score screen, larger and full strength,
+   so it reads apart from the run's points in small quiet sans under it. */
+.slx-season { font-family: "Libre Caslon Text", Georgia, serif; font-size: 20px; font-weight: 700; line-height: 1.1; margin-bottom: 2px; font-variant-numeric: tabular-nums lining-nums; letter-spacing: .01em; }
 .slx-stack { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-end; animation: slx-in .18s ease-out; }
 .slx-line { font-size: 14px; font-weight: 500; opacity: .78; line-height: 1.35; }
 .slx-line:last-of-type { opacity: .95; }

@@ -1041,7 +1041,8 @@ export default class Slalom {
     // FLOW.season 'play' (Jack, 2026-12-19: "total points for the season showing on screen too"):
     // the season's total under the run's, going up as this run passes your best here
     // (above the run's points: Jack, 2026-12-19, "put season running total points above the course points")
-    if (sea != null) bits.unshift(el('div', { class: 'slx-season' }, fmtNum(sea), el('small', { text: ' season' })));
+    // no word "season" (Jack, 2026-12-19: it takes too much room); its serif tells it apart
+    if (sea != null) bits.unshift(el('div', { class: 'slx-season', text: fmtNum(sea) }));
     if (st) {
       const box = el('div', { class: 'slx-stack ' + st.kind });
       for (const t of st.lines) box.append(el('div', { class: 'slx-line', text: t }));
