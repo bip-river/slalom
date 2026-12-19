@@ -103,7 +103,7 @@ function bank(P, broken, t) {
   const c = P.chain; P.chain = null;
   if (!c) return;
   const n = c.links.length, x = broken ? 1 : chainX(n), got = c.sum * x;
-  P.total += got; P.chains += got - c.sum; if (got > (P.bestChain || 0)) P.bestChain = got;
+  P.total += got; P.chains += got - c.sum; if (!broken && n > (P.longest || 0)) P.longest = n;
   P.flash = { got, n, x, broken, t, links: c.links.slice(-3), sum: c.sum }; P.ver++;
 }
 // What the stack shows now: { lines: [..], foot, kind 'grow'|'bank'|'broken' } or null.
@@ -157,7 +157,7 @@ export function pointsRows(S) {
   if (!P) return null;
   const rows = [{ id: 'gates', label: 'Gates', value: P.gates, count: S.made, sub: P.tight ? `${fmtNum(P.tight)} tight` : '' }];
   for (const [k, label] of Object.entries(STYLE_ROWS)) if (P.things[k]) rows.push({ id: k, label, value: P.things[k] * STYLE_PTS, count: P.things[k], each: STYLE_PTS });
-  if (P.chains) rows.push({ id: 'chains', label: 'Chains', value: P.chains, sub: P.bestChain ? `best ${fmtNum(P.bestChain)}` : '' });
+  if (P.chains) rows.push({ id: 'chains', label: 'Chains', value: P.chains, sub: P.longest ? `longest ${P.longest} in a row` : '' });
   if (P.speed) rows.push({ id: 'speed', label: 'Speed', value: P.speed });
   return { rows, total: P.final != null ? P.final : P.total };
 }

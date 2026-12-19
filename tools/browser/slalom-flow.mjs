@@ -87,7 +87,9 @@ const fin = await G(async () => {
   const F = await import('/js/games/slalomflow.js');
   return { dialog: !!document.querySelector('.dialog'), lines: F.RACE.fin.lines.map(l => l.text), rect: F.RACE.fin.rect, pills: [...document.querySelectorAll('.sl-hud-pill')].map(b => b.textContent), how: document.querySelector('.sl-hud-how')?.textContent };
 });
-ok(!fin.dialog && fin.lines.length <= 2 && /^\d+:\d\d\.\d\d$/.test(fin.lines[fin.lines.length - 1]) && fin.rect, 'no finish card; the scoreboard: the news and the time, nothing more: ' + JSON.stringify(fin.lines));
+// (POINTS, Jack's picks 2026-12-19: the run's points sit on one line under the time)
+const tl = fin.lines.filter(t => !/ POINTS( · BEST)?$/.test(t));
+ok(!fin.dialog && tl.length <= 2 && fin.lines.length <= 3 && /^\d+:\d\d\.\d\d$/.test(tl[tl.length - 1]) && fin.rect, 'no finish card; the scoreboard: the news, the time and the points, nothing more: ' + JSON.stringify(fin.lines));
 ok(fin.pills.some(t => /Again/.test(t)) && fin.pills.some(t => /Next/.test(t)) && !fin.how, 'Again and Next, no words on what to do: ' + JSON.stringify([fin.pills, fin.how]));
 await page.screenshot({ path: `${SHOTS}/flow-finish.png` });
 
